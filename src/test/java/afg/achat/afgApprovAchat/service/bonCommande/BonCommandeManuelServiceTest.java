@@ -53,10 +53,13 @@ class BonCommandeManuelServiceTest {
 
     @InjectMocks BonCommandeManuelService service;
 
-    private final Authentication createur = auth("ROLE_MG_CREATOR");
-    private final Authentication validateurMg = auth("ROLE_MG_VALIDATOR");
+    private final Authentication createur = auth("ROLE_MOYENS_GENERAUX", "ROLE_MAKER");
+    private final Authentication validateurMg = auth("ROLE_MOYENS_GENERAUX", "ROLE_CHECKER");
     private final Authentication sg = auth("ROLE_SG");
     private Utilisateur current;
+    // Valideurs distincts du créateur : quatre yeux
+    private final Utilisateur agentMg = utilisateur(2);
+    private final Utilisateur agentSg = utilisateur(3);
     private BonCommandeMere bc;
 
     @BeforeEach
@@ -142,7 +145,7 @@ class BonCommandeManuelServiceTest {
     @Test
     void seulUnCreateurPeutSaisir() {
         assertThrows(WorkflowException.class, () -> service.enregistrer(
-                saisie(null, null, null, ligne("Prestation", "1", "10")), current, validateurMg));
+                saisie(null, null, null, ligne("Prestation", "1", "10")), current, sg));
         verify(bonCommandeMereRepo, never()).save(any());
     }
 
@@ -170,8 +173,8 @@ class BonCommandeManuelServiceTest {
         bc.setDemandeMere(new DemandeMere());
         // Pas de formulaire du bon manuel pour un bon issu d'une demande
         assertFalse(BonCommandeManuelService.peutModifier(bc, createur));
-        // Seuls les Moyens Généraux (ou l'admin) le soumettent
-        assertThrows(WorkflowException.class, () -> service.soumettre("BC9", current, createur));
+        // Seuls les Moyens Généraux (ou l'admin) le soumettent : pas le S.G.
+        assertThrows(WorkflowException.class, () -> service.soumettre("BC9", current, sg));
 
         service.soumettre("BC9", current, auth("ROLE_MOYENS_GENERAUX"));
         assertEquals(EtapeValidation.MG, bc.getEtapeValidation());
@@ -183,7 +186,7 @@ class BonCommandeManuelServiceTest {
         assertTrue(BonCommandeManuelService.peutCreer(mg));
         BonCommandeMere cree = service.enregistrer(saisie(null, null, null, ligne("Prestation", "1", "10")), current, mg);
         assertEquals(StatutBonCommande.BROUILLON, cree.getStatut());
-        assertFalse(BonCommandeManuelService.peutCreer(validateurMg));
+        assertFalse(BonCommandeManuelService.peutCreer(sg));
     }
 
     @Test
@@ -331,16 +334,16 @@ class BonCommandeManuelServiceTest {
         assertEquals(EtapeValidation.MG, bc.getEtapeValidation());
         assertSame(current, bc.getSoumisPar());
 
-        service.valider("BC9", current, validateurMg);
+        service.valider("BC9", agentMg, validateurMg);
         assertEquals(StatutBonCommande.EN_ATTENTE_VALIDATION, bc.getStatut());
         assertEquals(EtapeValidation.SG, bc.getEtapeValidation());
-        assertSame(current, bc.getValideMgPar());
+        assertSame(agentMg, bc.getValideMgPar());
         assertNotNull(bc.getDateValidationMg());
 
-        service.valider("BC9", current, sg);
+        service.valider("BC9", agentSg, sg);
         assertEquals(StatutBonCommande.VALIDE, bc.getStatut());
         assertNull(bc.getEtapeValidation());
-        assertSame(current, bc.getValideSgPar());
+        assertSame(agentSg, bc.getValideSgPar());
         assertEquals("Validé", bc.getLibelleStatut());
     }
 
@@ -349,24 +352,24 @@ class BonCommandeManuelServiceTest {
         service.soumettre("BC9", current, createur);
 
         // À l'étape MG : ni le S.G. ni le créateur ne valident
-        assertThrows(WorkflowException.class, () -> service.valider("BC9", current, sg));
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentSg, sg));
         assertThrows(WorkflowException.class, () -> service.valider("BC9", current, createur));
 
-        service.valider("BC9", current, validateurMg);
+        service.valider("BC9", agentMg, validateurMg);
 
         // À l'étape S.G. : le validateur MG ne valide plus
-        assertThrows(WorkflowException.class, () -> service.valider("BC9", current, validateurMg));
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentMg, validateurMg));
         assertEquals(EtapeValidation.SG, bc.getEtapeValidation());
     }
 
     @Test
     void unBrouillonNeSeValidePas() {
-        assertThrows(WorkflowException.class, () -> service.valider("BC9", current, validateurMg));
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentMg, validateurMg));
     }
 
     @Test
     void soumissionReserveeAuCreateurEtAuxBonsAvecLignes() {
-        assertThrows(WorkflowException.class, () -> service.soumettre("BC9", current, validateurMg));
+        assertThrows(WorkflowException.class, () -> service.soumettre("BC9", current, sg));
 
         bc.getLignes().clear();
         assertThrows(WorkflowException.class, () -> service.soumettre("BC9", current, createur));
@@ -376,22 +379,22 @@ class BonCommandeManuelServiceTest {
     @Test
     void rejetRenvoieEnBrouillonAvecLeMotif() {
         service.soumettre("BC9", current, createur);
-        service.valider("BC9", current, validateurMg);
+        service.valider("BC9", agentMg, validateurMg);
 
-        assertThrows(WorkflowException.class, () -> service.rejeter("BC9", current, sg, "  "));
-        service.rejeter("BC9", current, sg, " Montant à revoir ");
+        assertThrows(WorkflowException.class, () -> service.rejeter("BC9", agentSg, sg, "  "));
+        service.rejeter("BC9", agentSg, sg, " Montant à revoir ");
 
         assertEquals(StatutBonCommande.BROUILLON, bc.getStatut());
         assertNull(bc.getEtapeValidation());
         assertEquals("Montant à revoir", bc.getMotifRejet());
-        assertSame(current, bc.getRejetePar());
+        assertSame(agentSg, bc.getRejetePar());
     }
 
     @Test
     void nouvelleSoumissionEffaceLeRejetEtLesValidations() {
         service.soumettre("BC9", current, createur);
-        service.valider("BC9", current, validateurMg);
-        service.rejeter("BC9", current, sg, "Montant à revoir");
+        service.valider("BC9", agentMg, validateurMg);
+        service.rejeter("BC9", agentSg, sg, "Montant à revoir");
 
         service.soumettre("BC9", current, createur);
 
@@ -407,6 +410,42 @@ class BonCommandeManuelServiceTest {
         service.valider("BC9", current, admin);
         service.valider("BC9", current, admin);
         assertEquals(StatutBonCommande.VALIDE, bc.getStatut());
+    }
+
+    // ── Quatre yeux ──────────────────────────────────────────────────────────
+
+    @Test
+    void leCreateurNeValidePasSonPropreBonMemeAvecLeRoleDeLEtape() {
+        bc.setCreateur(agentMg);
+        service.soumettre("BC9", current, createur);
+
+        assertFalse(BonCommandeManuelService.peutValider(bc, agentMg, validateurMg));
+        WorkflowException e = assertThrows(WorkflowException.class,
+                () -> service.valider("BC9", agentMg, validateurMg));
+        assertTrue(e.getMessage().contains("une autre personne doit le valider"));
+        assertThrows(WorkflowException.class, () -> service.rejeter("BC9", agentMg, validateurMg, "Motif"));
+        assertEquals(EtapeValidation.MG, bc.getEtapeValidation());
+    }
+
+    @Test
+    void celuiQuiASoumisNeValidePasNonPlusALEtapeSg() {
+        service.soumettre("BC9", agentSg, createur);
+        service.valider("BC9", agentMg, validateurMg);
+
+        assertFalse(BonCommandeManuelService.peutValider(bc, agentSg, sg));
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentSg, sg));
+
+        Utilisateur autreSg = utilisateur(4);
+        assertTrue(BonCommandeManuelService.peutValider(bc, autreSg, sg));
+        service.valider("BC9", autreSg, sg);
+        assertEquals(StatutBonCommande.VALIDE, bc.getStatut());
+    }
+
+    @Test
+    void lAdministrateurValideUnBonQuIlASoumis() {
+        Authentication admin = auth("ROLE_ADMIN");
+        service.soumettre("BC9", current, admin);
+        assertTrue(BonCommandeManuelService.peutValider(bc, current, admin));
     }
 
     @Test
@@ -426,6 +465,12 @@ class BonCommandeManuelServiceTest {
 
     private static SaisieBonCommande.Ligne ligne(String designation, String quantite, String prix) {
         return new SaisieBonCommande.Ligne(designation, null, quantite, "Unité", prix);
+    }
+
+    private static Utilisateur utilisateur(int id) {
+        Utilisateur u = new Utilisateur();
+        u.setId(id);
+        return u;
     }
 
     private static Authentication auth(String... roles) {

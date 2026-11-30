@@ -104,9 +104,10 @@ public class BonCommandeController {
                 PageRequest.of(Math.max(page, 0), taille));
 
         model.addAttribute("bons", bons);
-        // Bons de la page qui attendent une décision de l'utilisateur connecté
+        // Bons de la page qui attendent une décision de l'utilisateur connecté (hors bons qu'il a créés ou soumis)
+        Utilisateur moi = utilisateurCourant();
         model.addAttribute("idsAValider", bons.getContent().stream()
-                .filter(bc -> BonCommandeManuelService.peutValider(bc, auth))
+                .filter(bc -> BonCommandeManuelService.peutValider(bc, moi, auth))
                 .map(BonCommandeMere::getId)
                 .toList());
         model.addAttribute("statuts", BonCommandeMere.StatutBonCommande.values());
@@ -259,7 +260,7 @@ public class BonCommandeController {
         model.addAttribute("lignesImprimees", LigneImprimee.regrouper(lignes));
         model.addAttribute("peutModifier", BonCommandeManuelService.peutModifier(bonCommandeMere, auth));
         model.addAttribute("peutSoumettre", BonCommandeManuelService.peutSoumettre(bonCommandeMere, auth));
-        model.addAttribute("peutValider", BonCommandeManuelService.peutValider(bonCommandeMere, auth));
+        model.addAttribute("peutValider", BonCommandeManuelService.peutValider(bonCommandeMere, utilisateurCourant(), auth));
 
         // Réception : bons de livraison rattachés ; saisie réservée aux Moyens Généraux
         boolean gereLaReception = WorkflowService.hasRole(auth, "ROLE_MOYENS_GENERAUX")

@@ -3,6 +3,7 @@ package afg.achat.afgApprovAchat.service.bonCommande;
 import afg.achat.afgApprovAchat.model.Article;
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeFille;
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeMere;
+import afg.achat.afgApprovAchat.service.securite.Habilitations;
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeMere.EtapeValidation;
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeMere.StatutBonCommande;
 import afg.achat.afgApprovAchat.model.fournisseur.Fournisseur;
@@ -83,13 +84,35 @@ public class BonCommandeManuelService {
         return bc.estManuel() ? peutCreer(auth) : BonCommandeDemandeService.peutGerer(auth);
     }
 
-    /** Valider ou rejeter : le bon attend une validation et l'utilisateur a le rôle de cette étape. */
-    public static boolean peutValider(BonCommandeMere bc, Authentication auth) {
+    /**
+     * Valider ou rejeter : le bon attend une validation, l'utilisateur a le rôle de cette étape
+     * et n'est ni le créateur ni celui qui a soumis le bon (quatre yeux, sauf administrateur).
+     */
+    public static boolean peutValider(BonCommandeMere bc, Utilisateur current, Authentication auth) {
+        return aLeRoleDeLEtape(bc, auth) && respecteQuatreYeux(bc, current, auth);
+    }
+
+    private static boolean aLeRoleDeLEtape(BonCommandeMere bc, Authentication auth) {
         if (bc.getStatut() != StatutBonCommande.EN_ATTENTE_VALIDATION || bc.getEtapeValidation() == null) {
             return false;
         }
-        return afg.achat.afgApprovAchat.service.securite.Habilitations.aRole(auth, bc.getEtapeValidation().getRole())
+        return Habilitations.aRole(auth, bc.getEtapeValidation().getRole())
                 || WorkflowService.hasRole(auth, ROLE_ADMIN);
+    }
+
+    private static boolean respecteQuatreYeux(BonCommandeMere bc, Utilisateur current, Authentication auth) {
+        return Habilitations.respecteQuatreYeux(auth, current, bc.getCreateur(), bc.getSoumisPar());
+    }
+
+    /** Refuse la décision, avec la raison : étape ou rôle, ou bien bon saisi par la même personne. */
+    private static void exigerDroitDeDecision(BonCommandeMere bc, Utilisateur current, Authentication auth, String verbe) {
+        if (!aLeRoleDeLEtape(bc, auth)) {
+            throw new WorkflowException("Ce bon de commande ne peut pas être " + verbe + " par vous.");
+        }
+        if (!respecteQuatreYeux(bc, current, auth)) {
+            throw new WorkflowException("Vous avez créé ou soumis ce bon de commande : une autre personne doit le "
+                    + ("validé".equals(verbe) ? "valider." : "rejeter."));
+        }
     }
 
     // ── Saisie ───────────────────────────────────────────────────────────────
@@ -194,9 +217,7 @@ public class BonCommandeManuelService {
     @Transactional
     public String valider(String id, Utilisateur current, Authentication auth) {
         BonCommandeMere bc = charger(id);
-        if (!peutValider(bc, auth)) {
-            throw new WorkflowException("Ce bon de commande ne peut pas être validé par vous.");
-        }
+        exigerDroitDeDecision(bc, current, auth, "validé");
 
         String message;
         if (bc.getEtapeValidation() == EtapeValidation.MG) {
@@ -219,9 +240,7 @@ public class BonCommandeManuelService {
     @Transactional
     public void rejeter(String id, Utilisateur current, Authentication auth, String motif) {
         BonCommandeMere bc = charger(id);
-        if (!peutValider(bc, auth)) {
-            throw new WorkflowException("Ce bon de commande ne peut pas être rejeté par vous.");
-        }
+        exigerDroitDeDecision(bc, current, auth, "rejeté");
         if (motif == null || motif.isBlank()) {
             throw new WorkflowException("Le motif est obligatoire pour rejeter un bon de commande.");
         }

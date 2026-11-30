@@ -487,7 +487,7 @@ public class UtilisateurController {
         for (DemandeCompte d : enAttente) {
             changements.put(d.getId(), demandeCompteService.changements(d));
             decidables.put(d.getId(), demandeCompteService.peutDecider(d, courant, auth));
-            annulables.put(d.getId(), d.getDemandeur() != null && d.getDemandeur().getId() == courant.getId());
+            annulables.put(d.getId(), Habilitations.estAuteur(courant, d.getDemandeur()));
         }
 
         model.addAttribute("enAttente", enAttente);

@@ -96,8 +96,7 @@ public class InventaireService {
     /** Valider ou rejeter cet inventaire : soumis, valideur habilité, autre personne que l'auteur et le compteur. */
     public boolean peutDecider(Inventaire inv, Utilisateur u, Authentication auth) {
         if (inv == null || !inv.estSoumis() || !peutValider(auth)) return false;
-        if (Habilitations.estAdmin(auth)) return true;
-        return !estLaMemePersonne(inv.getCreePar(), u) && !estLaMemePersonne(inv.getSoumisPar(), u);
+        return Habilitations.respecteQuatreYeux(auth, u, inv.getCreePar(), inv.getSoumisPar());
     }
 
     public boolean peutCompter(Inventaire inv, Authentication auth) {
@@ -107,7 +106,7 @@ public class InventaireService {
     /** Annuler : l'auteur de l'inventaire ou un administrateur, tant qu'il n'est pas validé. */
     public boolean peutAnnuler(Inventaire inv, Utilisateur u, Authentication auth) {
         return inv != null && inv.estOuvert()
-                && (Habilitations.estAdmin(auth) || (peutSaisir(auth) && estLaMemePersonne(inv.getCreePar(), u)));
+                && (Habilitations.estAdmin(auth) || (peutSaisir(auth) && Habilitations.estAuteur(u, inv.getCreePar())));
     }
 
     // ── Lecture ──────────────────────────────────────────────────────────────
@@ -450,10 +449,6 @@ public class InventaireService {
         return s == null || s.isBlank() ? null : s.trim();
     }
 
-    private static boolean estLaMemePersonne(Utilisateur a, Utilisateur b) {
-        return a != null && b != null && a.getId() == b.getId();
-    }
-
     private static long nombre(Object o) {
         return o == null ? 0 : ((Number) o).longValue();
     }
@@ -475,7 +470,7 @@ public class InventaireService {
         Map<String, Utilisateur> destinataires = new LinkedHashMap<>();
         for (Utilisateur u : utilisateurService.getUtilisateursByRole(Habilitations.roleChecker(Habilitations.MG))) {
             if (u.getMail() == null || u.getMail().isBlank()) continue;
-            if (estLaMemePersonne(u, inv.getCreePar()) || estLaMemePersonne(u, inv.getSoumisPar())) continue;
+            if (Habilitations.estAuteur(u, inv.getCreePar(), inv.getSoumisPar())) continue;
             destinataires.putIfAbsent(u.getMail().trim().toLowerCase(), u);
         }
         if (destinataires.isEmpty()) {

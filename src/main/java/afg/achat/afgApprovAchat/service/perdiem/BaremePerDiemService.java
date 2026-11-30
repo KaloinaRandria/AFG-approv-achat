@@ -185,7 +185,7 @@ public class BaremePerDiemService {
     @Transactional
     public BaremePerDiem valider(Authentication auth, Utilisateur valideur, int id, String commentaire) {
         BaremePerDiem b = enAttente(id);
-        if (!Habilitations.peutValiderDemandeDe(auth, Habilitations.RH, b.getProposePar(), valideur)) {
+        if (!Habilitations.peutValiderDemandeDe(auth, Habilitations.RH, valideur, b.getProposePar())) {
             throw new AccessDeniedException(peutValider(auth)
                     ? "Une proposition se valide par une autre personne que son auteur."
                     : "Seul le DRH (RH + CHECKER) valide le barème.");
@@ -213,7 +213,7 @@ public class BaremePerDiemService {
     @Transactional
     public BaremePerDiem rejeter(Authentication auth, Utilisateur valideur, int id, String commentaire) {
         BaremePerDiem b = enAttente(id);
-        if (!Habilitations.peutValiderDemandeDe(auth, Habilitations.RH, b.getProposePar(), valideur)) {
+        if (!Habilitations.peutValiderDemandeDe(auth, Habilitations.RH, valideur, b.getProposePar())) {
             throw new AccessDeniedException(peutValider(auth)
                     ? "Une proposition se rejette par une autre personne que son auteur : l'annuler plutôt."
                     : "Seul le DRH (RH + CHECKER) rejette une proposition du barème.");
@@ -233,9 +233,7 @@ public class BaremePerDiemService {
     @Transactional
     public BaremePerDiem annuler(Authentication auth, Utilisateur auteur, int id) {
         BaremePerDiem b = enAttente(id);
-        boolean estAuteur = b.getProposePar() != null && auteur != null
-                && b.getProposePar().getId() == auteur.getId();
-        if (!estAuteur && !Habilitations.estAdmin(auth)) {
+        if (!Habilitations.estAuteur(auteur, b.getProposePar()) && !Habilitations.estAdmin(auth)) {
             throw new AccessDeniedException("Seul l'auteur de la proposition peut l'annuler.");
         }
         b.setStatut(Statut.ANNULE);

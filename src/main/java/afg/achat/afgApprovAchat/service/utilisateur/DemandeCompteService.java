@@ -126,7 +126,7 @@ public class DemandeCompteService {
         if (cible.isActif() == actif) {
             throw new IllegalArgumentException("Le compte est déjà " + (actif ? "actif." : "inactif."));
         }
-        if (!actif && cible.getId() == demandeur.getId()) {
+        if (!actif && Habilitations.estLaMemePersonne(cible, demandeur)) {
             throw new IllegalArgumentException("Vous ne pouvez pas demander la désactivation de votre propre compte.");
         }
         return notifierCheckers(demandeCompteRepo.save(nouvelle(actif ? TypeDemande.ACTIVATION : TypeDemande.DESACTIVATION, cible, demandeur)));
@@ -166,7 +166,7 @@ public class DemandeCompteService {
     @Transactional
     public DemandeCompte annuler(int demandeId, Utilisateur demandeur) {
         DemandeCompte d = demandeAttendue(demandeId);
-        if (d.getDemandeur() == null || d.getDemandeur().getId() != demandeur.getId()) {
+        if (!Habilitations.estAuteur(demandeur, d.getDemandeur())) {
             throw new IllegalArgumentException("Seul l'auteur d'une demande peut l'annuler.");
         }
         return decider(d, Statut.ANNULEE, demandeur, null);
@@ -175,7 +175,7 @@ public class DemandeCompteService {
     /** Valider ou rejeter : valideur IT, autre personne que l'auteur, et rôle ADMIN réservé aux administrateurs. */
     public boolean peutDecider(DemandeCompte d, Utilisateur valideur, Authentication auth) {
         return d.estEnAttente()
-                && Habilitations.peutValiderDemandeDe(auth, Habilitations.IT, d.getDemandeur(), valideur)
+                && Habilitations.peutValiderDemandeDe(auth, Habilitations.IT, valideur, d.getDemandeur())
                 && (Habilitations.estAdmin(auth) || !toucheAuRoleAdmin(d));
     }
 
@@ -238,7 +238,7 @@ public class DemandeCompteService {
         Map<String, Utilisateur> destinataires = new LinkedHashMap<>();
         for (Utilisateur u : utilisateurService.getUtilisateursByRole(role)) {
             if (u.getMail() == null || u.getMail().isBlank()) continue;
-            if (d.getDemandeur() != null && u.getId() == d.getDemandeur().getId()) continue;
+            if (Habilitations.estAuteur(u, d.getDemandeur())) continue;
             destinataires.putIfAbsent(u.getMail().trim().toLowerCase(), u);
         }
         if (destinataires.isEmpty()) {
@@ -317,7 +317,7 @@ public class DemandeCompteService {
             throw new IllegalArgumentException("La validation des comptes est réservée au rôle "
                     + Habilitations.roleChecker(Habilitations.IT) + ".");
         }
-        if (!Habilitations.peutValiderDemandeDe(auth, Habilitations.IT, d.getDemandeur(), valideur)) {
+        if (!Habilitations.peutValiderDemandeDe(auth, Habilitations.IT, valideur, d.getDemandeur())) {
             throw new IllegalArgumentException("Vous ne pouvez pas valider votre propre demande : une autre personne doit le faire.");
         }
         if (!Habilitations.estAdmin(auth) && toucheAuRoleAdmin(d)) {
