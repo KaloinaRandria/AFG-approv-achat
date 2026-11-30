@@ -197,6 +197,63 @@
             </div>
         </div>
     </div>
+
+    <!-- ===================== POSTES → CATÉGORIE ===================== -->
+    <section class="mb-5">
+        <div class="card shadow-sm border-0">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h5 class="mb-0"><i class="fas fa-sitemap me-2"></i> Catégorie de personnel des postes</h5>
+                <div class="btn-group btn-group-sm">
+                    <a class="btn" th:classappend="${!sansCategorie} ? 'btn-primary' : 'btn-outline-primary'"
+                       th:href="@{/perdiem/referentiels}">Tous les postes</a>
+                    <a class="btn" th:classappend="${sansCategorie} ? 'btn-primary' : 'btn-outline-primary'"
+                       th:href="@{/perdiem/referentiels(sansCategorie=true)}"
+                       th:text="'Sans catégorie (' + ${nbPostesSansCategorie} + ')'"></a>
+                </div>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small">
+                    La catégorie du poste est proposée sur les missions de ses titulaires (ligne du barème appliquée).
+                    Un RH (MAKER) peut la changer sur une mission particulière.
+                </p>
+                <div class="table-responsive" th:if="${!#lists.isEmpty(postes)}">
+                    <table class="table table-sm table-striped table-hover align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>Poste</th>
+                            <th>Direction</th>
+                            <th style="width: 40%">Catégorie</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="p : ${postes}" th:with="cat=${categoriesPostes[p.id]}">
+                            <td class="fw-semibold" th:text="${p.poste}"></td>
+                            <td class="small text-muted" th:text="${p.direction != null ? p.direction.libelle : '—'}"></td>
+                            <td>
+                                <form th:if="${peutGerer}" th:action="@{/perdiem/poste/{id}/categorie(id=${p.id})}" method="post"
+                                      class="d-flex gap-2">
+                                    <input type="hidden" name="sansCategorie" th:value="${sansCategorie}">
+                                    <select name="idCategorie" class="form-select form-select-sm">
+                                        <option value="">— Aucune —</option>
+                                        <option th:each="c : ${categoriesActives}" th:value="${c.id}" th:text="${c.libelle}"
+                                                th:selected="${cat != null and cat.id == c.id}"></option>
+                                    </select>
+                                    <button type="submit" class="btn btn-sm btn-outline-primary" title="Enregistrer">
+                                        <i class="fas fa-save"></i>
+                                    </button>
+                                </form>
+                                <span th:unless="${peutGerer}" th:text="${cat != null ? cat.libelle : '—'}"></span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p th:if="${#lists.isEmpty(postes)}" class="text-muted text-center py-3 mb-0">
+                    Tous les postes ont une catégorie.
+                </p>
+            </div>
+        </div>
+    </section>
 </div>
 
 <!-- Modal de modification (catégorie ou zone) -->

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8" /></head>
+<body style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; color: #0f1b3d;">
+<div class="container">
+    <p>Bonjour <span th:text="${destinataire.prenom != null ? destinataire.prenom + ' ' + destinataire.nom : destinataire.nom}"></span>,</p>
+    <p th:text="${message}">Une mission attend votre validation.</p>
+    <p>
+        <strong th:text="'Mission n° ' + ${mission.id}"></strong>
+        <span th:if="${mission.numeroOm != null}" th:text="' — ordre de mission n° ' + ${mission.numeroOm}"></span><br/>
+        Missionnaire : <span th:text="${mission.missionnaire.nom + ' ' + (mission.missionnaire.prenom != null ? mission.missionnaire.prenom : '')}"></span><br/>
+        Destination : <span th:text="${mission.destination}"></span>,
+        du <span th:text="${#temporals.format(mission.dateDepartAller, 'dd/MM/yyyy')}"></span>
+        au <span th:text="${#temporals.format(mission.dateArriveeRetour, 'dd/MM/yyyy')}"></span><br/>
+        Objet : <span th:text="${mission.objet}"></span>
+        <th:block th:if="${mission.estCalculee()}"><br/>
+            Per diem : <span th:text="${#numbers.formatDecimal(mission.montantPerDiem, 1, 'WHITESPACE', 2, 'COMMA')} + ' ' + ${mission.devise.acronyme}"></span>
+        </th:block>
+    </p>
+    <p th:if="${commentaire != null}">
+        Commentaire de <span th:text="${acteur.prenom != null ? acteur.prenom + ' ' + acteur.nom : acteur.nom}"></span> :
+        <em th:text="${commentaire}"></em>
+    </p>
+    <p><a th:href="${lien}">Ouvrir la mission</a></p>
+    <br/>
+    <p>Cordialement,</p>
+    <p><img src="cid:signature-image" /></p>
+</div>
+</body>
+</html>

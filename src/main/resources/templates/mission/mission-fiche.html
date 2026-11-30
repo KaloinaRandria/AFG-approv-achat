@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="'Mission n° ' + ${mission.id}">Mission</title>
+    <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
+    <th:block th:insert="~{fragment/font :: font}"></th:block>
+    <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
+    <meta name="context-path" th:content="@{/}" />
+</head>
+<body>
+
+<div th:replace="~{fragment/sidebar :: sidebar}"></div>
+
+<div class="main-content" th:with="m=${mission}">
+    <div class="container-fluid py-4"></div>
+    <div th:replace="~{fragment/load_pop_up :: pop_up}"></div>
+
+    <section class="mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <!-- Le badge reste hors du h1 : text-gradient-blue rend le texte transparent (dégradé), il l'hériterait -->
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                <h1 class="fw-bold text-gradient-blue mb-0">
+                    <i class="fas fa-plane-departure me-3 icon-gradient-blue"></i>
+                    <span th:text="'Mission n° ' + ${m.id}"></span>
+                </h1>
+                <span class="badge fs-6" th:classappend="${m.statut.badge}">
+                    <i class="fas me-1" th:classappend="${m.statut.icone}"></i><span th:text="${m.statut.libelle}"></span>
+                </span>
+            </div>
+            <div class="d-flex gap-2">
+                <a class="btn btn-outline-secondary" th:href="@{/mission/liste}">
+                    <i class="fas fa-arrow-left me-2"></i> Mes missions
+                </a>
+                <a th:if="${m.estEmise()}" class="btn btn-gradient-blue" target="_blank"
+                   th:href="@{/mission/{id}/ordre-mission(id=${m.id})}">
+                    <i class="fas fa-file-pdf me-2"></i> Ordre de mission (PDF)
+                </a>
+                <th:block th:if="${peutModifier}">
+                    <a class="btn btn-outline-primary" th:href="@{/mission/saisie(id=${m.id})}">
+                        <i class="fas fa-edit me-2"></i> Modifier
+                    </a>
+                    <form th:action="@{/mission/{id}/supprimer(id=${m.id})}" method="post" class="d-inline">
+                        <button type="submit" class="btn btn-outline-danger"
+                                data-confirm="Supprimer ce brouillon ?" data-confirm-texte="Cette suppression est définitive."
+                                data-confirm-bouton="Supprimer" data-confirm-type="warning">
+                            <i class="fas fa-trash me-2"></i> Supprimer
+                        </button>
+                    </form>
+                    <form th:action="@{/mission/{id}/soumettre(id=${m.id})}" method="post" class="d-inline" data-chargement="Soumission…">
+                        <button type="submit" class="btn btn-gradient-green"
+                                data-confirm="Soumettre la mission au DRH ?" data-confirm-texte="Elle part en validation chez le DRH (RH CHECKER) et ne sera plus modifiable."
+                                data-confirm-bouton="Soumettre" data-confirm-type="question">
+                            <i class="fas fa-paper-plane me-2"></i> Soumettre
+                        </button>
+                    </form>
+                </th:block>
+            </div>
+        </div>
+        <div th:if="${alerte != null}" class="alert alert-warning">
+            <i class="fas fa-exclamation-triangle me-2"></i><span th:text="${alerte}"></span>
+        </div>
+        <div th:if="${bloqueParQuatreYeux}" class="alert alert-info">
+            <i class="fas fa-user-shield me-2"></i>
+            Vous avez saisi cette mission ou en êtes le missionnaire : une autre personne doit la valider.
+        </div>
+    </section>
+
+    <!-- ===================== DÉCISION ATTENDUE ===================== -->
+    <section class="mb-4" th:if="${peutDecider}">
+        <div class="card shadow-sm border-0 border-start border-4 border-primary">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-gavel me-2"></i>
+                    <span th:text="'Décision — ' + ${m.statut.valideur}"></span>
+                </h5>
+            </div>
+            <div class="card-body">
+                <form id="formDecision" method="post" th:action="@{/mission/{id}/approuver(id=${m.id})}"
+                      data-chargement="Enregistrement…">
+                    <div class="mb-3" th:if="${centres != null}">
+                        <label for="idCentreBudgetaire" class="form-label required-field">Imputation budgétaire</label>
+                        <select id="idCentreBudgetaire" name="idCentreBudgetaire" class="form-select">
+                            <option value="">— Choisir —</option>
+                            <option th:each="c : ${centres}" th:value="${c.id}"
+                                    th:text="${c.codeCentre + ' – ' + (c.description != null ? c.description : '')}"
+                                    th:selected="${m.centreBudgetaire != null and m.centreBudgetaire.id == c.id}"></option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="commentaire" class="form-label">Commentaire</label>
+                        <textarea id="commentaire" name="commentaire" class="form-control" rows="2"
+                                  placeholder="Obligatoire pour refuser ou renvoyer"></textarea>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-gradient-green"
+                                th:attr="data-confirm=${m.statut.name() == 'VALIDATION_SG'} ? 'Valider et émettre l\'ordre de mission ?' : 'Approuver la mission ?'"
+                                th:data-confirm-texte="${m.statut.name() == 'VALIDATION_SG'} ? 'Un numéro d\'ordre de mission sera attribué ; l\'ordre devient imprimable.' : 'Elle passe à l\'étape suivante : ' + ${m.statut.suivante().libelle} + '.'"
+                                data-confirm-bouton="Approuver" data-confirm-type="question">
+                            <i class="fas fa-check me-2"></i>
+                            <span th:text="${m.statut.name() == 'VALIDATION_SG'} ? 'Valider et émettre l\'OM' : 'Approuver'"></span>
+                        </button>
+                        <button th:if="${peutRenvoyer}" type="submit" class="btn btn-outline-warning"
+                                th:formaction="@{/mission/{id}/renvoyer(id=${m.id})}"
+                                data-confirm="Renvoyer la mission au RH ?" data-confirm-texte="Elle revient en brouillon chez le RH MAKER pour correction."
+                                data-confirm-bouton="Renvoyer" data-confirm-type="warning">
+                            <i class="fas fa-undo me-2"></i> Renvoyer au RH pour correction
+                        </button>
+                        <button type="submit" class="btn btn-outline-danger"
+                                th:formaction="@{/mission/{id}/refuser(id=${m.id})}"
+                                data-confirm="Refuser la mission ?" data-confirm-texte="Le refus est définitif."
+                                data-confirm-bouton="Refuser" data-confirm-type="danger">
+                            <i class="fas fa-times me-2"></i> Refuser
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <div class="row g-4 mb-5">
+        <div class="col-xl-8">
+            <div class="card shadow-sm border-0">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-file-alt me-2"></i> Ordre de mission</h5>
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <th:block th:if="${m.numeroOm != null}">
+                            <dt class="col-sm-4">N° d'ordre de mission</dt>
+                            <dd class="col-sm-8">
+                                <strong th:text="${m.numeroOm}"></strong>
+                                <span class="text-muted small" th:text="'du ' + ${#temporals.format(m.dateOrdre, 'dd/MM/yyyy')}"></span>
+                            </dd>
+                        </th:block>
+                        <dt class="col-sm-4">Missionnaire</dt>
+                        <dd class="col-sm-8" th:text="${(m.civilite != null ? m.civilite.libelle + ' ' : '') + m.missionnaire.nom + ' ' + (m.missionnaire.prenom != null ? m.missionnaire.prenom : '')}"></dd>
+
+                        <dt class="col-sm-4">Fonction</dt>
+                        <dd class="col-sm-8" th:text="${m.fonctionMissionnaire != null ? m.fonctionMissionnaire : '—'}"></dd>
+
+                        <dt class="col-sm-4">Catégorie de personnel</dt>
+                        <dd class="col-sm-8" th:text="${m.categorie != null ? m.categorie.libelle : 'Non renseignée'}"></dd>
+
+                        <dt class="col-sm-4">Itinéraire</dt>
+                        <dd class="col-sm-8">
+                            <span th:text="${m.villeDepart}"></span> → <strong th:text="${m.destination}"></strong>
+                            <span class="text-muted small" th:text="'(' + ${m.zone.libelle} + ')'"></span>
+                        </dd>
+
+                        <dt class="col-sm-4">Objet</dt>
+                        <dd class="col-sm-8" style="white-space: pre-line" th:text="${m.objet}"></dd>
+
+                        <dt class="col-sm-4">Aller</dt>
+                        <dd class="col-sm-8"
+                            th:text="'départ le ' + ${#temporals.format(m.dateDepartAller, 'dd/MM/yyyy')} + ', arrivée le ' + ${#temporals.format(m.dateArriveeAller, 'dd/MM/yyyy')}"></dd>
+
+                        <dt class="col-sm-4">Retour</dt>
+                        <dd class="col-sm-8"
+                            th:text="'départ le ' + ${#temporals.format(m.dateDepartRetour, 'dd/MM/yyyy')} + ', arrivée le ' + ${#temporals.format(m.dateArriveeRetour, 'dd/MM/yyyy')}"></dd>
+
+                        <dt class="col-sm-4">Moyen de transport</dt>
+                        <dd class="col-sm-8" th:text="${m.transport.type}"></dd>
+
+                        <dt class="col-sm-4">Imputation budgétaire</dt>
+                        <dd class="col-sm-8"
+                            th:text="${m.centreBudgetaire != null ? m.centreBudgetaire.codeCentre + ' – ' + (m.centreBudgetaire.description != null ? m.centreBudgetaire.description : '') : 'Non renseignée'}"></dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-4">
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-calculator me-2"></i> Per diem</h5>
+                </div>
+                <div class="card-body">
+                    <th:block th:if="${m.estCalculee()}">
+                        <div class="text-muted mb-1"
+                             th:text="${m.nbJours} + ' jour' + (${m.nbJours > 1} ? 's' : '') + ' × '
+                                      + ${#numbers.formatDecimal(m.tauxJournalier, 1, 'WHITESPACE', 2, 'COMMA')} + ' ' + ${m.devise.acronyme}"></div>
+                        <div class="fs-4 fw-bold"
+                             th:text="${#numbers.formatDecimal(m.montantPerDiem, 1, 'WHITESPACE', 2, 'COMMA')} + ' ' + ${m.devise.acronyme}"></div>
+                        <div class="small text-muted" th:if="${contreValeur != null}"
+                             th:text="'≈ ' + ${contreValeur} + (${contreValeurTaux != null} ? ' (' + ${contreValeurTaux} + ' par jour)' : '')"></div>
+                        <div class="small text-muted mt-2" th:if="${m.bareme != null}"
+                             th:text="'Taux du barème ' + ${m.bareme.categorie.libelle} + ' / ' + ${m.bareme.zone.libelle}
+                                      + ', en vigueur depuis le ' + ${#temporals.format(m.bareme.dateEffet, 'dd/MM/yyyy')}"></div>
+                        <div class="small mt-2" th:if="${m.estBrouillon()}">
+                            <i class="fas fa-info-circle me-1 text-primary"></i>Recalculé à chaque enregistrement, figé à la soumission au DRH.
+                        </div>
+                    </th:block>
+                    <th:block th:unless="${m.estCalculee()}">
+                        <div class="text-muted mb-2" th:if="${m.nbJours != null}"
+                             th:text="${m.nbJours} + ' jour' + (${m.nbJours > 1} ? 's' : '') + ' de mission'"></div>
+                        <div class="alert alert-warning small mb-0">
+                            <i class="fas fa-hourglass-half me-1"></i>
+                            <span th:text="${raisonCalcul != null ? raisonCalcul : 'Per diem non calculé.'}"></span>
+                        </div>
+                    </th:block>
+                </div>
+            </div>
+
+            <div class="card shadow-sm border-0">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-history me-2"></i> Circuit</h5>
+                </div>
+                <div class="card-body small">
+                    <div class="mb-2">
+                        <span class="text-muted">Saisie par</span>
+                        <span th:text="${m.saisiPar.nom + ' ' + (m.saisiPar.prenom != null ? m.saisiPar.prenom : '')}"></span>
+                        <span class="text-muted" th:text="'le ' + ${#temporals.format(m.dateCreation, 'dd/MM/yyyy HH:mm')}"></span>
+                    </div>
+                    <ul class="list-unstyled mb-0">
+                        <li th:each="v : ${historique}" class="border-top pt-2 mt-2">
+                            <i class="fas me-1" th:classappend="${v.decision.icone + ' ' + v.decision.couleur}"></i>
+                            <strong th:text="${v.decision.libelle}"></strong>
+                            <span class="text-muted" th:if="${v.etape.valideur != null}" th:text="'(' + ${v.etape.valideur} + ')'"></span>
+                            <div class="text-muted">
+                                <span th:text="${v.acteur.nom + ' ' + (v.acteur.prenom != null ? v.acteur.prenom : '')}"></span>,
+                                <span th:text="${#temporals.format(v.dateDecision, 'dd/MM/yyyy HH:mm')}"></span>
+                            </div>
+                            <div th:if="${v.commentaire != null}" class="fst-italic" style="white-space: pre-line" th:text="${v.commentaire}"></div>
+                        </li>
+                    </ul>
+                    <div th:if="${m.statut.estUneValidation()}" class="border-top pt-2 mt-2 text-primary">
+                        <i class="fas fa-hourglass-half me-1"></i>
+                        <span th:text="'En attente : ' + ${m.statut.valideur}"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

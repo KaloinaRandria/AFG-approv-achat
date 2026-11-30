@@ -120,6 +120,19 @@ public class BaremePerDiemService {
         return m;
     }
 
+    /**
+     * Contre-valeur indicative d'un montant en franc CFA ou en euro (ex. « 457,35 EUR » pour
+     * 300 000 XOF), au cours enregistré des devises ; vide pour une autre devise ou sans cours.
+     */
+    public Optional<String> contreValeur(BigDecimal montant, Devise de) {
+        if (montant == null || de == null || de.getAcronyme() == null) return Optional.empty();
+        String cible = DEVISE_EQUIVALENTE.get(de.getAcronyme().toUpperCase());
+        if (cible == null) return Optional.empty();
+        return deviseRepo.findByAcronymeIgnoreCase(cible)
+                .flatMap(vers -> convertir(montant, de, vers))
+                .map(v -> String.format(Locale.FRANCE, "%,.2f", v) + " " + cible);
+    }
+
     /** Montant converti au cours en ariary des deux devises, arrondi au centime ; vide sans cours. */
     static Optional<BigDecimal> convertir(BigDecimal montant, Devise de, Devise vers) {
         if (montant == null || de == null || vers == null || de.getCoursAriary() <= 0 || vers.getCoursAriary() <= 0) {

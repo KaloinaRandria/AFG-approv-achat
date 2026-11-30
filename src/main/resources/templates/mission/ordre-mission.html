@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <!-- Le titre devient le nom proposé du fichier PDF à l'enregistrement -->
+    <title th:text="'Ordre de mission ' + ${#strings.replace(mission.numeroOm, '/', '-')} + ' - ' + ${mission.missionnaire.nom}">Ordre de mission</title>
+    <style>
+        /* Page A4 reproduisant le modèle de la DRH (ordre de mission n° 093/26) */
+        @page { size: A4; margin: 0; }
+
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; background: #e9ecef; }
+        body {
+            font-family: Calibri, "Segoe UI", Carlito, Arial, sans-serif;
+            font-size: 11.5pt;
+            color: #222;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .barre {
+            position: sticky; top: 0; z-index: 10;
+            display: flex; gap: .5rem; justify-content: center; align-items: center;
+            padding: .6rem; background: #0A1A44; color: #fff; font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt;
+        }
+        .barre button, .barre a {
+            font: inherit; padding: .4rem .9rem; border-radius: 4px; border: 0; cursor: pointer;
+            text-decoration: none;
+        }
+        .barre button { background: #2fb36b; color: #fff; }
+        .barre a { background: #fff; color: #0A1A44; }
+
+        .page {
+            position: relative;
+            width: 210mm; height: 297mm;
+            margin: 1rem auto; padding: 14mm 22mm 30mm 22mm;
+            background: #fff; box-shadow: 0 0 6px rgba(0, 0, 0, .25);
+            overflow: hidden;
+        }
+
+        .logo img { height: 25mm; }
+
+        .lieu-date { text-align: right; margin: 12mm 8mm 0 0; }
+
+        .titre {
+            margin: 11mm auto 0; width: fit-content;
+            padding: 3.5mm 9mm;
+            border: 1.2px solid #222;
+            font-family: Cambria, "Times New Roman", Georgia, serif;
+            font-size: 17pt; letter-spacing: .3px;
+        }
+
+        .attestation { margin-top: 11mm; }
+
+        .missionnaire { text-align: center; margin-top: 8mm; line-height: 1.5; }
+        .missionnaire .nom { font-weight: bold; }
+
+        .destination { margin-top: 9mm; line-height: 1.5; }
+        .objet { margin-top: 10mm; }
+
+        table.dates { margin-top: 5mm; border-collapse: collapse; }
+        table.dates td { padding: .6mm 0; vertical-align: top; }
+        table.dates td.libelle { width: 72mm; }
+        table.dates td.sep { width: 20mm; text-align: center; }
+        table.dates td.valeur { font-style: italic; }
+        table.dates td.valeur.texte { font-style: normal; }
+
+        .mentions { margin-top: 10mm; text-align: justify; line-height: 1.45; }
+        .mentions p { margin: 0 0 4mm; }
+
+        .signature {
+            position: absolute; right: 22mm; top: 222mm;
+            width: 70mm; text-align: center; line-height: 1.5;
+        }
+        .signature .valide { font-size: 9pt; color: #555; font-style: italic; margin: 1mm 0 6mm; }
+
+        .pied {
+            position: absolute; left: 10mm; right: 10mm; bottom: 9mm;
+            text-align: center; font-size: 8pt; line-height: 1.35; color: #333;
+        }
+
+        @media print {
+            html, body { background: #fff; }
+            .barre { display: none; }
+            .page { margin: 0; box-shadow: none; }
+        }
+    </style>
+</head>
+<body th:with="m=${mission}">
+
+<div class="barre">
+    <span th:text="'Ordre de mission n° ' + ${m.numeroOm}"></span>
+    <button type="button" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
+    <a th:href="@{/mission/{id}(id=${m.id})}">Retour à la mission</a>
+</div>
+
+<div class="page">
+    <div class="logo"><img th:src="@{/img/logo_afg.png}" alt="AFG Bank"></div>
+
+    <div class="lieu-date" th:text="'Antananarivo, le ' + ${dateOrdre}">Antananarivo, le 21 octobre 2026</div>
+
+    <div class="titre" th:text="'ORDRE DE MISSION N° ' + ${m.numeroOm}">ORDRE DE MISSION N° 093/26</div>
+
+    <p class="attestation">Nous soussignés, AFG BANK MADAGASCAR, attestons par la présente que :</p>
+
+    <div class="missionnaire">
+        <div class="nom"
+             th:text="${(m.civilite != null ? m.civilite.libelle + ' ' : '') + m.missionnaire.nom + (m.missionnaire.prenom != null ? ' ' + m.missionnaire.prenom : '')}">
+            Madame RANAIVOSOA Cathy Domoina
+        </div>
+        <div th:if="${m.fonctionMissionnaire != null}" th:text="'(' + ${m.fonctionMissionnaire} + ')'">(Directeur Marketing et Communication)</div>
+    </div>
+
+    <p class="destination">
+        doit se rendre à <strong th:text="${m.destination}">TULEAR, MADAGASCAR</strong>
+        conformément à l’itinéraire décrit ci-dessous :
+    </p>
+
+    <p class="objet">Objet de la mission : <strong th:text="${m.objet}">Mission d'aménagement de l'agence de Tuléar.</strong></p>
+
+    <table class="dates">
+        <tr>
+            <td class="libelle" th:text="'Date de départ ' + ${m.villeDepart}">Date de départ Antananarivo</td>
+            <td class="sep">:</td>
+            <td class="valeur" th:text="${#temporals.format(m.dateDepartAller, 'dd/MM/yyyy')}">25/10/2026</td>
+        </tr>
+        <tr>
+            <td class="libelle" th:text="'Date d’arrivée ' + ${m.villeDestination()}">Date d’arrivée Tuléar</td>
+            <td class="sep">:</td>
+            <td class="valeur" th:text="${#temporals.format(m.dateArriveeAller, 'dd/MM/yyyy')}">25/10/2026</td>
+        </tr>
+        <tr>
+            <td class="libelle" th:text="'Date de départ ' + ${m.villeDestination()}">Date de départ Tuléar</td>
+            <td class="sep">:</td>
+            <td class="valeur" th:text="${#temporals.format(m.dateDepartRetour, 'dd/MM/yyyy')}">27/10/2026</td>
+        </tr>
+        <tr>
+            <td class="libelle" th:text="'Date d’arrivée ' + ${m.villeDepart}">Date d’arrivée Antananarivo</td>
+            <td class="sep">:</td>
+            <td class="valeur" th:text="${#temporals.format(m.dateArriveeRetour, 'dd/MM/yyyy')}">27/10/2026</td>
+        </tr>
+        <tr>
+            <td class="libelle">Mode de transport</td>
+            <td class="sep">:</td>
+            <td class="valeur texte" th:text="${m.transport.type}">Avion</td>
+        </tr>
+    </table>
+
+    <div class="mentions">
+        <p>Tous les frais de séjour liés à cette mission sont pris en charge par AFG BANK MADAGASCAR.</p>
+        <p>En foi de quoi, nous lui délivrons le présent ordre de mission pour servir et valoir ce que de droit.</p>
+    </div>
+
+    <div class="signature">
+        <div th:text="${m.signataire != null ? (m.signataire.prenom != null ? m.signataire.prenom + ' ' : '') + m.signataire.nom : ''}">Sophie DAGO</div>
+        <div class="valide" th:text="'Validé électroniquement le ' + ${#temporals.format(m.dateOrdre, 'dd/MM/yyyy')}">Validé électroniquement le 21/10/2026</div>
+        <div>Secrétaire Général</div>
+    </div>
+
+    <div class="pied">
+        AFG BANK MADAGASCAR SOCIETE ANONYME AU CAPITAL DE MGA 95 000 000 000<br>
+        SIEGE SOCIAL IMMEUBLE GATEWAY – ANKORONDRANO - Rue Seth RANOHISOA - 101 ANTANANARIVO – BP 103 - ANTANINARENINA<br>
+        RCS 2023B00266 - NIF 5017735499 – STAT 64191 11 2023 0 10266
+    </div>
+</div>
+
+</body>
+</html>

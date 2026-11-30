@@ -4,9 +4,12 @@ import afg.achat.afgApprovAchat.model.perdiem.BaremePerDiem;
 import afg.achat.afgApprovAchat.model.perdiem.CategoriePersonnel;
 import afg.achat.afgApprovAchat.model.perdiem.ZoneMission;
 import afg.achat.afgApprovAchat.model.util.Devise;
+import afg.achat.afgApprovAchat.model.utilisateur.Poste;
 import afg.achat.afgApprovAchat.model.utilisateur.Utilisateur;
 import afg.achat.afgApprovAchat.repository.util.DeviseRepo;
+import afg.achat.afgApprovAchat.repository.utilisateur.PosteRepo;
 import afg.achat.afgApprovAchat.service.perdiem.BaremePerDiemService;
+import afg.achat.afgApprovAchat.service.perdiem.MissionService;
 import afg.achat.afgApprovAchat.service.perdiem.ReferentielMissionService;
 import afg.achat.afgApprovAchat.service.securite.Habilitations;
 import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
@@ -22,7 +25,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -42,6 +47,8 @@ public class PerDiemController {
     private final ReferentielMissionService referentielService;
     private final UtilisateurService utilisateurService;
     private final DeviseRepo deviseRepo;
+    private final MissionService missionService;
+    private final PosteRepo posteRepo;
 
     // ── Barème ───────────────────────────────────────────────────────────────
 
@@ -119,11 +126,39 @@ public class PerDiemController {
     // ── Référentiels : catégories de personnel et zones ──────────────────────
 
     @GetMapping("/referentiels")
-    public String referentiels(Model model) {
+    public String referentiels(@RequestParam(name = "sansCategorie", defaultValue = "false") boolean sansCategorie,
+                               Model model) {
         model.addAttribute("categories", referentielService.categories());
+        model.addAttribute("categoriesActives", referentielService.categoriesActives());
         model.addAttribute("zones", referentielService.zones());
         model.addAttribute("peutGerer", ReferentielMissionService.peutGerer(auth()));
+
+        // Lien poste → catégorie (proposition de la catégorie sur les missions)
+        Map<Integer, CategoriePersonnel> categoriesPostes = missionService.categoriesDesPostes();
+        List<Poste> postes = posteRepo.findAll().stream()
+                .sorted(Comparator.comparing(p -> p.getPoste() == null ? "" : p.getPoste().trim().toLowerCase()))
+                .toList();
+        long nbSansCategorie = postes.stream().filter(p -> !categoriesPostes.containsKey(p.getId())).count();
+        model.addAttribute("postes", sansCategorie
+                ? postes.stream().filter(p -> !categoriesPostes.containsKey(p.getId())).toList()
+                : postes);
+        model.addAttribute("categoriesPostes", categoriesPostes);
+        model.addAttribute("nbPostesSansCategorie", nbSansCategorie);
+        model.addAttribute("sansCategorie", sansCategorie);
         return "perdiem/referentiels";
+    }
+
+    @PostMapping("/poste/{id}/categorie")
+    public String categoriePoste(@PathVariable int id,
+                                 @RequestParam(name = "idCategorie", required = false) Integer idCategorie,
+                                 @RequestParam(name = "sansCategorie", defaultValue = "false") boolean sansCategorie,
+                                 RedirectAttributes ra) {
+        return executer(ra, sansCategorie ? REFERENTIELS + "?sansCategorie=true" : REFERENTIELS, () -> {
+            Poste p = posteRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("Poste introuvable."));
+            missionService.definirCategoriePoste(auth(), id, idCategorie);
+            return "Poste « " + p.getPoste().trim() + " » : "
+                    + (idCategorie == null ? "catégorie retirée." : "catégorie enregistrée.");
+        });
     }
 
     @PostMapping("/categorie/ajouter")
