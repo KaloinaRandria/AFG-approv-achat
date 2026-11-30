@@ -5,7 +5,11 @@
 > Lot 2 codé le 30/11/2026 (détail : `docs/plan-per-diem-lot2.md` ; script `10_per_diem_missions.sql` exécuté en PREPROD le 30/11/2026).
 > Lots 3 et 4 codés le 30/11/2026 : circuit DRH → CG → S.G. (`MissionWorkflowService`, `validation_mission`,
 > écran « Missions à valider », mails) et ordre de mission numéroté imprimable / PDF (`mission/ordre-mission.html`) ;
-> script `11_per_diem_circuit_ordre_mission.sql` exécuté en PREPROD le 30/11/2026, schéma validé. Les points marqués **[à confirmer]** reprennent
+> script `11_per_diem_circuit_ordre_mission.sql` exécuté en PREPROD le 30/11/2026, schéma validé.
+> Lot 5 codé le 30/11/2026 (détail : `docs/plan-per-diem-lot5.md`) : paiement de l'avance par la Finance,
+> décompte de retour (complément / reversement validé par le DRH), annulation, liste « Missions à traiter »,
+> frise du circuit sur la fiche ; script `12_per_diem_paiement_regularisation.sql` exécuté en PREPROD le 30/11/2026, schéma validé.
+> Les points marqués **[à confirmer]** reprennent
 > les questions ouvertes du §9 ; la valeur indiquée est la recommandation retenue par défaut.
 > Modèle de référence : ordre de mission n° 093/26 (mission à Tuléar, 25 au 27/10/2026).
 

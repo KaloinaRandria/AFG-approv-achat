@@ -24,7 +24,10 @@ public class ValidationMission {
         SOUMISSION("Soumise au DRH", "fa-paper-plane", "text-primary"),
         APPROBATION("Approuvée", "fa-check-circle", "text-success"),
         REFUS("Refusée", "fa-times-circle", "text-danger"),
-        RENVOI("Renvoyée au RH pour correction", "fa-undo", "text-warning");
+        RENVOI("Renvoyée au RH pour correction", "fa-undo", "text-warning"),
+        PAIEMENT("Paiement enregistré", "fa-money-bill-wave", "text-success"),
+        REGULARISATION("Décompte de retour saisi", "fa-balance-scale", "text-primary"),
+        ANNULATION("Mission annulée", "fa-ban", "text-danger");
 
         private final String libelle;
         private final String icone;

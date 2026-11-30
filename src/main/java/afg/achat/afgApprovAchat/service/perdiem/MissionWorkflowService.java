@@ -48,6 +48,7 @@ public class MissionWorkflowService {
     private final CompteurOrdreMissionRepo compteurRepo;
     private final CentreBudgetaireRepo centreBudgetaireRepo;
     private final MissionNotificationService notificationService;
+    private final MissionReglementService reglementService;
 
     // ── Droits ───────────────────────────────────────────────────────────────
 
@@ -68,22 +69,41 @@ public class MissionWorkflowService {
         return m != null && m.getStatut() == EtapeMission.VALIDATION_DRH && peutDecider(m, u, auth);
     }
 
-    /** Statuts où l'utilisateur a une décision à prendre (liste « à traiter »). */
+    /**
+     * Statuts où l'utilisateur peut avoir une action à faire (liste « à traiter ») : validations de
+     * l'ordre de mission, paiements (Finance), décompte de retour (RH MAKER) et sa validation (DRH).
+     */
     public static List<EtapeMission> etapesATraiter(Authentication auth) {
-        return java.util.Arrays.stream(EtapeMission.values())
-                .filter(EtapeMission::estUneValidation)
+        List<EtapeMission> etapes = new java.util.ArrayList<>(java.util.Arrays.stream(EtapeMission.values())
+                .filter(EtapeMission::attendUneAction)
                 .filter(e -> Habilitations.estAdmin(auth) || Habilitations.aRole(auth, e.getRoleRequis()))
-                .toList();
+                .toList());
+        // Reversement d'une mission annulée après le paiement de l'avance : Finance
+        if (MissionReglementService.estFinance(auth)) etapes.add(EtapeMission.ANNULEE);
+        return etapes;
+    }
+
+    /** L'utilisateur a une action à faire sur la mission à son étape actuelle. */
+    public boolean peutAgir(Mission m, Utilisateur u, Authentication auth, LocalDate aujourdhui) {
+        return switch (m.getStatut()) {
+            case VALIDATION_DRH, VALIDATION_CG, VALIDATION_SG -> peutDecider(m, u, auth);
+            case EMISE, SOLDE_A_REGLER -> MissionReglementService.peutRegler(m, u, auth);
+            case ANNULEE -> MissionReglementService.peutRegler(m, u, auth) && reglementService.paiementEnAttente(m).isPresent();
+            case PAYEE -> MissionReglementService.peutRegulariser(m, u, auth, aujourdhui);
+            case REGULARISATION_DRH -> MissionReglementService.peutValiderDecompte(m, u, auth);
+            default -> false;
+        };
     }
 
     // ── Lecture ──────────────────────────────────────────────────────────────
 
-    /** Missions qui attendent une décision de l'utilisateur, les plus anciennes soumissions d'abord. */
+    /** Missions qui attendent une action de l'utilisateur, les plus anciennes soumissions d'abord. */
     public List<Mission> aTraiter(Utilisateur u, Authentication auth) {
         List<EtapeMission> etapes = etapesATraiter(auth);
         if (etapes.isEmpty()) return List.of();
+        LocalDate aujourdhui = LocalDate.now();
         return missionRepo.findByStatuts(etapes).stream()
-                .filter(m -> peutDecider(m, u, auth))
+                .filter(m -> peutAgir(m, u, auth, aujourdhui))
                 .toList();
     }
 
@@ -123,11 +143,12 @@ public class MissionWorkflowService {
         Mission enregistree = missionRepo.save(m);
         ValidationMission v = validationRepo.save(new ValidationMission(enregistree, etape, Decision.APPROBATION, u, texte(commentaire)));
 
-        if (suivante.estUneValidation()) {
-            notificationService.aValider(enregistree);
-        } else {
+        if (suivante == EtapeMission.EMISE) {
+            // Avance du per diem (100 %) à payer par la Finance ; missionnaire et RH prévenus de l'émission
+            reglementService.creerAvance(enregistree);
             notificationService.decision(enregistree, v);
         }
+        notificationService.aValider(enregistree);
         return enregistree;
     }
 

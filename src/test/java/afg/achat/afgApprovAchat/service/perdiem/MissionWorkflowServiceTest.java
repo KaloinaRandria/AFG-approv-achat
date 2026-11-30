@@ -43,6 +43,7 @@ class MissionWorkflowServiceTest {
     @Mock CompteurOrdreMissionRepo compteurRepo;
     @Mock CentreBudgetaireRepo centreBudgetaireRepo;
     @Mock MissionNotificationService notificationService;
+    @Mock MissionReglementService reglementService;
 
     @InjectMocks MissionWorkflowService service;
 
@@ -108,6 +109,7 @@ class MissionWorkflowServiceTest {
         assertSame(sg, mission.getSignataire());
         assertTrue(mission.estEmise());
         verify(compteurRepo).creerSiAbsent(annee);
+        verify(reglementService).creerAvance(mission);   // avance à payer par la Finance
         verify(compteurRepo).save(argThat(c -> c.getDernierNumero() == 94));
         verify(notificationService).decision(eq(mission), argThat(v -> v.getDecision() == Decision.APPROBATION));
 
@@ -159,10 +161,12 @@ class MissionWorkflowServiceTest {
 
     @Test
     void etapesATraiterSelonLesRoles() {
-        assertEquals(List.of(EtapeMission.VALIDATION_DRH), MissionWorkflowService.etapesATraiter(drhAuth));
+        assertEquals(List.of(EtapeMission.VALIDATION_DRH, EtapeMission.REGULARISATION_DRH), MissionWorkflowService.etapesATraiter(drhAuth));
         assertEquals(List.of(EtapeMission.VALIDATION_CG), MissionWorkflowService.etapesATraiter(controleurAuth));
         assertEquals(List.of(EtapeMission.VALIDATION_SG), MissionWorkflowService.etapesATraiter(sgAuth));
-        assertTrue(MissionWorkflowService.etapesATraiter(rhMakerAuth).isEmpty());
+        assertEquals(List.of(EtapeMission.PAYEE), MissionWorkflowService.etapesATraiter(rhMakerAuth));
+        assertEquals(List.of(EtapeMission.EMISE, EtapeMission.SOLDE_A_REGLER, EtapeMission.ANNULEE),
+                MissionWorkflowService.etapesATraiter(auth("ROLE_FINANCE")));
         assertTrue(MissionWorkflowService.etapesATraiter(collaborateurAuth).isEmpty());
     }
 

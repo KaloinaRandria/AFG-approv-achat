@@ -8,6 +8,16 @@
     <th:block th:insert="~{fragment/font :: font}"></th:block>
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
     <meta name="context-path" th:content="@{/}" />
+    <style>
+        /* Frise du circuit : compléments de .approval-stepper (datatables.css) */
+        .frise-mission .step { min-width: 96px; max-width: 130px; }
+        .frise-mission .qui { font-size: .72rem; color: #6c757d; text-align: center; line-height: 1.15; margin-top: 2px; }
+        .frise-mission .step.is-refused { opacity: 1; }
+        .frise-mission .step.is-refused .dot { border-color: #dc3545; background: #dc3545; color: #fff; }
+        .frise-mission .step.is-refused .label { color: #dc3545; font-weight: 600; }
+        .frise-mission .step.is-current .label { font-weight: 600; }
+        @media (max-width: 992px) { .frise-mission { overflow-x: auto; } }
+    </style>
 </head>
 <body>
 
@@ -65,6 +75,28 @@
             <i class="fas fa-user-shield me-2"></i>
             Vous avez saisi cette mission ou en êtes le missionnaire : une autre personne doit la valider.
         </div>
+
+        <!-- ===================== FRISE DU CIRCUIT ===================== -->
+        <div class="approval-stepper frise-mission mt-2">
+            <th:block th:each="e, it : ${frise}">
+                <div class="step" th:classappend="${e.etat.classe}">
+                    <div class="dot">
+                        <i class="fas" th:classappend="${e.etat.icone != null ? e.etat.icone : e.icone}"></i>
+                    </div>
+                    <div class="label" th:text="${e.libelle}"></div>
+                    <div class="qui" th:if="${e.acteur != null}">
+                        <span th:text="${e.acteur.nom}"></span><br>
+                        <span th:text="${#temporals.format(e.date, 'dd/MM/yyyy')}"></span>
+                    </div>
+                    <div class="qui" th:if="${e.acteur == null and e.etat.name() == 'EN_COURS'}"
+                         th:text="${m.statut.actionAttendue != null ? m.statut.actionAttendue : e.qui}"></div>
+                    <div class="qui" th:if="${e.acteur == null and e.etat.name() == 'A_VENIR'}" th:text="${e.qui}"></div>
+                    <div class="qui text-danger" th:if="${e.etat.name() == 'REFUSE'}">Refusée</div>
+                    <div class="qui text-danger" th:if="${e.etat.name() == 'ANNULEE_ICI'}">Annulée</div>
+                </div>
+                <div class="line" th:if="${!it.last}" th:classappend="${e.estFaite() and frise[it.index + 1].etat.name() != 'ABANDONNE'} ? 'is-done' : ''"></div>
+            </th:block>
+        </div>
     </section>
 
     <!-- ===================== DÉCISION ATTENDUE ===================== -->
@@ -112,6 +144,138 @@
                                 data-confirm="Refuser la mission ?" data-confirm-texte="Le refus est définitif."
                                 data-confirm-bouton="Refuser" data-confirm-type="danger">
                             <i class="fas fa-times me-2"></i> Refuser
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== ANNULÉE ===================== -->
+    <section class="mb-4" th:if="${m.statut.name() == 'ANNULEE' and m.motifAnnulation != null}">
+        <div class="alert alert-danger mb-0">
+            <i class="fas fa-ban me-2"></i>
+            <strong>Mission annulée</strong>
+            <span th:if="${m.dateAnnulation != null}" th:text="'le ' + ${#temporals.format(m.dateAnnulation, 'dd/MM/yyyy')}"></span>
+            <span th:if="${m.annulePar != null}" th:text="'par ' + ${m.annulePar.nom + ' ' + (m.annulePar.prenom != null ? m.annulePar.prenom : '')}"></span> :
+            <em th:text="${m.motifAnnulation}"></em>
+        </div>
+    </section>
+
+    <!-- ===================== RÈGLEMENT (FINANCE) ===================== -->
+    <section class="mb-4" th:if="${peutRegler}">
+        <div class="card shadow-sm border-0 border-start border-4 border-success">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-hand-holding-usd me-2"></i>
+                    <span th:text="${paiementEnAttente.type.estUnVersement()} ? 'Paiement à effectuer — ' + ${paiementEnAttente.type.libelle} : 'Remboursement à enregistrer — ' + ${paiementEnAttente.type.libelle}"></span>
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="fs-5 fw-bold mb-3"
+                   th:text="${#numbers.formatDecimal(paiementEnAttente.montant, 1, 'WHITESPACE', 2, 'COMMA')} + ' ' + ${paiementEnAttente.devise.acronyme}
+                            + (${paiementEnAttente.type.estUnVersement()} ? ' à verser au missionnaire' : ' à recevoir du missionnaire')"></p>
+                <form method="post" th:action="@{/mission/{id}/regler(id=${m.id})}" class="row g-3" data-chargement="Enregistrement…">
+                    <div class="col-md-3">
+                        <label for="modeReglement" class="form-label required-field">Mode de règlement</label>
+                        <select id="modeReglement" name="modeReglement" class="form-select" required>
+                            <option value="">— Choisir —</option>
+                            <option th:each="mr : ${modesReglement}" th:value="${mr.name()}" th:text="${mr.libelle}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="reference" class="form-label">Référence</label>
+                        <input type="text" id="reference" name="reference" class="form-control" maxlength="100"
+                               placeholder="N° de virement, de chèque…">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="dateReglement" class="form-label required-field">Date du règlement</label>
+                        <input type="date" id="dateReglement" name="dateReglement" class="form-control" required
+                               th:value="${aujourdhui}" th:max="${aujourdhui}">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="commentaireReglement" class="form-label">Commentaire</label>
+                        <input type="text" id="commentaireReglement" name="commentaire" class="form-control">
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-gradient-green"
+                                data-confirm="Enregistrer le règlement ?" data-confirm-bouton="Enregistrer" data-confirm-type="question">
+                            <i class="fas fa-check me-2"></i> Enregistrer le règlement
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== DÉCOMPTE DE RETOUR (RH MAKER) ===================== -->
+    <section class="mb-4" th:if="${peutRegulariser}">
+        <div class="card shadow-sm border-0 border-start border-4 border-primary">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-balance-scale me-2"></i> Décompte de retour</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small">
+                    Saisissez les dates réelles de la mission. Le per diem réel est calculé au même taux journalier
+                    (<span th:text="${#numbers.formatDecimal(m.tauxJournalier, 1, 'WHITESPACE', 2, 'COMMA')} + ' ' + ${m.devise.acronyme}"></span> par jour).
+                    S'il est identique à l'avance, la mission est clôturée ; sinon le DRH valide l'écart, puis la Finance règle
+                    le complément ou enregistre le reversement.
+                </p>
+                <form method="post" th:action="@{/mission/{id}/decompte(id=${m.id})}" class="row g-3" data-chargement="Enregistrement…">
+                    <div class="col-md-3">
+                        <label for="dateDepartReelle" class="form-label required-field">Départ réel</label>
+                        <input type="date" id="dateDepartReelle" name="dateDepartReelle" class="form-control" required
+                               th:value="${m.dateDepartReelle != null ? m.dateDepartReelle : m.dateDepartAller}">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="dateRetourReelle" class="form-label required-field">Retour réel</label>
+                        <input type="date" id="dateRetourReelle" name="dateRetourReelle" class="form-control" required
+                               th:value="${m.dateRetourReelle != null ? m.dateRetourReelle : m.dateArriveeRetour}" th:max="${aujourdhui}">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="commentaireDecompte" class="form-label">Raison de l'écart</label>
+                        <input type="text" id="commentaireDecompte" name="commentaire" class="form-control"
+                               placeholder="Obligatoire si les dates diffèrent (prolongation, retour anticipé…)">
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-gradient-blue"
+                                data-confirm="Enregistrer le décompte de retour ?" data-confirm-bouton="Enregistrer" data-confirm-type="question">
+                            <i class="fas fa-save me-2"></i> Enregistrer le décompte
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== VALIDATION DU DÉCOMPTE (DRH) ===================== -->
+    <section class="mb-4" th:if="${peutValiderDecompte}">
+        <div class="card shadow-sm border-0 border-start border-4 border-primary">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-gavel me-2"></i> Décision — décompte de retour (DRH)</h5>
+            </div>
+            <div class="card-body">
+                <p th:if="${ecart != null}">
+                    <span th:text="${m.nbJoursReels} + ' jour(s) réel(s) au lieu de ' + ${m.nbJours}"></span> :
+                    <strong th:text="${#numbers.formatDecimal(ecart.abs(), 1, 'WHITESPACE', 2, 'COMMA')} + ' ' + ${m.devise.acronyme}
+                                     + (${ecart.signum() > 0} ? ' de complément à verser' : ' de trop-perçu à reverser')"></strong>
+                </p>
+                <form method="post" th:action="@{/mission/{id}/decompte/valider(id=${m.id})}" data-chargement="Enregistrement…">
+                    <div class="mb-3">
+                        <label for="commentaireDrh" class="form-label">Commentaire</label>
+                        <textarea id="commentaireDrh" name="commentaire" class="form-control" rows="2"
+                                  placeholder="Obligatoire pour renvoyer"></textarea>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-gradient-green"
+                                data-confirm="Valider le décompte ?" data-confirm-texte="Le solde sera à régler par la Finance."
+                                data-confirm-bouton="Valider" data-confirm-type="question">
+                            <i class="fas fa-check me-2"></i> Valider le décompte
+                        </button>
+                        <button type="submit" class="btn btn-outline-warning"
+                                th:formaction="@{/mission/{id}/decompte/renvoyer(id=${m.id})}"
+                                data-confirm="Renvoyer le décompte au RH ?" data-confirm-bouton="Renvoyer" data-confirm-type="warning">
+                            <i class="fas fa-undo me-2"></i> Renvoyer au RH pour correction
                         </button>
                     </div>
                 </form>
@@ -225,10 +389,65 @@
                             <div th:if="${v.commentaire != null}" class="fst-italic" style="white-space: pre-line" th:text="${v.commentaire}"></div>
                         </li>
                     </ul>
-                    <div th:if="${m.statut.estUneValidation()}" class="border-top pt-2 mt-2 text-primary">
+                    <div th:if="${m.statut.attendUneAction()}" class="border-top pt-2 mt-2 text-primary">
                         <i class="fas fa-hourglass-half me-1"></i>
-                        <span th:text="'En attente : ' + ${m.statut.valideur}"></span>
+                        <span th:text="'En attente : ' + ${m.statut.actionAttendue} + ' (' + ${m.statut.valideur} + ')'"></span>
                     </div>
+                </div>
+            </div>
+
+            <!-- ===================== PAIEMENTS ===================== -->
+            <div class="card shadow-sm border-0 mt-4" th:if="${!#lists.isEmpty(paiements)}">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-money-check-alt me-2"></i> Paiements</h5>
+                </div>
+                <div class="card-body small">
+                    <div th:each="p : ${paiements}" class="border-bottom pb-2 mb-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <strong th:text="${p.type.libelle}"></strong>
+                            <span class="badge" th:classappend="${p.statut.badge}" th:text="${p.statut.libelle}"></span>
+                        </div>
+                        <div th:text="${(p.type.estUnVersement() ? '' : '− ') + #numbers.formatDecimal(p.montant, 1, 'WHITESPACE', 2, 'COMMA') + ' ' + p.devise.acronyme}"></div>
+                        <div class="text-muted" th:if="${p.statut.name() == 'REGLE'}">
+                            <span th:text="${p.modeReglement != null ? p.modeReglement.libelle : ''}"></span>
+                            <span th:if="${p.reference != null}" th:text="'— réf. ' + ${p.reference}"></span>
+                            <span th:if="${p.dateReglement != null}" th:text="'— le ' + ${#temporals.format(p.dateReglement, 'dd/MM/yyyy')}"></span>
+                            <span th:if="${p.reglePar != null}" th:text="'par ' + ${p.reglePar.nom + (p.reglePar.prenom != null ? ' ' + p.reglePar.prenom : '')}"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===================== DÉCOMPTE (LECTURE) ===================== -->
+            <div class="card shadow-sm border-0 mt-4" th:if="${m.montantReel != null}">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-balance-scale me-2"></i> Décompte de retour</h5>
+                </div>
+                <div class="card-body small">
+                    <div th:text="'Du ' + ${#temporals.format(m.dateDepartReelle, 'dd/MM/yyyy')} + ' au ' + ${#temporals.format(m.dateRetourReelle, 'dd/MM/yyyy')} + ' : ' + ${m.nbJoursReels} + ' jour(s)'"></div>
+                    <div th:text="'Per diem réel : ' + ${#numbers.formatDecimal(m.montantReel, 1, 'WHITESPACE', 2, 'COMMA')} + ' ' + ${m.devise.acronyme}"></div>
+                    <div th:if="${ecart != null and ecart.signum() != 0}" class="fw-semibold"
+                         th:text="'Écart : ' + (${ecart.signum() > 0} ? '+' : '−') + ${#numbers.formatDecimal(ecart.abs(), 1, 'WHITESPACE', 2, 'COMMA')} + ' ' + ${m.devise.acronyme}"></div>
+                    <div th:if="${ecart != null and ecart.signum() == 0}" class="text-success">Conforme à l'avance</div>
+                </div>
+            </div>
+
+            <!-- ===================== ANNULATION (RH MAKER) ===================== -->
+            <div class="card shadow-sm border-0 mt-4" th:if="${peutAnnuler}">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-ban me-2"></i> Annuler la mission</h5>
+                </div>
+                <div class="card-body small">
+                    <form method="post" th:action="@{/mission/{id}/annuler(id=${m.id})}" data-chargement="Annulation…">
+                        <textarea name="motif" class="form-control form-control-sm mb-2" rows="2" required
+                                  placeholder="Motif de l'annulation (obligatoire)"></textarea>
+                        <button type="submit" class="btn btn-sm btn-outline-danger"
+                                data-confirm="Annuler la mission ?"
+                                th:data-confirm-texte="${m.statut.name() == 'PAYEE'} ? 'L\'avance déjà payée sera à reverser par le missionnaire.' : 'L\'avance non payée sera annulée.'"
+                                data-confirm-bouton="Annuler la mission" data-confirm-type="danger">
+                            <i class="fas fa-ban me-1"></i> Annuler la mission
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>

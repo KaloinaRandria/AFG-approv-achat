@@ -35,24 +35,39 @@ public class MissionNotificationService {
     private final EmailSenderService emailSenderService;
     private final UtilisateurService utilisateurService;
 
-    /** Prévient ceux qui décident à l'étape où se trouve la mission (hors missionnaire et auteur de la saisie). */
+    /**
+     * Prévient ceux qui agissent à l'étape où se trouve la mission (validation, paiement, décompte),
+     * hors missionnaire, auteur de la saisie et auteur du décompte. Rien pour PAYEE : le décompte se
+     * saisit au retour de mission (liste « à traiter » du RH MAKER).
+     */
     public void aValider(Mission m) {
         EtapeMission etape = m.getStatut();
-        if (!etape.estUneValidation()) return;
+        if (!etape.attendUneAction() || etape == EtapeMission.PAYEE) return;
+        prevenirActeurs(m, etape.getRoleRequis(), etape.getActionAttendue() + " (" + etape.getValideur() + ")");
+    }
+
+    /** Mission annulée après le paiement de l'avance : la Finance enregistre le reversement. */
+    public void reversementARegler(Mission m) {
+        prevenirActeurs(m, MissionReglementService.FINANCE, "Reversement de l'avance à enregistrer (mission annulée)");
+    }
+
+    private void prevenirActeurs(Mission m, String role, String aFaire) {
         Map<String, Utilisateur> dest = new LinkedHashMap<>();
-        for (Utilisateur u : utilisateurService.getUtilisateursByRole(etape.getRoleRequis())) {
-            if (!u.isActif() || Habilitations.estAuteur(u, m.getMissionnaire(), m.getSaisiPar())) continue;
+        for (Utilisateur u : utilisateurService.getUtilisateursByRole(role)) {
+            if (!u.isActif() || Habilitations.estAuteur(u, m.getMissionnaire(), m.getSaisiPar(), m.getRegularisePar())) continue;
             ajouter(dest, u);
         }
         if (dest.isEmpty()) {
-            log.warn("Mission {} : aucun valideur ({}) à prévenir.", m.getId(), etape.getRoleRequis());
+            log.warn("Mission {} : personne à prévenir ({}).", m.getId(), role);
             return;
         }
-        envoyer(m, dest, SUJET + "Mission à valider (" + etape.getValideur() + ") : " + resume(m),
-                "Une mission attend votre validation (" + etape.getValideur() + ").", null, null);
+        envoyer(m, dest, SUJET + aFaire + " : " + resume(m), aFaire + ".", null, null);
     }
 
-    /** Prévient de la décision : renvoi → RH MAKER ; refus et émission → RH MAKER et missionnaire. */
+    /**
+     * Prévient de la décision : renvoi → RH MAKER (auteur de la saisie ou du décompte) ; refus, émission,
+     * paiement et annulation → RH MAKER et missionnaire.
+     */
     public void decision(Mission m, ValidationMission v) {
         Map<String, Utilisateur> dest = new LinkedHashMap<>();
         ajouter(dest, m.getSaisiPar());
@@ -60,8 +75,25 @@ public class MissionNotificationService {
         String message;
         switch (v.getDecision()) {
             case RENVOI -> {
-                sujet = SUJET + "Mission renvoyée pour correction : " + resume(m);
-                message = "Le DRH vous renvoie la mission pour correction. Corrigez-la puis soumettez-la de nouveau.";
+                if (v.getEtape() == EtapeMission.REGULARISATION_DRH) {
+                    dest.clear();
+                    ajouter(dest, m.getRegularisePar() != null ? m.getRegularisePar() : m.getSaisiPar());
+                    sujet = SUJET + "Décompte de retour renvoyé pour correction : " + resume(m);
+                    message = "Le DRH vous renvoie le décompte de retour pour correction.";
+                } else {
+                    sujet = SUJET + "Mission renvoyée pour correction : " + resume(m);
+                    message = "Le DRH vous renvoie la mission pour correction. Corrigez-la puis soumettez-la de nouveau.";
+                }
+            }
+            case PAIEMENT -> {
+                ajouter(dest, m.getMissionnaire());
+                sujet = SUJET + "Paiement enregistré : " + resume(m);
+                message = "La Finance a enregistré un paiement du per diem.";
+            }
+            case ANNULATION -> {
+                ajouter(dest, m.getMissionnaire());
+                sujet = SUJET + "Mission annulée : " + resume(m);
+                message = "La mission (ordre de mission n° " + m.getNumeroOm() + ") a été annulée.";
             }
             case REFUS -> {
                 ajouter(dest, m.getMissionnaire());

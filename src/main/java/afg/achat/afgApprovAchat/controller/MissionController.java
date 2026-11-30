@@ -8,6 +8,8 @@ import afg.achat.afgApprovAchat.service.perdiem.CalculPerDiem;
 import afg.achat.afgApprovAchat.service.perdiem.MissionService;
 import afg.achat.afgApprovAchat.service.perdiem.MissionService.Calcul;
 import afg.achat.afgApprovAchat.service.perdiem.MissionWorkflowService;
+import afg.achat.afgApprovAchat.service.perdiem.MissionReglementService;
+import afg.achat.afgApprovAchat.model.perdiem.PaiementMission;
 import org.springframework.data.domain.PageImpl;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -51,6 +53,7 @@ public class MissionController {
 
     private final MissionService missionService;
     private final MissionWorkflowService workflowService;
+    private final MissionReglementService reglementService;
     private final ReferentielMissionService referentielService;
     private final UtilisateurService utilisateurService;
 
@@ -266,7 +269,9 @@ public class MissionController {
                     m.getDateDepartAller(), m.getDateArriveeRetour()).raison());
         }
         // Circuit : historique et décision attendue de l'utilisateur
-        model.addAttribute("historique", workflowService.historique(m));
+        var historique = workflowService.historique(m);
+        model.addAttribute("historique", historique);
+        model.addAttribute("frise", afg.achat.afgApprovAchat.service.perdiem.FriseMission.construire(m, historique));
         boolean peutDecider = MissionWorkflowService.peutDecider(m, moi, auth());
         model.addAttribute("peutDecider", peutDecider);
         model.addAttribute("peutRenvoyer", MissionWorkflowService.peutRenvoyer(m, moi, auth()));
@@ -274,7 +279,93 @@ public class MissionController {
         if (peutDecider && m.getStatut() == EtapeMission.VALIDATION_CG) {
             model.addAttribute("centres", missionService.centresBudgetaires());
         }
+        // Lot 5 : paiements, décompte de retour, annulation
+        LocalDate aujourdhui = LocalDate.now();
+        model.addAttribute("aujourdhui", aujourdhui);
+        model.addAttribute("paiements", reglementService.paiements(m));
+        model.addAttribute("paiementEnAttente", reglementService.paiementEnAttente(m).orElse(null));
+        model.addAttribute("peutRegler", MissionReglementService.peutRegler(m, moi, auth())
+                && reglementService.paiementEnAttente(m).isPresent());
+        model.addAttribute("modesReglement", PaiementMission.ModeReglement.values());
+        model.addAttribute("peutRegulariser", MissionReglementService.peutRegulariser(m, moi, auth(), aujourdhui));
+        model.addAttribute("peutValiderDecompte", MissionReglementService.peutValiderDecompte(m, moi, auth()));
+        model.addAttribute("peutAnnuler", MissionReglementService.peutAnnuler(m, moi, auth()));
+        if (m.getMontantReel() != null) {
+            model.addAttribute("ecart", m.ecartRegularisation());
+        }
         return "mission/mission-fiche";
+    }
+
+    // ── Lot 5 : paiement, décompte de retour, annulation ─────────────────────
+
+    @PostMapping("/{id}/regler")
+    public String regler(@PathVariable int id,
+                         @RequestParam(name = "modeReglement", required = false) PaiementMission.ModeReglement mode,
+                         @RequestParam(name = "reference", required = false) String reference,
+                         @RequestParam(name = "dateReglement", required = false)
+                         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateReglement,
+                         @RequestParam(name = "commentaire", required = false) String commentaire,
+                         RedirectAttributes ra) {
+        return action(id, ra, () -> {
+            Mission m = reglementService.regler(id, connecte(), auth(), mode, reference, dateReglement, commentaire);
+            return "Paiement enregistré. Mission : " + m.getStatut().getLibelle().toLowerCase() + ".";
+        });
+    }
+
+    @PostMapping("/{id}/decompte")
+    public String saisirDecompte(@PathVariable int id,
+                                 @RequestParam(name = "dateDepartReelle", required = false)
+                                 @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate depart,
+                                 @RequestParam(name = "dateRetourReelle", required = false)
+                                 @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate retour,
+                                 @RequestParam(name = "commentaire", required = false) String commentaire,
+                                 RedirectAttributes ra) {
+        return action(id, ra, () -> {
+            Mission m = reglementService.saisirDecompte(id, connecte(), auth(), depart, retour, commentaire);
+            return m.getStatut() == EtapeMission.CLOTUREE
+                    ? "Décompte conforme : mission clôturée."
+                    : "Décompte enregistré : en attente de validation par le DRH.";
+        });
+    }
+
+    @PostMapping("/{id}/decompte/valider")
+    public String validerDecompte(@PathVariable int id,
+                                  @RequestParam(name = "commentaire", required = false) String commentaire,
+                                  RedirectAttributes ra) {
+        return action(id, ra, () -> {
+            reglementService.validerDecompte(id, connecte(), auth(), commentaire);
+            return "Décompte validé : solde à régler par la Finance.";
+        });
+    }
+
+    @PostMapping("/{id}/decompte/renvoyer")
+    public String renvoyerDecompte(@PathVariable int id,
+                                   @RequestParam(name = "commentaire", required = false) String commentaire,
+                                   RedirectAttributes ra) {
+        return action(id, ra, () -> {
+            reglementService.renvoyerDecompte(id, connecte(), auth(), commentaire);
+            return "Décompte renvoyé au RH pour correction.";
+        });
+    }
+
+    @PostMapping("/{id}/annuler")
+    public String annuler(@PathVariable int id,
+                          @RequestParam(name = "motif", required = false) String motif,
+                          RedirectAttributes ra) {
+        return action(id, ra, () -> {
+            reglementService.annuler(id, connecte(), auth(), motif);
+            return "Mission annulée.";
+        });
+    }
+
+    /** Exécute l'action, affiche son message (ok) ou l'erreur (ko), puis revient à la fiche. */
+    private static String action(int id, RedirectAttributes ra, java.util.function.Supplier<String> action) {
+        try {
+            ra.addFlashAttribute("ok", action.get());
+        } catch (IllegalArgumentException | AccessDeniedException e) {
+            ra.addFlashAttribute("ko", e.getMessage());
+        }
+        return "redirect:/mission/" + id;
     }
 
     @PostMapping("/{id}/approuver")

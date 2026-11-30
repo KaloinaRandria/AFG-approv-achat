@@ -118,9 +118,15 @@ public class MissionService {
     public static boolean peutConsulter(Mission m, Utilisateur u, Authentication auth) {
         if (m == null) return false;
         if (Habilitations.estAuteur(u, m.getMissionnaire(), m.getSaisiPar())) return true;
-        return !m.estBrouillon() && (peutVoirToutes(auth)
+        if (m.estBrouillon()) return false;
+        if (peutVoirToutes(auth)
                 || Habilitations.aRole(auth, EtapeMission.VALIDATION_CG.getRoleRequis())
-                || Habilitations.aRole(auth, EtapeMission.VALIDATION_SG.getRoleRequis()));
+                || Habilitations.aRole(auth, EtapeMission.VALIDATION_SG.getRoleRequis())) {
+            return true;
+        }
+        // Finance : missions dont l'ordre est émis (paiements), y compris annulées (reversement)
+        return MissionReglementService.peutConsulterPaiements(auth)
+                && (m.getStatut().estApresEmission() || m.getNumeroOm() != null);
     }
 
     /** Liste de toutes les missions : rôle RH ou administrateur. */

@@ -153,14 +153,53 @@ public class Mission {
     @JoinColumn(name = "id_signataire", referencedColumnName = "id_utilisateur")
     Utilisateur signataire;
 
+    // ── Décompte de retour (régularisation) ──────────────────────────────────
+
+    @Column(name = "date_depart_reelle")
+    LocalDate dateDepartReelle;
+
+    @Column(name = "date_retour_reelle")
+    LocalDate dateRetourReelle;
+
+    @Column(name = "nb_jours_reels")
+    Integer nbJoursReels;
+
+    /** Per diem dû au vu des dates réelles : nb de jours réels × taux journalier figé. */
+    @Column(name = "montant_reel", precision = 15, scale = 2)
+    BigDecimal montantReel;
+
+    @ManyToOne
+    @JoinColumn(name = "id_regularise_par", referencedColumnName = "id_utilisateur")
+    Utilisateur regularisePar;
+
+    @Column(name = "date_regularisation")
+    LocalDateTime dateRegularisation;
+
+    // ── Annulation ───────────────────────────────────────────────────────────
+
+    @Column(name = "motif_annulation", columnDefinition = "TEXT")
+    String motifAnnulation;
+
+    @ManyToOne
+    @JoinColumn(name = "id_annule_par", referencedColumnName = "id_utilisateur")
+    Utilisateur annulePar;
+
+    @Column(name = "date_annulation")
+    LocalDateTime dateAnnulation;
+
     public boolean estBrouillon() {
         return statut == EtapeMission.BROUILLON;
     }
 
-    /** L'ordre de mission est émis (numéroté, imprimable). */
+    /** L'ordre de mission est émis (numéroté, imprimable) et n'a pas été annulé. */
     public boolean estEmise() {
-        return numeroOm != null && (statut == EtapeMission.EMISE || statut == EtapeMission.PAYEE
-                || statut == EtapeMission.CLOTUREE);
+        return numeroOm != null && statut.estApresEmission();
+    }
+
+    /** Écart du décompte de retour : per diem réel − per diem payé (positif : complément ; négatif : reversement). */
+    public BigDecimal ecartRegularisation() {
+        if (montantReel == null || montantPerDiem == null) return null;
+        return montantReel.subtract(montantPerDiem);
     }
 
     /** Numéro au format NNN/AA (ex. 93 en 2026 → « 093/26 »). */
