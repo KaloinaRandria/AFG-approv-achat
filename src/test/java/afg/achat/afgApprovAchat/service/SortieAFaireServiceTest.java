@@ -30,6 +30,12 @@ class SortieAFaireServiceTest {
     @Mock ReservationStockService reservationStockService;
     @InjectMocks SortieAFaireService service;
 
+    @org.junit.jupiter.api.BeforeEach
+    void setUp() {
+        // Vraie répartition du stock entre les lignes d'une demande, appuyée sur le stockLibre simulé
+        when(reservationStockService.repartirStockLibre(any(), any())).thenCallRealMethod();
+    }
+
     private static DemandeFille ligne(int id, DemandeMere dm, String code, double quantite) {
         Article a = new Article();
         a.setCodeArticle(code);
@@ -77,7 +83,8 @@ class SortieAFaireServiceTest {
 
         service.demandes();
 
-        verify(reservationStockService, times(2)).stockLibre("ART", List.of(7, 8));
+        // Un seul calcul par article, en excluant les réservations des deux lignes de la demande
+        verify(reservationStockService).stockLibre("ART", List.of(7, 8));
     }
 
     @Test

@@ -56,6 +56,8 @@ class BonSortieServiceTest {
     private DemandeMere demande;
     private final Utilisateur mg = new Utilisateur();
     private final List<BonSortieFille> lignesEnregistrees = new ArrayList<>();
+    // Lignes de la demande créées par ligne(...) : répartition du stock entre elles
+    private final List<DemandeFille> lignesDemande = new ArrayList<>();
     private BonSortieMere bsEnregistre;
 
     @BeforeEach
@@ -79,10 +81,12 @@ class BonSortieServiceTest {
         when(bsFilleRepo.sumQuantiteSortieByDemandeFille(any())).thenReturn(0.0);
         when(stockMereRepo.findByDemandeMere(any())).thenReturn(Optional.of(new StockMere()));
         when(stockFilleRepo.findByStockMereAndArticle(any(), any())).thenReturn(Optional.empty());
-        when(demandeFilleService.getDemandeFilleByDemandeMere(any())).thenReturn(List.of());
+        when(demandeFilleService.getDemandeFilleByDemandeMere(any())).thenAnswer(i -> lignesDemande);
         // Par défaut, aucune réservation : stock libre = stock des lots
         when(reservationStockService.stockLibre(anyString(), any()))
                 .thenAnswer(i -> lotStockService.getStockDisponible(i.getArgument(0)));
+        // Vraie répartition (lignes STOCK d'abord), appuyée sur le stockLibre simulé ci-dessus
+        when(reservationStockService.repartirStockLibre(any(), any())).thenCallRealMethod();
     }
 
     @Test
@@ -287,6 +291,7 @@ class BonSortieServiceTest {
         df.setPrixUnitaire(1000.0);
         df.setDemandeMere(demande);
 
+        lignesDemande.add(df);
         when(demandeFilleService.getDemandeFilleById(id)).thenReturn(df);
         when(lotStockService.getStockDisponible(codeArticle)).thenReturn(stock);
         return df;
