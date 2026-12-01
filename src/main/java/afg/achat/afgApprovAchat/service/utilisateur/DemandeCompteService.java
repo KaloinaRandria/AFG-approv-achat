@@ -85,8 +85,10 @@ public class DemandeCompteService {
     // ── Soumission (créateur) ────────────────────────────────────────────────
 
     /** @throws IllegalArgumentException si l'email est déjà pris ou demandé dans une autre création en attente */
+    /** Les comptes se créent dans afg-rh : plus de demande de création. */
     @Transactional
     public DemandeCompte soumettreCreation(UtilisateurRequestDTO dto, Utilisateur demandeur) {
+        afg.achat.afgApprovAchat.model.Referentiel.refuserEcriture();
         verifierSaisie(dto);
         if (utilisateurService.getUtilisateurByMail(dto.getMail()) != null) {
             throw new IllegalArgumentException("Un utilisateur avec le mail '" + dto.getMail() + "' existe déjà.");
@@ -104,14 +106,21 @@ public class DemandeCompteService {
         return notifierCheckers(demandeCompteRepo.save(d));
     }
 
+    /**
+     * Demande de modification des <b>rôles et validateurs</b> : le reste du compte vient d'afg-rh,
+     * il est recopié tel quel dans la demande (aucun changement affiché ni appliqué).
+     */
     @Transactional
     public DemandeCompte soumettreModification(int id, UtilisateurRequestDTO dto, Utilisateur demandeur) {
         Utilisateur cible = cibleSansDemandeEnAttente(id);
-        verifierSaisie(dto);
-        Utilisateur memeMail = utilisateurService.getUtilisateurByMail(dto.getMail());
-        if (memeMail != null && memeMail.getId() != id) {
-            throw new IllegalArgumentException("Un utilisateur avec le mail '" + dto.getMail() + "' existe déjà.");
-        }
+        dto.setNom(cible.getNom());
+        dto.setPrenom(cible.getPrenom());
+        dto.setMail(cible.getMail());
+        dto.setContact(cible.getContact());
+        dto.setPosteId(cible.getPoste() == null ? null : cible.getPoste().getId());
+        dto.setServiceId(cible.getService() == null ? null : cible.getService().getId());
+        dto.setSuperieurHierarchiqueId(cible.getSuperieurHierarchique() == null ? null : cible.getSuperieurHierarchique().getId());
+        dto.setPdpId(cible.getPdp() == null ? null : cible.getPdp().getId());
         DemandeCompte d = nouvelle(TypeDemande.MODIFICATION, cible, demandeur);
         d.setDonnees(ecrire(dto));
         if (changements(d).isEmpty()) {
@@ -120,8 +129,10 @@ public class DemandeCompteService {
         return notifierCheckers(demandeCompteRepo.save(d));
     }
 
+    /** Le statut (départ, retour) se gère dans afg-rh. */
     @Transactional
     public DemandeCompte soumettreStatut(int id, boolean actif, Utilisateur demandeur) {
+        afg.achat.afgApprovAchat.model.Referentiel.refuserEcriture();
         Utilisateur cible = cibleSansDemandeEnAttente(id);
         if (cible.isActif() == actif) {
             throw new IllegalArgumentException("Le compte est déjà " + (actif ? "actif." : "inactif."));
@@ -144,10 +155,12 @@ public class DemandeCompteService {
         exigerDroitDeDecision(d, valideur, auth);
 
         switch (d.getType()) {
-            case CREATION -> d.setCible(utilisateurService.insererUtilisateur(lireDonneesOuErreur(d)));
+            // Seuls les rôles et validateurs sont appliqués : le reste vient d'afg-rh
             case MODIFICATION -> utilisateurService.modifierUtilisateur(d.getCible().getId(), lireDonneesOuErreur(d));
-            case ACTIVATION -> utilisateurService.changerStatut(d.getCible().getId(), true, valideur.getId());
-            case DESACTIVATION -> utilisateurService.changerStatut(d.getCible().getId(), false, valideur.getId());
+            // Demandes antérieures au référentiel piloté par afg-rh : à rejeter ou annuler
+            case CREATION, ACTIVATION, DESACTIVATION -> throw new IllegalArgumentException(
+                    "Cette demande (" + d.getType().getLibelle().toLowerCase() + ") date d'avant la gestion des "
+                    + "comptes dans afg-rh : elle ne peut plus être validée, rejetez-la ou annulez-la.");
         }
         return notifierMaker(decider(d, Statut.VALIDEE, valideur, null));
     }

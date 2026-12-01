@@ -1,5 +1,6 @@
 package afg.achat.afgApprovAchat.service.utilisateur;
 
+import afg.achat.afgApprovAchat.model.Referentiel;
 import afg.achat.afgApprovAchat.model.util.Service;
 import afg.achat.afgApprovAchat.model.utilisateur.Poste;
 import afg.achat.afgApprovAchat.repository.util.ServiceRepo;
@@ -47,6 +48,7 @@ public class OrganisationService {
     /** @throws IllegalArgumentException si un champ est vide, ou si le libellé ou l'acronyme est déjà pris */
     @Transactional
     public Service creerDirection(String libelle, String acronyme) {
+        Referentiel.refuserEcriture();
         Service s = new Service();
         remplirDirection(s, libelle, acronyme, null);
         return serviceRepo.save(s);
@@ -54,6 +56,7 @@ public class OrganisationService {
 
     @Transactional
     public Service modifierDirection(int id, String libelle, String acronyme) {
+        Referentiel.refuserEcriture();
         Service s = serviceRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("Direction introuvable."));
         remplirDirection(s, libelle, acronyme, id);
         return serviceRepo.save(s);
@@ -61,6 +64,7 @@ public class OrganisationService {
 
     @Transactional
     public Service supprimerDirection(int id) {
+        Referentiel.refuserEcriture();
         Service s = serviceRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("Direction introuvable."));
         long nb = utilisateurRepo.countByService_Id(id);
         if (nb > 0) {
@@ -114,6 +118,7 @@ public class OrganisationService {
     /** @param directionId direction de rattachement, facultative (vide : non rattaché) */
     @Transactional
     public Poste creerPoste(String libelle, String directionId) {
+        Referentiel.refuserEcriture();
         String l = libelleValide(libelle, "Le libellé du poste");
         verifierPosteLibre(l, null);
         Poste p = new Poste(l);
@@ -124,6 +129,7 @@ public class OrganisationService {
     /** Renommer corrige aussi les espaces en trop des libellés importés. */
     @Transactional
     public Poste modifierPoste(int id, String libelle, String directionId) {
+        Referentiel.refuserEcriture();
         Poste p = posteRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("Poste introuvable."));
         String l = libelleValide(libelle, "Le libellé du poste");
         verifierPosteLibre(l, id);
@@ -178,6 +184,7 @@ public class OrganisationService {
      */
     @Transactional
     public int alignerSurDirectionDuPoste(java.util.Collection<Integer> utilisateurIds) {
+        Referentiel.refuserEcriture();
         if (utilisateurIds == null || utilisateurIds.isEmpty()) {
             throw new IllegalArgumentException("Sélectionnez au moins un utilisateur.");
         }
@@ -205,6 +212,7 @@ public class OrganisationService {
 
     @Transactional
     public Poste supprimerPoste(int id) {
+        Referentiel.refuserEcriture();
         Poste p = posteRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("Poste introuvable."));
         long nb = utilisateurRepo.countByPoste_Id(id);
         if (nb > 0) {
