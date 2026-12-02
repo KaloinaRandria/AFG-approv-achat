@@ -33,6 +33,7 @@ copie de la base RH).
 | 15 | `15_reprise_referentiel.sql` | Reprise : afg-rh devient la source du référentiel (directions, postes, utilisateurs ; RH fait foi). **Une seule fois**, applis arrêtées ; lire les contrôles | oui (02/12/2026) | **non** |
 | 16 | `16_achat_lecture_seule.sql` | Achat en lecture seule sur `utilisateur`, `poste`, `service`. **Après** le déploiement de la version d'achat qui ne les modifie plus | oui (02/12/2026) | **non** |
 | 17 | `17_roles_complementaires.sql` | Rôles `FINANCE_CONSULT`, `MG_CREATOR`, `MG_VALIDATOR` (utilisés par le code, absents des scripts précédents). Indépendant des autres | oui (anciens scripts ponctuels, nov. 2026) | **non** |
+| 18 | `18_referentiel_matricule_photo.sql` | Décision D7 : `referentiel.utilisateur.matricule` (unique quand renseigné), reprise des matricules et des miniatures de photo depuis `rh`, achat en lecture seule sur `referentiel.pdp`. Après 15, **avant** de déployer la version d'afg-rh qui mappe `matricule`. S'arrête si deux collaborateurs ont le même matricule | **non** | **non** |
 
 Après ces scripts, en PROD seulement : premiers rôles de l'appli process,
 `AFG-process/scriptSQL/PROD/` (voir son README).

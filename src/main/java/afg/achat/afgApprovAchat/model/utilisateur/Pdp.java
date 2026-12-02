@@ -7,8 +7,15 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Immutable;
 
+/**
+ * Photo d'un utilisateur ({@code referentiel.pdp}) : miniature recopiée par afg-rh, qui gère les
+ * photos (décision D7, script 18_referentiel_matricule_photo.sql). Lecture seule ici : le login
+ * achat n'a plus que SELECT sur cette table.
+ */
 @Entity
+@Immutable
 @Table(name = "pdp", schema = Referentiel.SCHEMA)
 public class Pdp {
 
