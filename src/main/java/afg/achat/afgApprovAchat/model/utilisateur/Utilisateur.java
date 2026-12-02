@@ -21,8 +21,12 @@ import java.util.Set;
 public class Utilisateur {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) @Column(name = "id_utilisateur")
     int id;
+    // Identité, poste, direction, supérieur, photo et statut : gérés dans afg-rh (lecture seule ici)
+    @Column(insertable = false, updatable = false)
     String nom;
+    @Column(insertable = false, updatable = false)
     String prenom;
+    @Column(insertable = false, updatable = false)
     String mail;
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
@@ -31,14 +35,19 @@ public class Utilisateur {
             inverseJoinColumns = @JoinColumn(name = "id_role")
     )
     private Set<Role> roles = new HashSet<>();
-    @ManyToOne @JoinColumn(name = "id_superieur", referencedColumnName = "id_utilisateur", nullable = true)
+    @ManyToOne @JoinColumn(name = "id_superieur", referencedColumnName = "id_utilisateur", nullable = true,
+            insertable = false, updatable = false)
     Utilisateur superieurHierarchique;
+    @Column(insertable = false, updatable = false)
     String contact;
-    @ManyToOne @JoinColumn(name = "id_pdp", referencedColumnName = "id_pdp", nullable = true)
+    @ManyToOne @JoinColumn(name = "id_pdp", referencedColumnName = "id_pdp", nullable = true,
+            insertable = false, updatable = false)
     Pdp pdp;
-    @ManyToOne @JoinColumn(name = "id_poste", referencedColumnName = "id_poste", nullable = true)
+    @ManyToOne @JoinColumn(name = "id_poste", referencedColumnName = "id_poste", nullable = true,
+            insertable = false, updatable = false)
     Poste poste;
-    @ManyToOne @JoinColumn(name = "id_service", referencedColumnName = "id_service", nullable = true)
+    @ManyToOne @JoinColumn(name = "id_service", referencedColumnName = "id_service", nullable = true,
+            insertable = false, updatable = false)
     Service service;
     @ManyToMany
     @JoinTable(
@@ -56,7 +65,8 @@ public class Utilisateur {
      * Compte actif. Un collaborateur parti est désactivé (jamais supprimé) :
      * il ne peut plus se connecter ni recevoir de tâches, son historique reste intact.
      */
-    @Column(name = "actif", nullable = false, columnDefinition = "boolean not null default true")
+    @Column(name = "actif", nullable = false, columnDefinition = "boolean not null default true",
+            insertable = false, updatable = false)
     private boolean actif = true;
 
     public Utilisateur(String nom, String prenom, String mail, Set<Role> roles, Utilisateur superieurHierarchique, String contact) {

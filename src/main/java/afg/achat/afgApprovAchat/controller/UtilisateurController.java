@@ -135,17 +135,12 @@ public class UtilisateurController {
     // Création
     // -------------------------------------------------------
 
+    /** Les comptes se créent dans afg-rh (référentiel commun) : retour à la liste avec le message. */
     @PreAuthorize(SAISIE)
     @GetMapping("/add")
-    public String addUserPage(Model model) {
-        populateChoix(model);
-        model.addAttribute("pdps", pdpRepo.findAll());
-        model.addAttribute("modification", false);
-        // Après une erreur, la saisie est renvoyée en flash : on la réaffiche telle quelle
-        if (!model.containsAttribute("utilisateur")) {
-            model.addAttribute("utilisateur", new UtilisateurRequestDTO());
-        }
-        return "utilisateur/utilisateur-saisie";
+    public String addUserPage(RedirectAttributes redirectAttributes) {
+        redirectAttributes.addFlashAttribute("ko", afg.achat.afgApprovAchat.model.Referentiel.GERE_DANS_RH);
+        return "redirect:/user/list";
     }
 
     /**
@@ -374,9 +369,10 @@ public class UtilisateurController {
     @PostMapping("/modifier")
     public String updateUser(
             @RequestParam("id") int id,
-            @RequestParam("nom") String nom,
-            @RequestParam("prenom") String prenom,
-            @RequestParam("mail") String mail,
+            // Identité : gérée dans afg-rh, champs en lecture seule (ignorés par le service)
+            @RequestParam(value = "nom", required = false) String nom,
+            @RequestParam(value = "prenom", required = false) String prenom,
+            @RequestParam(value = "mail", required = false) String mail,
 
             @RequestParam(value = "contact", required = false) String contact,
             @RequestParam(value = "posteId", required = false) Integer posteId,
@@ -394,13 +390,15 @@ public class UtilisateurController {
         }
 
         UtilisateurRequestDTO dto = new UtilisateurRequestDTO();
-        dto.setNom(nom == null ? null : nom.trim());
-        dto.setPrenom(prenom == null ? null : prenom.trim());
-        dto.setMail(mail == null ? null : mail.trim());
-        dto.setContact(contact);
-        dto.setPosteId(posteId);
-        dto.setServiceId(serviceId);
-        dto.setSuperieurHierarchiqueId(superieurHierarchiqueId);
+        // Identité, poste, direction, supérieur : ceux du référentiel (afg-rh), pas ceux du formulaire
+        dto.setNom(existant.getNom());
+        dto.setPrenom(existant.getPrenom());
+        dto.setMail(existant.getMail());
+        dto.setContact(existant.getContact());
+        dto.setPosteId(existant.getPoste() != null ? existant.getPoste().getId() : null);
+        dto.setServiceId(existant.getService() != null ? existant.getService().getId() : null);
+        dto.setSuperieurHierarchiqueId(existant.getSuperieurHierarchique() != null
+                ? existant.getSuperieurHierarchique().getId() : null);
         dto.setRoleIds(roleIdsList != null ? new HashSet<>(roleIdsList) : new HashSet<>());
         dto.setPdpId(existant.getPdp() != null ? existant.getPdp().getId() : null);
         // Le formulaire envoie toujours la liste complète : vide = aucun validateur

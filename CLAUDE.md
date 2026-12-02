@@ -22,20 +22,21 @@ JDK : `C:\Users\STG00067\.jdks\ms-21.0.9` (définir `JAVA_HOME`). Utiliser le wr
 
 - Les tests unitaires sont en JUnit 5 + Mockito (`@ExtendWith(MockitoExtension.class)`), sans contexte Spring ni base.
 - `SchemaValidationTest` est ignoré sans `-Dschema.validation=true` : il ne charge que la couche JPA, en lecture seule, sur la vraie base, et vérifie que les entités correspondent aux tables. Le lancer après toute modification d'entité.
-- Lancer l'application (profil dev, port 8081) via l'entrée `afg-dev` de `.claude/launch.json` (`.claude/run-dev.cmd`). **Demander à l'utilisateur avant de démarrer l'application** : il n'y a pas de base locale, elle se connecte à la base PREPROD partagée (voir ci-dessous).
+- Lancer l'application (profil dev, port 8081) via l'entrée `afg-dev` de `.claude/launch.json` (`.claude/run-dev.cmd`). **Demander à l'utilisateur avant de démarrer l'application** : il n'y a pas de base locale, elle se connecte à la base de développement partagée `ACHAT_APPROV_DEV` (voir ci-dessous).
 
 ## Configuration et profils
 
 - `application.properties` = valeurs de production ; pointe sur `ACHAT_APPROV_PREPROD` sur `10.25.10.151` (le même serveur PostgreSQL que la PROD).
 - `application-secret.properties` (ignoré par Git, modèle dans `application-secret.properties.example`) : mot de passe de la base, mot de passe LDAP, clé AES du mot de passe SMTP, mot de passe des comptes de test.
-- Profil `dev` (`application-dev.properties`) : les mails sont seulement tracés dans les logs (`app.mail.enabled=false`) et la connexion de test sans Active Directory est activée pour les comptes listés dans `app.auth.test-login.comptes` (`MyAuthenticationProvider.estConnexionDeTest`). Ne jamais l'activer en production.
+- Profil `dev` (`application-dev.properties`) : base de développement `ACHAT_APPROV_DEV` (copie de la PREPROD) avec le login `achat_approv_dev_app` (mot de passe : clé `dev.datasource.password` dans `application-secret.properties`) ; ne jamais développer sur `ACHAT_APPROV_PREPROD`, réservée à la recette. Base recréée par `afg-rh/scriptSQL/DEV/creer_base_dev.ps1` (guide : `afg-rh/docs/guide-centralisation-utilisateurs.md` § 10). Les mails sont seulement tracés dans les logs (`app.mail.enabled=false`) et la connexion de test sans Active Directory est activée pour les comptes listés dans `app.auth.test-login.comptes` (`MyAuthenticationProvider.estConnexionDeTest`). Ne jamais l'activer en production.
 
 ## Évolutions du schéma de la base — important
 
 `spring.jpa.hibernate.ddl-auto=${DDL_AUTO:validate}` : l'application ne crée ni ne modifie jamais de table ; une table ou une colonne manquante bloque le démarrage. Toute nouvelle entité, colonne ou vue a besoin d'un script SQL dans `scriptSQL/PROD/`, selon les règles de `scriptSQL/PROD/README.md` :
 
 - numéro suivant + nom explicite (`NN_<sujet>.sql`), tout dans `BEGIN; … COMMIT;`, rejouable (`IF NOT EXISTS`, `CREATE OR REPLACE VIEW`) ;
-- les tables du référentiel (utilisateur, poste, service, pdp, utilisateur_validateur, demande_compte) sont dans le schéma `referentiel` : toujours écrire `referentiel.<table>` en SQL ; côté Java, les entités concernées déclarent `@Table(schema = Referentiel.SCHEMA)`. Le schéma `referentiel` est partagé avec l'application sœur AFG-process ; le schéma `process` appartient à celle-ci ;
+- les tables du référentiel (utilisateur, poste, service, pdp, utilisateur_validateur, demande_compte) sont dans le schéma `referentiel` : toujours écrire `referentiel.<table>` en SQL ; côté Java, les entités concernées déclarent `@Table(schema = Referentiel.SCHEMA)`. Le schéma `referentiel` est partagé avec les applications sœurs AFG-process et afg-rh ; le schéma `process` appartient à AFG-process, le schéma `rh` à afg-rh ;
+- **utilisateurs, postes et directions sont gérés dans afg-rh** (seule à les écrire, plan `afg-rh/docs/plan-centralisation-referentiel.md`) : côté achat, `Utilisateur`, `Service` et le libellé de `Poste` sont en lecture seule (`insertable/updatable = false`) ; ici ne se modifient que les rôles, les valideurs (`utilisateur_validateur`) et la direction d'un poste. Toute écriture d'identité passe par `Referentiel.refuserEcriture()` ;
 - ajouter le script au tableau du README ; ne jamais modifier un script déjà exécuté en PROD, en écrire un nouveau.
 
 Les scripts placés directement dans `scriptSQL/` sont historiques ou ponctuels (PREPROD seulement).

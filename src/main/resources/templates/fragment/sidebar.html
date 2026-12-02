@@ -572,13 +572,6 @@
                  th:classappend="${currentUri.contains('/user') ? 'show' : ''}">
                 <div class="accordion-body p-0">
                     <ul class="nav flex-column px-3">
-                        <li sec:authorize="hasRole('ADMIN') or (hasRole('IT') and hasRole('MAKER'))">
-                            <a class="nav-link text-white sidebar-sub"
-                               th:href="@{/user/add}"
-                               th:classappend="${currentUri == '/user/add' ? 'active' : ''}">
-                                <i class="fas fa-user-plus me-2"></i> Insérer un utilisateur
-                            </a>
-                        </li>
                         <li>
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/user/list}"

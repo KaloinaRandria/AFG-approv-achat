@@ -2,6 +2,10 @@
 
 > Statut : décisions validées ; phase 0 commitée, phases 1 et 2 exécutées en PREPROD le 26/11/2026 (PROD : non). Rédigé le 26/11/2026 à partir de l'état des deux dépôts
 > (achat : `fb8a0d7`, process : `ffc6c8b`).
+>
+> **Suite (01/12/2026)** : le référentiel passe sous la responsabilité d'afg-rh (décision D1 de
+> `afg-rh/docs/plan-centralisation-referentiel.md`) ; la décision D1 ci-dessous (achat seule à
+> écrire) est remplacée à partir de la phase 4 de ce plan.
 
 ## 1. Objectif
 

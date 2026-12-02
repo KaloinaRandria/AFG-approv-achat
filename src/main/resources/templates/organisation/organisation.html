@@ -25,6 +25,13 @@
             </h1>
         </div>
 
+        <div class="alert alert-primary py-2 small">
+            <i class="fas fa-id-badge me-1"></i>
+            Les directions, les postes et l'affectation des collaborateurs se gèrent dans l'application
+            <strong>RH (afg-rh)</strong> : cet écran les affiche. Seul le <strong>rattachement d'un poste
+            à une direction</strong> (onglet Postes) se modifie ici.
+        </div>
+
         <!-- Onglets -->
         <ul class="nav nav-tabs mb-3" role="tablist">
             <li class="nav-item" role="presentation">
@@ -60,7 +67,8 @@
                         Utilisateurs dont la direction ne correspond pas à celle de leur poste
                         (par exemple un Agent Comptable classé en Direction Ressources Humaines alors que le poste
                         relève de la Direction Finance). Seuls les postes rattachés à une direction sont contrôlés.
-                        Si c'est le poste qui est mal rattaché, corrigez-le dans l'onglet Postes.
+                        Si c'est le poste qui est mal rattaché, corrigez-le dans l'onglet Postes ; sinon,
+                        corrigez la direction du collaborateur dans afg-rh.
                     </p>
 
                     <div th:if="${#lists.isEmpty(incoherents)}" class="text-center py-4 text-success">
@@ -70,7 +78,7 @@
 
                     <form th:unless="${#lists.isEmpty(incoherents)}" id="formAligner"
                           th:action="@{/organisation/utilisateurs/aligner}" method="post">
-                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2" sec:authorize="hasRole('ADMIN')">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2" th:remove="all">
                             <span class="me-auto small text-muted">
                                 <strong id="nbUtilisateursCoches">0</strong> utilisateur(s) sélectionné(s)
                             </span>
@@ -162,21 +170,21 @@
                                     </td>
                                     <td class="text-end" th:text="${nb}">0</td>
                                     <td class="text-center text-nowrap">
-                                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                        <button type="button" class="btn btn-sm btn-outline-primary" th:remove="all"
                                                 data-bs-toggle="modal" data-bs-target="#modalDirection"
                                                 th:data-id="${d.id}" th:data-libelle="${d.libelle}" th:data-acronyme="${d.acronyme}"
                                                 title="Modifier">
                                             <i class="fas fa-edit"></i>
                                         </button>
                                         <form th:if="${nb == 0 and nbPostes == 0}" th:action="@{/organisation/directions/{id}/supprimer(id=${d.id})}"
-                                              method="post" class="d-inline">
+                                              method="post" class="d-inline" th:remove="all">
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Supprimer"
                                                     th:data-confirm="'Supprimer la direction « ' + ${d.libelle} + ' » ?'"
                                                     data-confirm-texte="Cette suppression est définitive." data-confirm-bouton="Supprimer">
                                                 <i class="fas fa-trash"></i>
                                             </button>
                                         </form>
-                                        <button th:unless="${nb == 0 and nbPostes == 0}" type="button" class="btn btn-sm btn-outline-secondary" disabled
+                                        <button th:unless="${nb == 0 and nbPostes == 0}" type="button" class="btn btn-sm btn-outline-secondary" disabled th:remove="all"
                                                 title="Direction attribuée à des utilisateurs ou à des postes : suppression impossible">
                                             <i class="fas fa-trash"></i>
                                         </button>
@@ -188,7 +196,7 @@
                     </div>
                 </div>
             </div>
-            <div class="col-lg-4">
+            <div class="col-lg-4" th:remove="all">
                 <div class="card shadow">
                     <div class="card-header btn-gradient-green text-white">
                         <h5 class="mb-0">Ajouter une direction</h5>
@@ -291,7 +299,7 @@
                                     </td>
                                     <td class="text-end" th:text="${nb}">0</td>
                                     <td class="text-center text-nowrap">
-                                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                        <button type="button" class="btn btn-sm btn-outline-primary" th:remove="all"
                                                 data-bs-toggle="modal" data-bs-target="#modalPoste"
                                                 th:data-id="${p.id}" th:data-libelle="${#strings.trim(p.poste)}"
                                                 th:data-direction="${p.direction != null ? p.direction.id : ''}"
@@ -299,14 +307,14 @@
                                             <i class="fas fa-edit"></i>
                                         </button>
                                         <form th:if="${nb == 0}" th:action="@{/organisation/postes/{id}/supprimer(id=${p.id})}"
-                                              method="post" class="d-inline">
+                                              method="post" class="d-inline" th:remove="all">
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Supprimer"
                                                     th:data-confirm="'Supprimer le poste « ' + ${#strings.trim(p.poste)} + ' » ?'"
                                                     data-confirm-texte="Cette suppression est définitive." data-confirm-bouton="Supprimer">
                                                 <i class="fas fa-trash"></i>
                                             </button>
                                         </form>
-                                        <button th:unless="${nb == 0}" type="button" class="btn btn-sm btn-outline-secondary" disabled
+                                        <button th:unless="${nb == 0}" type="button" class="btn btn-sm btn-outline-secondary" disabled th:remove="all"
                                                 title="Poste attribué à des utilisateurs : suppression impossible">
                                             <i class="fas fa-trash"></i>
                                         </button>
@@ -318,7 +326,7 @@
                     </div>
                 </div>
             </div>
-            <div class="col-lg-4">
+            <div class="col-lg-4" th:remove="all">
                 <div class="card shadow">
                     <div class="card-header btn-gradient-green text-white">
                         <h5 class="mb-0">Ajouter un poste</h5>
