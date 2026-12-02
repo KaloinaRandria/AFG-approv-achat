@@ -1,7 +1,7 @@
 # Plan : demande de Per Diem et ordre de mission
 
 > Statut : **proposition**, rédigée le 26/11/2026. Lots 0 et 1 codés le 26/11/2026
-> (scripts `scriptSQL/PROD/08_per_diem_bareme.sql` et `09_per_diem_bareme_initial.sql` ; exécutés en PREPROD le 26/11/2026 avec la correction `scriptSQL/per_diem_correction_preprod.sql`, schéma validé ; PROD non).
+> (scripts `scriptSQL/PROD/08_per_diem_bareme.sql` et `09_per_diem_bareme_initial.sql` ; exécutés en PREPROD le 26/11/2026 avec une correction ponctuelle (`per_diem_correction_preprod.sql`, supprimée le 02/12/2026, historique Git), schéma validé ; PROD non).
 > Lot 2 codé le 30/11/2026 (détail : `docs/plan-per-diem-lot2.md` ; script `10_per_diem_missions.sql` exécuté en PREPROD le 30/11/2026).
 > Lots 3 et 4 codés le 30/11/2026 : circuit DRH → CG → S.G. (`MissionWorkflowService`, `validation_mission`,
 > écran « Missions à valider », mails) et ordre de mission numéroté imprimable / PDF (`mission/ordre-mission.html`) ;
@@ -77,8 +77,7 @@ du rôle métier, l'action vient de MAKER / CHECKER.
 Règles maker / checker : le DRH qui valide ne peut pas être la personne qui a saisi le montant,
 ni le missionnaire lui-même (même contrôle que pour `DemandeCompte`).
 
-Script : `scriptSQL/ajout_role_rh.sql` (insère `RH` dans `role`, rejouable), puis
-`scriptSQL/PROD/0x_role_rh.sql`.
+Script : le rôle `RH` est inséré par `scriptSQL/PROD/08_per_diem_bareme.sql` (rejouable).
 
 ## 4. Circuit de validation
 
@@ -299,8 +298,8 @@ statut est `EMISE`).
 | **5** | Paiement (avance) par la Finance + régularisation au retour + annulation | mission `CLOTUREE` |
 | **6** | Tableau de bord RH, itinéraire multi-villes, missions groupées | — |
 
-Pour chaque lot touchant la base : script SQL dans `scriptSQL/` (PREPROD) et `scriptSQL/PROD/`
-(numéroté), à cause de `ddl-auto=validate` ; ajout des nouvelles entités à `SchemaValidationTest`.
+Pour chaque lot touchant la base : script SQL numéroté dans `scriptSQL/PROD/`
+(base de dev, puis PREPROD, puis PROD), à cause de `ddl-auto=validate` ; ajout des nouvelles entités à `SchemaValidationTest`.
 
 ## 12. Hors périmètre (V1)
 

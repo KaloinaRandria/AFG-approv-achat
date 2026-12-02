@@ -2,8 +2,8 @@
 -- 05 — Login PostgreSQL dédié à l'application (à la place du superutilisateur postgres)
 --
 -- À exécuter EN TANT QUE postgres, CONNECTÉ À LA BASE CIBLE, une fois par base :
---   ACHAT_APPROV_PREPROD, ACHAT_APPROV_PROD, PROCESS_PREPROD, PROCESS_<PROD>…
--- (le même script se trouve dans AFG-process/scriptSQL/).
+--   ACHAT_APPROV_PREPROD, ACHAT_APPROV_PROD, ACHAT_APPROV_DEV (base commune)
+-- (le login de process est créé par 07_schema_process.sql, celui d'afg-rh par 14_schema_rh_droits.sql).
 --
 -- Le nom du login est déduit de la base : <nom de la base en minuscules>_app
 --   ACHAT_APPROV_PREPROD → achat_approv_preprod_app

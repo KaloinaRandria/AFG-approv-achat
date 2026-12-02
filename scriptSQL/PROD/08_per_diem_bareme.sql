@@ -12,7 +12,8 @@
 -- Les droits du login applicatif suivent par les privilèges par défaut (05_login_applicatif.sql).
 --
 -- PREPROD : une première version de ce script (avec une colonne type_indemnite) y a été exécutée
--- le 26/11/2026 ; elle est corrigée par scriptSQL/per_diem_correction_preprod.sql.
+-- le 26/11/2026 ; elle a été corrigée par un script ponctuel (per_diem_correction_preprod.sql, supprimé depuis :
+-- voir l'historique Git). Ce script-ci est la version corrigée.
 
 BEGIN;
 

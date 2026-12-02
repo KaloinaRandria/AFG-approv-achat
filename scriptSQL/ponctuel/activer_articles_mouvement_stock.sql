@@ -5,7 +5,7 @@
 -- Codes relevés dans la colonne « code article » des feuilles FRN BUREAU, MAT INFO, CONSO,
 -- ENCRE, DIVERS, MONETIQUE ET GAB et FRN BANQUE (doublons retirés).
 --
--- Prérequis : la colonne article.actif existe (créée au démarrage de l'application).
+-- Prérequis : la colonne article.actif existe (PROD/01_alignement_schema_preprod.sql).
 -- Le script est rejouable. Lisez le résultat des contrôles avant de valider : remplacez
 -- COMMIT par ROLLBACK en fin de script pour faire un essai sans rien modifier.
 

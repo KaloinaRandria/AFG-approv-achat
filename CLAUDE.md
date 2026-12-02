@@ -39,7 +39,7 @@ JDK : `C:\Users\STG00067\.jdks\ms-21.0.9` (définir `JAVA_HOME`). Utiliser le wr
 - **utilisateurs, postes et directions sont gérés dans afg-rh** (seule à les écrire, plan `afg-rh/docs/plan-centralisation-referentiel.md`) : côté achat, `Utilisateur`, `Service` et le libellé de `Poste` sont en lecture seule (`insertable/updatable = false`) ; ici ne se modifient que les rôles, les valideurs (`utilisateur_validateur`) et la direction d'un poste. Toute écriture d'identité passe par `Referentiel.refuserEcriture()` ;
 - ajouter le script au tableau du README ; ne jamais modifier un script déjà exécuté en PROD, en écrire un nouveau.
 
-Les scripts placés directement dans `scriptSQL/` sont historiques ou ponctuels (PREPROD seulement).
+Organisation de `scriptSQL/` (README à chaque niveau) : `PROD/` = série numérotée de la base commune, seul historique du schéma pour les trois applis (13 à 16 : intégration d'afg-rh et reprise du référentiel ; 17 : rôles complémentaires) ; `ponctuel/` = scripts de données facultatifs, sur décision métier. Les anciens scripts ponctuels de PREPROD ont été supprimés le 02/12/2026 (historique Git). Base de développement et validation du schéma : `afg-rh/scriptSQL/DEV/`.
 
 ## Architecture
 
