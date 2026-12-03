@@ -4,17 +4,16 @@
    Feuille de style de l'application (chargée par fragment/load_css)
 
    1. Mise en page : sidebar, contenu, modales
-   2. Textes et icônes en dégradé
+   2. Titres et icônes de la charte
    3. Boutons
    4. Formulaires : Select2, autocomplétion, dépôt de fichiers
-   5. Tableaux : entête en dégradé, DataTables
+   5. Tableaux : entête bleu nuit, DataTables
    6. Badges de statut et suivi de validation
-   7. Tableau de bord
-   8. État de stock : couleurs, alertes, notifications, historique
-   9. Documents : bon de livraison, bon de sortie, demande
-   10. Impression
+   7. État de stock : couleurs, alertes, notifications, historique
+   8. Documents : bon de livraison, bon de sortie, demande
+   9. Impression
 
-   Couleurs de la charte : bleu #001051 → #00129f, vert #00AD00 / #28a745,
+   Couleurs de la charte (en aplats) : bleu nuit #001051, bleu #00129f, vert #00AD00 / #28a745,
    rouge #dc3545, orange #f97316.
    ════════════════════════════════════════════════════════════════════════════ */
 
@@ -161,7 +160,37 @@ body {
     html.sidebar-ouvert .sidebar-voile { display: block; }
 }
 
-/* Entrées actives du menu */
+/* Lignes du menu : 36px de haut, icônes dans une même colonne de 16px, libellés alignés */
+#sidebar .sidebar-titre {
+    color: rgba(255, 255, 255, .7);
+    font-size: .8125rem;
+    font-weight: 500;
+}
+#sidebar .sidebar-link,
+#sidebar .sidebar-button {
+    min-height: 36px;
+    padding: 8px 12px !important;
+    font-size: .875rem;
+    border-radius: 6px;
+    transition: background-color .15s ease;
+}
+#sidebar .sidebar-link > i,
+#sidebar .sidebar-button > i {
+    width: 16px;
+    text-align: center;
+    margin-right: 12px !important;
+    color: rgba(255, 255, 255, .7);
+}
+#sidebar .accordion-item + .accordion-item { margin-top: 2px; }
+/* Sous-entrées : alignées sous le libellé de leur entrée (12 + 16 + 12 px) */
+#sidebar ul.nav.px-3 { padding-left: 0 !important; padding-right: 0 !important; }
+#sidebar ul.nav.px-3 .sidebar-sub {
+    padding: 6px 12px 6px 40px;
+    font-size: .875rem;
+    border-radius: 6px;
+}
+#sidebar ul.nav.px-3 .sidebar-sub:hover { background: rgba(255, 255, 255, .06); }
+
 /* ── Loader de navigation ─────────────────────────────────────────────────────
    Barre fine en haut de l'écran dès qu'on quitte la page ; si la page suivante tarde,
    un petit indicateur « Chargement… » apparaît. Créés par le script du menu latéral. */
@@ -184,7 +213,7 @@ body {
     bottom: 0;
     left: -40%;
     width: 40%;
-    background: linear-gradient(90deg, transparent, #2563eb, #60a5fa, transparent);
+    background: #00129f;
     animation: nav-loader-glisse 1s ease-in-out infinite;
 }
 @keyframes nav-loader-glisse {
@@ -201,14 +230,14 @@ body {
     transform: translate(-50%, -8px);
     display: flex;
     align-items: center;
-    gap: .5rem;
-    padding: .4rem .85rem;
-    border-radius: 999px;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 8px;
     background: #0A1A44;
     color: #fff;
-    font-size: .85rem;
-    font-weight: 600;
-    box-shadow: 0 6px 20px rgba(10, 26, 68, .25);
+    font-size: .8125rem;
+    font-weight: 500;
+    box-shadow: 0 4px 12px rgba(16, 24, 40, .16);
     pointer-events: none;
     opacity: 0;
     transition: opacity .2s ease, transform .2s ease;
@@ -228,30 +257,26 @@ html.nav-en-cours, html.nav-en-cours * { cursor: progress !important; }
     .nav-loader-barre, .nav-loader-badge { display: none !important; }
 }
 
-/* ── Catégories du menu : titres et filets en blanc atténué ──────────────────── */
-.sidebar-groupe-menu { --accent: rgba(255, 255, 255, .6); }
+/* ── Catégories du menu : titres en blanc atténué, plus près de leurs entrées que du groupe précédent ── */
+.sidebar-groupe-menu { --accent: rgba(255, 255, 255, .5); }
 
-.sidebar-groupe-menu + .sidebar-groupe-menu { margin-top: .35rem; }
+.sidebar-groupe-menu + .sidebar-groupe-menu { margin-top: 8px; }
 
 .sidebar-categorie {
     display: flex;
     align-items: center;
-    gap: .55rem;
-    margin: .9rem .75rem .35rem;
-    font-size: .68rem;
-    font-weight: 800;
-    letter-spacing: .12em;
-    text-transform: uppercase;
+    gap: 8px;
+    margin: 16px 12px 4px;
+    font-size: .75rem;
+    font-weight: 500;
     color: var(--accent);
     white-space: nowrap;
 }
-/* Filet après le titre, dans la couleur du groupe */
 .sidebar-categorie::after {
     content: "";
     flex: 1;
     height: 1px;
-    background: linear-gradient(90deg, var(--accent), transparent);
-    opacity: .45;
+    background: rgba(255, 255, 255, .08);
 }
 
 .sidebar-groupe-menu .sidebar-link:hover,
@@ -275,28 +300,25 @@ html.nav-en-cours, html.nav-en-cours * { cursor: progress !important; }
 
 /* Sous-menu regroupé (Demande d'achat) : titres de groupe, liens pleine largeur */
 .sidebar-sous-menu {
-    padding: .25rem .5rem .6rem 1rem;
+    padding: 0 0 8px;
 }
 .sidebar-sous-menu .sidebar-groupe {
-    margin: .7rem 0 .2rem;
-    padding: 0 .6rem;
-    font-size: .68rem;
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
+    margin: 12px 0 4px;
+    padding: 0 12px 0 40px;
+    font-size: .75rem;
+    font-weight: 500;
     color: #93a4c3;
 }
-.sidebar-sous-menu .sidebar-groupe:first-child { margin-top: .25rem; }
+.sidebar-sous-menu .sidebar-groupe:first-child { margin-top: 4px; }
 .sidebar-sous-menu .sidebar-sub {
-    padding: .42rem .6rem;
-    margin-left: .35rem;
+    padding: 6px 12px 6px 40px;
     border-radius: 6px;
-    font-size: .9rem;
+    font-size: .875rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.sidebar-sous-menu .sidebar-sub:hover {
+#sidebar .sidebar-sous-menu .sidebar-sub:hover {
     background: rgba(255, 255, 255, .08);
 }
 
@@ -306,14 +328,14 @@ html.nav-en-cours, html.nav-en-cours * { cursor: progress !important; }
     background: rgba(255, 255, 255, .12) !important;
     color: #fff !important;
     border-radius: 6px;
-    font-weight: 600;
-    box-shadow: none;
+    font-weight: 500;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
 }
 
 /* Sous-menu ouvert : titre en blanc, fond à peine marqué */
 .accordion-button:not(.collapsed) {
     background: rgba(255, 255, 255, .05) !important;
-    font-weight: 600;
+    font-weight: 500;
     color: #fff !important;
     box-shadow: none;
 }
@@ -360,217 +382,98 @@ html.nav-en-cours, html.nav-en-cours * { cursor: progress !important; }
 }
 
 
-/* ── 2. Textes et icônes en dégradé ───────────────────────────────────────── */
+/* ── 2. Titres et icônes de la charte ─────────────────────────────────────────
+   Les anciennes classes « gradient » sont gardées (une centaine de gabarits les
+   emploient) mais donnent désormais des couleurs unies : bleu nuit pour les
+   titres, gris de texte secondaire pour les icônes d'étiquettes. */
 
 .text-gradient-blue,
 .icon-gradient-blue {
-    background: linear-gradient(45deg, #001051, #00129f);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    color: #001051;
+    background: none;
+    -webkit-text-fill-color: currentColor;
 }
 
 .icon-gradient-light-blue {
-    background: linear-gradient(45deg, #0d6efd, #4cc9f0, #6ae2ff);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    color: #8a92a6;
+    background: none;
+    -webkit-text-fill-color: currentColor;
 }
 
-.bg-gradient-blue {
-    background: linear-gradient(45deg, #001051, #00129f) !important;
-    border: none !important;
-    color: white !important;
-}
-
+.bg-gradient-blue,
 .modal-header.bg-gradient-blue {
-    background: linear-gradient(90deg, #001051, #00129f) !important;
-}
-
-
-/* ── 3. Boutons ───────────────────────────────────────────────────────────── */
-
-/* Couleurs (avant la base commune : ses effets de survol l'emportent sur ceux du vert) */
-.btn-gradient-blue {
-    background: linear-gradient(45deg, #001051, #00129f) !important;
+    background: #001051 !important;
     border: none !important;
-    color: white !important;
+    color: #fff !important;
 }
 
-.btn-gradient-green {
-    background: linear-gradient(45deg, #28a745 0%, #28a745 80%) !important;
-    border: none !important;
-    color: white !important;
-}
 
-.btn-gradient-green:hover {
-    background: linear-gradient(45deg, #28a745 0%, #28a745 80%) !important;
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
-    color: white !important;
-}
+/* ── 3. Boutons ───────────────────────────────────────────────────────────────
+   Aplats de la charte, sans reflet ni soulèvement : le survol fonce la couleur,
+   l'appui réduit à peine le bouton. */
 
-.btn-gradient-purple {
-    background: linear-gradient(45deg, #7c3aed, #8b5cf6, #a78bfa) !important;
-    border: none !important;
-    color: white !important;
-}
-
-/* Base commune à tous les boutons .btn-gradient-* */
-[class*="btn-gradient-"] {
-    transition: all 0.3s ease;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    font-weight: 500;
-    position: relative;
-    overflow: hidden;
-}
-
-[class*="btn-gradient-"]:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
-    color: white !important;
-}
-
-[class*="btn-gradient-"]:active {
-    transform: translateY(0);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
-}
-
-/* Reflet au survol */
-[class*="btn-gradient-"]::after {
-    content: '';
-    position: absolute;
-    top: -50%;
-    left: -50%;
-    width: 200%;
-    height: 200%;
-    background: linear-gradient(to right,
-            rgba(255, 255, 255, 0) 0%,
-            rgba(255, 255, 255, 0.1) 50%,
-            rgba(255, 255, 255, 0) 100%);
-    transform: rotate(30deg);
-    transition: all 0.5s ease;
-    opacity: 0;
-}
-
-[class*="btn-gradient-"]:hover::after {
-    opacity: 1;
-    transform: rotate(30deg) translate(20%, 20%);
-}
-
-[class*="btn-gradient-"] i {
-    color: white !important;
-    transition: transform 0.3s ease;
-}
-
-[class*="btn-gradient-"]:hover i {
-    transform: scale(1.1);
-}
-
-/* Orange (bouton des notifications de stock) : ombre et reflet propres */
+.btn-gradient-blue,
+.btn-gradient-green,
+.btn-gradient-purple,
 .btn-gradient-orange {
-    background: linear-gradient(45deg, #f97316, #fb923c, #fdba74) !important;
     border: none !important;
-    color: white !important;
-    transition: all 0.3s ease;
-    box-shadow: 0 4px 12px rgba(249, 115, 22, 0.25);
+    color: #fff !important;
 }
 
-.btn-gradient-orange:hover {
-    background: linear-gradient(45deg, #ea580c, #f97316, #fb923c) !important;
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(249, 115, 22, 0.35);
-    color: white !important;
+.btn-gradient-blue   { background: #001051 !important; }
+.btn-gradient-green  { background: #28a745 !important; }
+/* Envoi au CODEP : ton ambre du statut « décision CODEP » (badge-orange) */
+.btn-gradient-purple { background: #b45309 !important; }
+/* Notifications de stock : orange de la charte, foncé pour lire le texte blanc */
+.btn-gradient-orange { background: #c2410c !important; }
+
+button.btn-gradient-blue:hover,   a.btn-gradient-blue:hover   { background: #0a1f7a !important; }
+button.btn-gradient-green:hover,  a.btn-gradient-green:hover  { background: #218838 !important; }
+button.btn-gradient-purple:hover, a.btn-gradient-purple:hover { background: #92400e !important; }
+button.btn-gradient-orange:hover, a.btn-gradient-orange:hover { background: #9a3412 !important; }
+
+[class*="btn-gradient-"] {
+    transition: background-color .15s ease, box-shadow .15s ease, transform .1s ease;
+    font-weight: 500;
 }
 
-.btn-gradient-orange:active {
-    transform: translateY(0);
-    box-shadow: 0 2px 10px rgba(249, 115, 22, 0.25);
-}
+[class*="btn-gradient-"]:hover { color: #fff !important; }
+.btn[class*="btn-gradient-"]:active { transform: scale(.98); }
 
-.btn-gradient-orange::after {
-    content: '';
-    position: absolute;
-    top: -50%;
-    left: -50%;
-    width: 200%;
-    height: 200%;
-    background: linear-gradient(to right,
-            rgba(255, 255, 255, 0) 0%,
-            rgba(255, 255, 255, 0.15) 50%,
-            rgba(255, 255, 255, 0) 100%);
-    transform: rotate(30deg);
-    transition: all 0.5s ease;
-    opacity: 0;
-    z-index: 1;
-}
-
-.btn-gradient-orange:hover::after {
-    opacity: 1;
-    transform: rotate(30deg) translate(20%, 20%);
-}
-
-.btn-gradient-orange i {
-    color: white !important;
-    transition: transform 0.3s ease;
-}
-
-.btn-gradient-orange:hover i {
-    transform: scale(1.1);
-}
+[class*="btn-gradient-"] i { color: #fff !important; }
 
 /* Contour : bleu (secondaire) et rouge (danger) */
 .btn-outline-gradient-blue {
     background-color: transparent !important;
-    border: 2px solid #00129f !important;
+    border: 1px solid #00129f !important;
     color: #00129f !important;
-    font-weight: 600;
-    transition: all 0.3s ease;
+    font-weight: 500;
+    transition: background-color .15s ease, color .15s ease;
 }
 
 .btn-outline-gradient-blue:hover {
-    background: linear-gradient(45deg, #001051 0%, #00129f 80%) !important;
-    border-color: transparent !important;
-    color: white !important;
-    transform: translateY(-2px);
-    box-shadow: 0 6px 18px rgba(0, 18, 159, 0.35);
-}
-
-.btn-outline-gradient-blue:active {
-    transform: translateY(0);
-    box-shadow: 0 3px 10px rgba(0, 18, 159, 0.25);
+    background: #001051 !important;
+    border-color: #001051 !important;
+    color: #fff !important;
 }
 
 .btn-outline-danger {
     background-color: transparent !important;
-    border: 2px solid #dc3545 !important;
+    border: 1px solid #dc3545 !important;
     color: #dc3545 !important;
-    font-weight: 600;
-    transition: all 0.3s ease;
+    font-weight: 500;
+    transition: background-color .15s ease, color .15s ease;
 }
 
 .btn-outline-danger:hover {
-    background: linear-gradient(45deg, #b02a37 0%, #dc3545 80%) !important;
-    border-color: transparent !important;
-    color: white !important;
-    transform: translateY(-2px);
-    box-shadow: 0 6px 18px rgba(220, 53, 69, 0.35);
+    background: #dc3545 !important;
+    border-color: #dc3545 !important;
+    color: #fff !important;
 }
 
-.btn-outline-danger:active {
-    transform: translateY(0);
-    box-shadow: 0 3px 10px rgba(220, 53, 69, 0.25);
-}
-
-/* Détails */
 .btn-primary i,
 .btn-success i {
     color: white !important;
-}
-
-.btn-outline-secondary:hover i {
-    transform: translateX(-3px);
-    transition: transform 0.3s ease;
 }
 
 
@@ -610,7 +513,7 @@ input:disabled {
     left: 0;
     width: 60px;
     height: 2px;
-    background: linear-gradient(90deg, #001051, #00129f);
+    background: #001051;
 }
 
 /* Select2 : aligné sur les champs Bootstrap */
@@ -651,10 +554,10 @@ input:disabled {
 }
 
 .select2-selection--multiple .select2-selection__choice {
-    background-color: #e7f1ff !important;
-    border: 1px solid #b6d4fe !important;
+    background-color: #eef0f8 !important;
+    border: 1px solid #d5daeb !important;
     border-radius: 0.25rem !important;
-    color: #0d6efd !important;
+    color: #001051 !important;
     padding: 0.25rem 0.5rem !important;
     margin-right: 0.25rem !important;
     margin-top: 0.25rem !important;
@@ -666,14 +569,14 @@ input:disabled {
 }
 
 .select2-selection--multiple .select2-selection__choice__remove {
-    color: #0d6efd !important;
-    font-weight: bold !important;
+    color: #001051 !important;
+    font-weight: 500 !important;
     margin-left: 0.25rem !important;
     cursor: pointer !important;
 }
 
 .select2-selection--multiple .select2-selection__choice__remove:hover {
-    color: #0a58ca !important;
+    color: #00129f !important;
 }
 
 .select2-selection--multiple .select2-search--inline .select2-search__field {
@@ -682,8 +585,8 @@ input:disabled {
 }
 
 .select2-container--focus .select2-selection {
-    border-color: #86b7fe !important;
-    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25) !important;
+    border-color: #00129f !important;
+    box-shadow: 0 0 0 3px rgba(0, 18, 159, .12) !important;
 }
 
 .select2-container--open .select2-selection {
@@ -698,7 +601,7 @@ input:disabled {
 }
 
 .select2-container--open .select2-dropdown {
-    border-color: #86b7fe;
+    border-color: #dfe3ec;
 }
 
 .select2-dropdown .select2-results__options {
@@ -720,8 +623,8 @@ input:disabled {
 
 .select2-results__option--highlighted,
 .select2-results__option[aria-selected="true"] {
-    background-color: #e7f1ff !important;
-    color: #0d6efd !important;
+    background-color: #eef0f8 !important;
+    color: #001051 !important;
 }
 
 .select2-results__message {
@@ -751,7 +654,7 @@ input:disabled {
 }
 
 #articleAutocompletePortal .list-group-item:hover {
-    background: #f1f5ff;
+    background: #f3f5fa;
 }
 
 /* Zone de dépôt de fichiers */
@@ -759,12 +662,12 @@ input:disabled {
     background: #f8fafc;
     border-style: dashed !important;
     cursor: pointer;
-    transition: all .2s ease;
+    transition: background-color .15s ease, border-color .15s ease;
 }
 
 .file-upload-card:hover {
-    background: #eef4ff;
-    border-color: #00439c;
+    background: #f3f5fa;
+    border-color: #00129f;
 }
 
 .file-upload-input {
@@ -793,18 +696,16 @@ input:disabled {
     background: rgba(0, 0, 0, .03);
 }
 
-/* Entête en dégradé bleu : class="dt-head-gradient" sur le <table> */
+/* Entête bleu nuit de la charte : class="dt-head-gradient" sur le <table> */
 table.dt-head-gradient thead tr {
-    background: linear-gradient(90deg, #001051, #00129f) !important;
+    background: #001051 !important;
 }
 
 table.dt-head-gradient thead th {
     background: transparent !important;
     color: #fff !important;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: .5px;
-    border-color: rgba(255, 255, 255, .15) !important;
+    font-weight: 500;
+    border-color: rgba(255, 255, 255, .12) !important;
 }
 
 table.dt-head-gradient thead th a {
@@ -838,14 +739,12 @@ table.dataTable td {
 }
 
 table.dataTable thead {
-    background: linear-gradient(90deg, #001051, #00129f) !important;
+    background: #001051 !important;
     color: white !important;
 }
 
 table.dataTable thead th {
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+    font-weight: 500;
 }
 
 table.dataTable tbody tr:nth-child(odd) {
@@ -924,7 +823,7 @@ table.dataTable tbody tr:hover {
 }
 
 .dataTables_paginate .page-item .page-link:hover {
-    color: #0d6efd;
+    color: #00129f;
 }
 
 .dataTables_paginate .page-item.active .page-link {
@@ -952,9 +851,9 @@ table.dataTable tbody tr:hover {
     gap: .45rem;
     padding: .35rem .65rem;
     border-radius: 999px;
-    font-weight: 700;
+    font-weight: 600;
     font-size: .78rem;
-    letter-spacing: .2px;
+    letter-spacing: 0;
     border: 1px solid rgba(0, 0, 0, .08);
     white-space: nowrap;
 }
@@ -988,10 +887,10 @@ table.dataTable tbody tr:hover {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 12px 14px;
+    gap: 12px;
+    padding: 12px 16px;
     border: 1px solid rgba(0, 0, 0, .08);
-    border-radius: 14px;
+    border-radius: 12px;
     background: #fafafa;
 }
 
@@ -1004,27 +903,27 @@ table.dataTable tbody tr:hover {
 }
 
 .approval-stepper .dot {
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     border-radius: 999px;
     display: flex;
     align-items: center;
     justify-content: center;
     border: 2px solid #cbd5e1;
     background: #fff;
-    font-weight: 700;
+    font-weight: 600;
 }
 
 .approval-stepper .label {
-    margin-top: 6px;
-    font-size: .85rem;
+    margin-top: 8px;
+    font-size: .8125rem;
     text-align: center;
-    line-height: 1.1;
+    line-height: 1.25;
 }
 
 .approval-stepper .line {
     flex: 1;
-    height: 3px;
+    height: 2px;
     background: #e2e8f0;
     border-radius: 999px;
 }
@@ -1048,7 +947,7 @@ table.dataTable tbody tr:hover {
     border-color: #001051;
     background: #001051;
     color: #fff;
-    box-shadow: 0 0 0 4px rgba(37, 99, 235, .15);
+    box-shadow: 0 0 0 4px rgba(0, 16, 81, .12);
 }
 
 .approval-stepper .step.is-disabled {
@@ -1056,179 +955,53 @@ table.dataTable tbody tr:hover {
 }
 
 
-/* ── 7. Tableau de bord ───────────────────────────────────────────────────── */
-
-.stat-card {
-    background: #fff;
-    border-radius: 12px;
-    border: none;
-    position: relative;
-    margin-bottom: 24px;
-    box-shadow: 0 0.46875rem 2.1875rem rgba(90, 97, 105, 0.1),
-    0 0.9375rem 1.40625rem rgba(90, 97, 105, 0.1),
-    0 0.25rem 0.53125rem rgba(90, 97, 105, 0.12),
-    0 0.125rem 0.1875rem rgba(90, 97, 105, 0.1);
-    overflow: hidden;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.stat-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 1rem 3rem rgba(90, 97, 105, 0.18),
-    0 0.5rem 1rem rgba(90, 97, 105, 0.15);
-}
-
-.stat-card .card-body {
-    padding: 20px 22px;
-    position: relative;
-    z-index: 1;
-}
-
-.stat-card .card-icon {
-    position: absolute;
-    right: -10px;
-    top: 12px;
-    font-size: 90px;
-    opacity: 0.15;
-    z-index: 0;
-    color: #fff;
-}
-
-.stat-card .stat-label {
-    font-size: 13px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    margin-bottom: 6px;
-    opacity: 0.88;
-    color: #fff;
-}
-
-.stat-card .stat-value {
-    font-size: 38px;
-    font-weight: 700;
-    line-height: 1;
-    margin-bottom: 4px;
-    color: #fff;
-}
-
-.stat-card .stat-sub {
-    font-size: 12px;
-    color: rgba(255, 255, 255, 0.80);
-}
-
-.grad-blue { background: linear-gradient(45deg, #001051, #001173) !important; }
-.grad-red { background: linear-gradient(45deg, #E20000, #E20000 80%, #df3333) !important; }
-.grad-green { background: linear-gradient(45deg, #00AD00, #00AD00 80%, #4fd84f) !important; }
-
-.chart-card {
-    background: #fff;
-    border-radius: 12px;
-    border: none;
-    box-shadow: 0 0.46875rem 2.1875rem rgba(90, 97, 105, 0.1),
-    0 0.9375rem 1.40625rem rgba(90, 97, 105, 0.1),
-    0 0.25rem 0.53125rem rgba(90, 97, 105, 0.12);
-    margin-bottom: 24px;
-}
-
-.chart-card .card-header {
-    background: transparent;
-    border-bottom: 1px solid #f0f0f0;
-    padding: 14px 20px;
-    font-weight: 600;
-    font-size: 14px;
-    color: #001051;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.chart-card .card-header i {
-    background: linear-gradient(45deg, #001051, #001173);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-}
-
-.chart-card .card-body {
-    padding: 16px 20px;
-}
-
-
-/* ── 8. État de stock ─────────────────────────────────────────────────────── */
+/* ── 7. État de stock ──────────────────────────────────────────────────────── */
 
 /* Colonnes entrée / sortie / stock disponible */
 #etatStockTable tbody td.text-entree { color: #16a34a !important; }
 #etatStockTable tbody td.text-sortie { color: #dc2626 !important; }
-#etatStockTable tbody td.text-stock { color: #1d4ed8 !important; }
+#etatStockTable tbody td.text-stock { color: #00129f !important; }
 
 /* Pastilles d'état dans le tableau (rupture, seuil, normal) */
 #etatStockTable .badge {
     position: static !important;
     min-width: auto !important;
     height: auto !important;
-    padding: 0.5rem 1rem !important;
-    font-size: 0.875rem !important;
+    padding: 4px 12px !important;
+    font-size: .8125rem !important;
+    font-weight: 500;
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition: filter .15s ease;
     display: inline-block;
 }
 
 #etatStockTable .badge.bg-danger:not(.notification-badge),
 #etatStockTable .badge.bg-warning:not(.notification-badge),
 #etatStockTable .badge.bg-success:not(.notification-badge) {
-    padding: 0.5rem 1rem !important;
-    border-radius: 50rem !important;
+    padding: 4px 12px !important;
+    border-radius: 6px !important;
 }
 
-#etatStockTable .badge.bg-danger:not(.notification-badge) {
-    animation: pulse 2s infinite;
-}
+#etatStockTable .badge:hover { filter: brightness(.94); }
 
 .notification-badge {
     cursor: pointer;
-    transition: transform 0.2s;
-}
-
-.notification-badge:hover {
-    transform: scale(1.1);
-}
-
-.notification-pulse {
-    animation: pulse 2s infinite !important;
-}
-
-@keyframes pulse {
-    0% {
-        transform: scale(1);
-        opacity: 1;
-    }
-    50% {
-        transform: scale(1.05);
-        opacity: 0.9;
-    }
-    100% {
-        transform: scale(1);
-        opacity: 1;
-    }
 }
 
 @media (max-width: 768px) {
     #etatStockTable .badge {
-        padding: 0.35rem 0.75rem !important;
-        font-size: 0.8rem !important;
+        padding: 4px 8px !important;
+        font-size: .75rem !important;
     }
 }
 
 /* Fenêtre des notifications */
 .notification-item {
-    transition: all 0.3s ease;
-    animation: slideIn 0.3s ease-out;
+    transition: background-color .15s ease;
 }
 
 .notification-item:hover {
-    background-color: rgba(0, 0, 0, 0.03);
-    transform: translateX(5px);
+    background-color: rgba(15, 27, 61, .03);
 }
 
 .notification-item.alert-rupture {
@@ -1239,16 +1012,6 @@ table.dataTable tbody tr:hover {
     background-color: rgba(255, 193, 7, .1);
 }
 
-@keyframes slideIn {
-    from {
-        opacity: 0;
-        transform: translateX(-20px);
-    }
-    to {
-        opacity: 1;
-        transform: translateX(0);
-    }
-}
 
 .notifications-container::-webkit-scrollbar {
     width: 6px;
@@ -1275,7 +1038,7 @@ table.dataTable tbody tr:hover {
 }
 
 .historique-btn:hover {
-    background: rgba(13, 110, 253, .08);
+    background: #f3f5fa;
 }
 
 .mv-row {
@@ -1295,14 +1058,14 @@ table.dataTable tbody tr:hover {
 }
 
 .mv-pill {
-    font-weight: 700;
-    letter-spacing: .3px;
-    padding: .35rem .6rem;
-    border-radius: 999px;
+    font-weight: 500;
+    letter-spacing: 0;
+    padding: 4px 8px;
+    border-radius: 6px;
     display: inline-flex;
     align-items: center;
-    gap: .35rem;
-    font-size: .82rem;
+    gap: 4px;
+    font-size: .8125rem;
     white-space: nowrap;
 }
 
@@ -1325,8 +1088,9 @@ table.dataTable tbody tr:hover {
 }
 
 .mv-qty {
-    font-weight: 800;
+    font-weight: 600;
     text-align: right;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
@@ -1339,7 +1103,7 @@ table.dataTable tbody tr:hover {
 }
 
 
-/* ── 9. Documents : bon de livraison, bon de sortie, demande ──────────────── */
+/* ── 8. Documents : bon de livraison, bon de sortie, demande ──────────────── */
 
 .bl-document {
     font-family: 'Figtree', 'Segoe UI', sans-serif;
@@ -1359,7 +1123,7 @@ table.dataTable tbody tr:hover {
 
 .bl-title h3 {
     margin: 0;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 1px;
 }
 
@@ -1388,7 +1152,7 @@ table.dataTable tbody tr:hover {
 
 .bl-table thead {
     background: #f1f1f1;
-    font-weight: 700;
+    font-weight: 600;
 }
 
 /* Pied de page des documents (fragment/footer-doc) */
@@ -1405,7 +1169,7 @@ table.dataTable tbody tr:hover {
 }
 
 
-/* ── 10. Impression ───────────────────────────────────────────────────────────
+/* ── 9. Impression ────────────────────────────────────────────────────────────
    La largeur d'une page A4 passe sous 768px : la règle « mobile » remet la sidebar
    dans le flux. visibility:hidden la cacherait sans libérer sa place et repousserait
    le document en page 2 : sidebar et barres d'actions sont retirées du flux. */

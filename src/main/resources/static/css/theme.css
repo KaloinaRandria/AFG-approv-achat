@@ -4,9 +4,9 @@
    Thème commun : le style du tableau de bord appliqué à tous les modules.
    Chargé après Bootstrap et datatables.css (fragment/load_css).
 
-   Ne change aucune couleur de la charte (dégradés bleus, boutons verts,
-   badges de statut, entêtes de tableau) : seulement les formes, l'espacement,
-   la typographie, les bordures et les ombres.
+   Garde les couleurs de la charte (bleu nuit, vert des validations, badges
+   de statut), en aplats ; règle les formes, l'espacement (grille de 4 px),
+   la typographie (graisses 400 à 600, sans capitales espacées), les bordures et les ombres.
 
    1. Jetons
    2. Page et en-tête
@@ -49,21 +49,21 @@
 }
 
 @media (max-width: 768px) {
-    .main-content { padding: 18px 16px !important; }
+    .main-content { padding: 16px !important; }
 }
 
-/* Titre de page : garde son dégradé, gagne la hiérarchie du tableau de bord */
+/* Titre de page : bleu nuit de la charte, hiérarchie par la taille plutôt que la graisse */
 .main-content h1 {
-    font-size: 1.65rem;
-    font-weight: 800;
-    letter-spacing: -.02em;
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -.01em;
     line-height: 1.2;
     margin-bottom: 0;
 }
 
 .main-content h1 > i:first-child {
     font-size: .8em;
-    margin-right: .55rem !important;
+    margin-right: 8px !important;
     vertical-align: 1px;
 }
 
@@ -71,7 +71,7 @@
 .main-content > section > .d-flex.justify-content-between.mb-4:first-of-type,
 .main-content > section > .d-flex.justify-content-between.align-items-center.mb-4 {
     flex-wrap: wrap;
-    gap: .75rem;
+    gap: 12px;
     margin-bottom: 1.5rem !important;
 }
 
@@ -80,8 +80,11 @@
 
 .main-content h2, .main-content h3, .main-content h4,
 .main-content h5, .main-content h6 {
-    letter-spacing: -.01em;
+    font-weight: 600;
 }
+
+/* Le gras de Bootstrap (700) devient la graisse d'emphase de l'application */
+.fw-bold { font-weight: 600 !important; }
 
 
 
@@ -113,18 +116,18 @@
 /* Entête neutre (sans couleur de fond explicite) : transparent comme au tableau de bord */
 .card-header:not([class*="bg-"]):not([class*="btn-gradient"]):not([class*="grad-"]) {
     background: transparent;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--ui-ink);
 }
 
-.card-header h5, .card-header h6 { font-size: 1rem; font-weight: 700; }
-.card-header p.text-muted { font-size: .82rem; }
+.card-header h5, .card-header h6 { font-size: 1rem; font-weight: 600; }
+.card-header p.text-muted { font-size: .8125rem; }
 
 .card-body { padding: 1.25rem; }
 .card-body.p-0 { padding: 0 !important; }
 
 .card-footer {
-    padding: .85rem 1.25rem;
+    padding: 12px 20px;
     border-top: 1px solid var(--ui-line-2);
     background: #fcfcfd;
 }
@@ -133,10 +136,10 @@
 /* ── 4. Formulaires ──────────────────────────────────────────────────────── */
 
 .form-label {
-    font-size: .82rem;
-    font-weight: 600;
+    font-size: .8125rem;
+    font-weight: 500;
     color: var(--ui-ink-2);
-    margin-bottom: .35rem;
+    margin-bottom: 4px;
 }
 
 .form-control, .form-select {
@@ -146,7 +149,7 @@
     transition: border-color .15s, box-shadow .15s;
 }
 
-.form-control-sm, .form-select-sm { border-radius: 7px; }
+.form-control-sm, .form-select-sm { border-radius: 6px; }
 
 .form-control::placeholder { color: #a7adbd; }
 
@@ -175,15 +178,13 @@
 .form-section-title {
     display: flex;
     align-items: center;
-    gap: .5rem;
-    font-size: .78rem !important;
-    font-weight: 700 !important;
-    text-transform: uppercase;
-    letter-spacing: .08em;
-    color: var(--ui-muted) !important;
+    gap: 8px;
+    font-size: .875rem !important;
+    font-weight: 600 !important;
+    color: var(--ui-ink-2) !important;
     border-bottom: 0 !important;
     padding-bottom: 0 !important;
-    margin-bottom: 1.1rem !important;
+    margin-bottom: 16px !important;
 }
 
 .form-section-title::after {
@@ -195,7 +196,7 @@
     background: var(--ui-line) !important;
 }
 
-.form-section-title i { font-size: .95rem; }
+.form-section-title i { font-size: .875rem; color: var(--ui-muted); }
 
 /* Select2 aligné sur les champs */
 .select2-container .select2-selection--single,
@@ -222,24 +223,19 @@
 
 .btn {
     border-radius: var(--ui-radius-s);
-    font-weight: 600;
+    font-weight: 500;
     font-size: .875rem;
-    letter-spacing: .005em;
 }
 
-.btn-sm { border-radius: 7px; font-size: .8rem; }
+.btn-sm { border-radius: 6px; font-size: .8125rem; }
 .btn-lg { border-radius: 10px; }
 
-/* Boutons en dégradé : couleurs inchangées, ombre plus sobre */
+/* Boutons de la charte (anciennes classes btn-gradient-*) : aplats sans ombre */
 [class*="btn-gradient-"] {
-    box-shadow: 0 1px 2px rgba(16, 24, 40, .12) !important;
-    font-weight: 600 !important;
+    box-shadow: none !important;
+    font-weight: 500 !important;
 }
 
-[class*="btn-gradient-"]:hover {
-    transform: translateY(-1px) !important;
-    box-shadow: 0 6px 16px rgba(16, 24, 40, .16) !important;
-}
 
 .btn-outline-secondary {
     border-color: var(--ui-input);
@@ -256,8 +252,7 @@
 
 .badge:not(.badge-status):not(.notification-badge) {
     border-radius: 6px;
-    font-weight: 600;
-    letter-spacing: .01em;
+    font-weight: 500;
     padding: .38em .6em;
 }
 
@@ -288,28 +283,27 @@
 
 .main-content .table:not(.bl-table) > :not(:first-child) { border-top: 1px solid var(--ui-line); }
 
-/* Entêtes neutres (sans dégradé) : petites capitales grises, comme au tableau de bord.
+/* Entêtes neutres (sans fond bleu) : texte secondaire, en minuscules, comme au tableau de bord.
    Toutes les cellules d'un même entête sont traitées pareil (une largeur en style
    inline ne doit pas en exclure une seule colonne). */
 .main-content .table:not(.dt-head-gradient):not(.dataTable):not(.bl-table) > thead:not(.table-dark):not([class*="bg-"]) > tr:not([class*="bg-"]) > th:not([class*="bg-"]) {
-    font-size: .72rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .05em;
-    color: var(--ui-muted);
+    font-size: .8125rem;
+    font-weight: 500;
+    color: var(--ui-ink-2);
     background-color: #f8f9fc;
     border-bottom: 1px solid var(--ui-line);
     white-space: nowrap;
 }
 
-/* Entêtes en dégradé : couleur inchangée, typographie affinée */
+/* Entêtes bleu nuit : typographie affinée */
 table.dt-head-gradient thead th,
 table.dataTable thead th {
-    font-size: .72rem;
-    font-weight: 700 !important;
-    letter-spacing: .06em !important;
-    padding-top: .75rem !important;
-    padding-bottom: .75rem !important;
+    font-size: .8125rem;
+    font-weight: 500 !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+    padding-top: 12px !important;
+    padding-bottom: 12px !important;
     white-space: nowrap;
 }
 
@@ -321,7 +315,7 @@ table.dataTable thead th {
 
 .clickable-row:hover td { background: #f3f6fc; }
 
-.main-content .table a:not(.btn) { font-weight: 600; text-decoration: none; }
+.main-content .table a:not(.btn) { font-weight: 500; text-decoration: none; }
 .main-content .table a:not(.btn):hover { text-decoration: underline; }
 
 /* Tableau dans une carte : coins arrondis et bord à bord */
@@ -364,32 +358,33 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
     border-top-right-radius: var(--ui-radius);
 }
 
-.modal-title { font-weight: 700; font-size: 1.05rem; }
+.modal-title { font-weight: 600; font-size: 1rem; }
 .modal-body { padding: 1.25rem; }
 
 .modal-footer {
-    padding: .85rem 1.25rem;
+    padding: 12px 20px;
     border-top: 1px solid var(--ui-line-2);
     background: #fcfcfd;
     border-bottom-left-radius: var(--ui-radius);
     border-bottom-right-radius: var(--ui-radius);
 }
 
-.pagination { gap: 3px; }
+.pagination { gap: 4px; }
 
 .pagination .page-link {
-    border-radius: 7px !important;
+    border-radius: 8px !important;
     border-color: var(--ui-line);
     min-width: 2rem;
     text-align: center;
-    font-weight: 600;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
 }
 
 .nav-tabs { border-bottom-color: var(--ui-line); }
-.nav-tabs .nav-link { font-weight: 600; color: var(--ui-ink-2); border-radius: 8px 8px 0 0; }
+.nav-tabs .nav-link { font-weight: 500; color: var(--ui-ink-2); border-radius: 8px 8px 0 0; }
 .nav-tabs .nav-link.active { color: var(--ui-brand); border-color: var(--ui-line) var(--ui-line) #fff; }
 
-.nav-pills .nav-link { border-radius: var(--ui-radius-s); font-weight: 600; }
+.nav-pills .nav-link { border-radius: var(--ui-radius-s); font-weight: 500; }
 
 .list-group-item { border-color: var(--ui-line-2); }
 
@@ -397,7 +392,7 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
     border-color: var(--ui-line);
     border-radius: 10px;
     box-shadow: var(--ui-shadow-h);
-    padding: .35rem;
+    padding: 4px;
 }
 
 .dropdown-item { border-radius: 6px; font-size: .875rem; }
@@ -411,19 +406,17 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
 .ui-section-title {
     display: flex;
     align-items: center;
-    gap: .6rem;
-    font-size: .78rem;
-    font-weight: 700;
-    color: var(--ui-muted);
-    text-transform: uppercase;
-    letter-spacing: .08em;
-    margin-bottom: .85rem;
+    gap: 8px;
+    font-size: .875rem;
+    font-weight: 600;
+    color: var(--ui-ink-2);
+    margin-bottom: 12px;
 }
 
 .ui-section-title::after { content: ""; flex: 1; height: 1px; background: var(--ui-line); }
 
 /* Sous-titre de page sous le h1 */
-.ui-subtitle { color: var(--ui-ink-2); font-size: .92rem; margin-top: .2rem; }
+.ui-subtitle { color: var(--ui-ink-2); font-size: .875rem; margin-top: 4px; }
 
 /* État vide */
 .ui-empty {
@@ -440,10 +433,10 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
 .hist-article {
     display: flex;
     align-items: center;
-    gap: .8rem;
+    gap: 12px;
     flex: 1 1 auto;
     min-width: 0;
-    padding: .7rem .9rem;
+    padding: 12px 16px;
     background: #f6f7fa;
     border: 1px solid var(--ui-line-2);
     border-radius: 12px;
@@ -458,8 +451,8 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
     background: #e8ebf6;
     color: var(--ui-brand);
 }
-.hist-article-code { font-size: .72rem; font-weight: 700; color: var(--ui-muted); letter-spacing: .03em; }
-.hist-article-des { font-weight: 700; color: var(--ui-ink); font-size: 1rem; }
+.hist-article-code { font-size: .75rem; font-weight: 500; color: var(--ui-muted); }
+.hist-article-des { font-weight: 600; color: var(--ui-ink); font-size: 1rem; }
 .hist-article-stock {
     margin-left: auto;
     text-align: right;
@@ -469,14 +462,12 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
 }
 .hist-article-stock-label {
     display: block;
-    font-size: .68rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .06em;
+    font-size: .75rem;
+    font-weight: 500;
     color: var(--ui-muted);
 }
-.hist-article-stock-value { font-size: 1.15rem; font-weight: 800; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
-.hist-udm { margin-left: .3rem; font-size: .78em; font-weight: 600; opacity: .75; }
+.hist-article-stock-value { font-size: 1.125rem; font-weight: 600; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
+.hist-udm { margin-left: 4px; font-size: .8em; font-weight: 500; opacity: .75; }
 
 
 /* ── 8 bis. Lignes d'articles d'un document (.bl-table.ui-lines) ─────────────
@@ -488,28 +479,23 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
     .ui-lines-head {
         display: flex;
         align-items: center;
-        gap: .5rem;
-        margin-bottom: .75rem;
+        gap: 8px;
+        margin-bottom: 12px;
     }
 
     .ui-lines-title {
         display: inline-flex;
         align-items: center;
-        gap: .45rem;
-        font-size: .78rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: .08em;
-        color: var(--ui-muted);
+        gap: 8px;
+        font-size: .875rem;
+        font-weight: 600;
+        color: var(--ui-ink-2);
     }
 
     .ui-lines-count {
-        font-size: .72rem;
-        font-weight: 700;
-        background: var(--ui-plane);
-        color: var(--ui-ink-2);
-        border-radius: 999px;
-        padding: .1rem .55rem;
+        font-size: .8125rem;
+        font-weight: 400;
+        color: var(--ui-muted);
         font-variant-numeric: tabular-nums;
     }
 
@@ -526,21 +512,19 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
     table.bl-table.ui-lines > :not(caption) > * > * {
         border: 0;
         border-bottom: 1px solid var(--ui-line-2);
-        padding: .75rem 1rem;
+        padding: 12px 16px;
     }
 
     table.bl-table.ui-lines > :not(:first-child) { border-top: 0; }
 
     table.bl-table.ui-lines > thead > tr > th {
         background-color: #f8f9fc;
-        color: var(--ui-muted);
-        font-size: .7rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: .06em;
+        color: var(--ui-ink-2);
+        font-size: .8125rem;
+        font-weight: 500;
         border-bottom: 1px solid var(--ui-line);
-        padding-top: .7rem;
-        padding-bottom: .7rem;
+        padding-top: 12px;
+        padding-bottom: 12px;
         white-space: nowrap;
     }
 
@@ -553,26 +537,24 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
     }
 
     table.bl-table.ui-lines td.text-end { font-variant-numeric: tabular-nums; }
-    table.bl-table.ui-lines .qte-display { font-weight: 700; }
+    table.bl-table.ui-lines .qte-display { font-weight: 600; }
 
     /* Désignation : code en petit au-dessus, libellé en gras */
-    .ui-art { display: flex; flex-direction: column; gap: .1rem; line-height: 1.3; }
-    .ui-art-code { font-size: .72rem; font-weight: 700; color: var(--ui-muted); letter-spacing: .03em; }
+    .ui-art { display: flex; flex-direction: column; gap: 2px; line-height: 1.3; }
+    .ui-art-code { font-size: .75rem; font-weight: 500; color: var(--ui-muted); }
     .ui-art-des { font-weight: 600; color: var(--ui-ink); }
     .ui-art-refus {
         align-self: flex-start;
         display: inline-flex;
         align-items: center;
-        gap: .3rem;
-        margin-top: .25rem;
-        font-size: .68rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: .03em;
+        gap: 4px;
+        margin-top: 4px;
+        font-size: .75rem;
+        font-weight: 500;
         color: #b42318;
         background: #fdecec;
         border-radius: 4px;
-        padding: .05rem .4rem;
+        padding: 0 6px;
     }
     tr.table-danger .ui-art-des { text-decoration: line-through; }
 
@@ -582,11 +564,11 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
     .ui-type {
         display: inline-flex;
         align-items: center;
-        gap: .35rem;
+        gap: 4px;
         font-size: .75rem;
-        font-weight: 600;
-        padding: .2rem .6rem;
-        border-radius: 999px;
+        font-weight: 500;
+        padding: 2px 8px;
+        border-radius: 6px;
         background: var(--ui-plane);
         color: var(--ui-ink-2);
         white-space: nowrap;
@@ -597,20 +579,18 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
 
     /* Total */
     .ui-total-label {
-        font-size: .72rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: .06em;
-        color: var(--ui-muted);
+        font-size: .8125rem;
+        font-weight: 500;
+        color: var(--ui-ink-2);
         white-space: nowrap;
     }
-    .ui-total { font-size: 1.05rem; font-weight: 800; color: var(--ui-ink); white-space: nowrap; }
+    .ui-total { font-size: 1.0625rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ui-ink); white-space: nowrap; }
 
     /* Boutons d'action compacts */
-    table.bl-table.ui-lines .btn-sm { padding: .25rem .5rem; }
+    table.bl-table.ui-lines .btn-sm { padding: 4px 8px; }
 
     /* Numéro de ligne */
-    .ui-num { color: var(--ui-muted); font-weight: 700; }
+    .ui-num { color: var(--ui-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
     td.ui-art-code { font-size: .78rem; white-space: nowrap; }
 }
 
@@ -629,7 +609,7 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
 
     .ui-doc .bl-title h3 {
         font-size: 1.25rem;
-        font-weight: 800;
+        font-weight: 600;
         letter-spacing: .16em;
         color: var(--ui-brand);
         margin-bottom: .2rem;
@@ -652,7 +632,7 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
     .ui-doc .bl-infos > div > strong:first-child {
         display: block;
         font-size: .68rem;
-        font-weight: 700;
+        font-weight: 600;
         text-transform: uppercase;
         letter-spacing: .06em;
         color: var(--ui-muted);
@@ -668,7 +648,7 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
     .ui-doc-statut {
         display: inline-block;
         font-size: .7rem;
-        font-weight: 700;
+        font-weight: 600;
         text-transform: uppercase;
         letter-spacing: .08em;
         padding: .15rem .55rem;
@@ -703,7 +683,7 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
         color: var(--ui-brand);
         font-size: .85rem;
     }
-    .ui-callout-title { font-weight: 700; color: var(--ui-ink); margin-bottom: .15rem; }
+    .ui-callout-title { font-weight: 600; color: var(--ui-ink); margin-bottom: .15rem; }
     .ui-callout-meta { font-size: .78rem; color: var(--ui-muted); }
     .ui-callout-danger { border-color: #f3c4c4; background: #fff8f8; }
     .ui-callout-danger .ui-callout-icon { background: #fdecec; color: #b42318; }
@@ -751,7 +731,7 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
         background: #f1f3f7;
         color: #535d75;
         font-size: .68rem;
-        font-weight: 700;
+        font-weight: 600;
         text-transform: uppercase;
         letter-spacing: .06em;
         border-bottom: 1px solid #b8bfcc;
@@ -766,7 +746,7 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
     .ui-doc .ui-total-label { font-size: .7rem; letter-spacing: .06em; color: #535d75 !important; }
     /* Montants sur une seule ligne : la colonne MONTANT H.T. (14 %) est trop étroite
        sur A4 pour « 1 234 567,00 MGA » sans cela */
-    .ui-doc .ui-total { font-size: 1rem; font-weight: 800; white-space: nowrap; }
+    .ui-doc .ui-total { font-size: 1rem; font-weight: 600; white-space: nowrap; }
     .ui-doc .ui-total-label { white-space: nowrap; }
     .ui-doc table.bl-table.ui-lines td.text-end { white-space: nowrap; }
 
@@ -796,54 +776,54 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
 
 /* ── 10. Fiche demande : informations de la demande ──────────────────────── */
 
-.dm-infos { padding: 0 1rem 1rem; display: grid; gap: 14px; }
+.dm-infos { padding: 0 16px 16px; display: grid; gap: 12px; }
 
 /* Bandeau : demandeur à gauche, statut à droite */
 .dm-hero {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
     padding: 14px 16px;
-    background: linear-gradient(135deg, #f7f9ff 0%, #ffffff 70%);
+    background: var(--ui-surface);
     border: 1px solid var(--ui-line);
     border-radius: var(--ui-radius);
 }
 .dm-person { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .dm-avatar {
-    flex: 0 0 46px; height: 46px; border-radius: 50%;
+    flex: 0 0 44px; height: 44px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
-    background: linear-gradient(135deg, var(--ui-brand) 0%, var(--ui-brand-2) 100%);
-    color: #fff; font-weight: 700; letter-spacing: .03em;
+    background: var(--ui-brand);
+    color: #fff; font-weight: 600;
 }
 .dm-person > div:last-child { min-width: 0; }
-.dm-person-name { font-weight: 700; color: var(--ui-ink); line-height: 1.2; }
-.dm-person-meta { font-size: .82rem; color: var(--ui-ink-2); }
+.dm-person-name { font-weight: 600; color: var(--ui-ink); line-height: 1.2; }
+.dm-person-meta { font-size: .8125rem; color: var(--ui-ink-2); }
 .dm-status { text-align: right; max-width: 460px; }
-.dm-status-hint { font-size: .8rem; color: var(--ui-ink-2); margin-top: .35rem; }
+.dm-status-hint { font-size: .8125rem; color: var(--ui-ink-2); margin-top: 4px; }
 
 /* Tuiles des faits clés */
 .dm-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .dm-fact {
     display: flex; gap: 10px; align-items: flex-start;
     background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: 12px;
-    padding: .7rem .85rem; min-width: 0;
+    padding: 12px; min-width: 0;
 }
 .dm-fact-icon {
-    flex: 0 0 34px; height: 34px; border-radius: 9px;
+    flex: 0 0 32px; height: 32px; border-radius: 8px;
     display: flex; align-items: center; justify-content: center;
-    background: var(--ui-plane); color: var(--ui-brand-2); font-size: .9rem;
+    background: var(--ui-plane); color: var(--ui-ink-2); font-size: .875rem;
 }
 .dm-label {
-    display: block; font-size: .66rem; font-weight: 700; text-transform: uppercase;
-    letter-spacing: .06em; color: var(--ui-muted); margin-bottom: .15rem;
+    display: block; font-size: .75rem; font-weight: 500;
+    color: var(--ui-muted); margin-bottom: 2px;
 }
-.dm-value { font-weight: 600; color: var(--ui-ink); word-break: break-word; }
-.dm-sub { font-size: .76rem; color: var(--ui-ink-2); }
-.dm-sub.dm-late { color: #b42318; font-weight: 600; }
-.dm-sub.dm-soon { color: #b54708; font-weight: 600; }
-.dm-empty { color: var(--ui-muted); font-weight: 500; font-style: italic; }
+.dm-value { font-weight: 500; color: var(--ui-ink); word-break: break-word; }
+.dm-sub { font-size: .75rem; color: var(--ui-ink-2); }
+.dm-sub.dm-late { color: #b42318; font-weight: 500; }
+.dm-sub.dm-soon { color: #b54708; font-weight: 500; }
+.dm-empty { color: var(--ui-muted); font-weight: 400; }
 
 /* Priorité */
-.dm-prio { display: inline-flex; align-items: center; gap: .35rem; padding: .15rem .6rem;
-           border-radius: 999px; font-weight: 700; font-size: .82rem; }
+.dm-prio { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px;
+           border-radius: 999px; font-weight: 500; font-size: .8125rem; }
 .dm-prio::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .dm-prio-P0 { background: #fef3f2; color: #b42318; }
 .dm-prio-P1 { background: #fffaeb; color: #b54708; }
@@ -852,15 +832,15 @@ table.dataTable tbody tr:hover { background-color: #f3f6fc; }
 /* Section « Traitement & budget » */
 .dm-section { border: 1px solid var(--ui-line); border-radius: var(--ui-radius); overflow: hidden; }
 .dm-section-head {
-    padding: .55rem .9rem; background: var(--ui-plane); border-bottom: 1px solid var(--ui-line);
-    font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ui-ink-2);
+    padding: 8px 16px; background: var(--ui-plane); border-bottom: 1px solid var(--ui-line);
+    font-size: .8125rem; font-weight: 600; color: var(--ui-ink-2);
 }
 .dm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
-.dm-grid > div { padding: .7rem .9rem; border-right: 1px solid var(--ui-line-2); border-bottom: 1px solid var(--ui-line-2); min-width: 0; }
+.dm-grid > div { padding: 12px 16px; border-right: 1px solid var(--ui-line-2); border-bottom: 1px solid var(--ui-line-2); min-width: 0; }
 
 /* Motif et description */
 .dm-texts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.dm-text { border: 1px solid var(--ui-line); border-radius: 12px; padding: .8rem .95rem; background: var(--ui-surface); }
+.dm-text { border: 1px solid var(--ui-line); border-radius: 12px; padding: 12px 16px; background: var(--ui-surface); }
 .dm-text.dm-motif { background: #f7f9fd; }
 .dm-text p { margin: 0; white-space: pre-wrap; color: var(--ui-ink); }
 

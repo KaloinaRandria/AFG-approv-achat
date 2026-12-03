@@ -229,7 +229,7 @@ public class ArticleController {
 
             // Message de succès
             redirectAttributes.addFlashAttribute("ok",
-                    "Article <strong>" + articleModifie.getCodeArticle() + "</strong> modifié avec succès !");
+                    "Article <strong>" + articleModifie.getCodeArticle() + "</strong> modifié");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("ko",
                     "Erreur de validation : " + e.getMessage());

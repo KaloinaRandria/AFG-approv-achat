@@ -719,11 +719,11 @@
 
                             <!-- BANDEAU STYLISÉ STATUT PRIX & CONSIGNES MG -->
                             <div class="mx-3 mb-3 p-3 rounded-4 shadow-sm border" id="alertPrixContainer"
-                                 style="background: linear-gradient(135deg, rgba(255, 243, 205, 0.6) 0%, rgba(255, 255, 255, 0.95) 100%); border-color: rgba(255, 193, 7, 0.4) !important;">
+                                 style="background: #fffbeb; border-color: rgba(255, 193, 7, 0.4) !important;">
                                 <div class="d-flex align-items-start gap-3">
                                     <div class="d-flex align-items-center justify-content-center rounded-circle shadow-sm"
                                          id="alertPrixIconWrapper"
-                                         style="width: 42px; height: 42px; min-width: 42px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: white;">
+                                         style="width: 42px; height: 42px; min-width: 42px; background: #d97706; color: white;">
                                         <i class="fas fa-exclamation-triangle fa-lg" id="alertPrixIcon"></i>
                                     </div>
                                     <div class="flex-grow-1">
@@ -2044,7 +2044,7 @@
     .sc-tiles { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: .6rem; margin-bottom: .9rem; }
     .sc-tile { border: 1px solid var(--ui-line); border-radius: 12px; padding: .7rem .85rem; background: #fff; }
     .sc-tile-label { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ui-muted); display: flex; align-items: center; gap: .35rem; }
-    .sc-tile-value { font-size: 1.35rem; font-weight: 800; color: var(--ui-ink); line-height: 1.2; margin-top: .25rem; font-variant-numeric: tabular-nums; }
+    .sc-tile-value { font-size: 1.35rem; font-weight: 600; color: var(--ui-ink); line-height: 1.2; margin-top: .25rem; font-variant-numeric: tabular-nums; }
     .sc-tile-sub { font-size: .72rem; color: var(--ui-muted); }
     /* Tuile principale : vert du stock, ou rouge / orange quand il n'y a rien à prendre */
     .sc-tile-stock { background: #e9f6ec; border-color: #b7e1c1; }
@@ -2057,7 +2057,7 @@
 
     .sc-coverage { margin-bottom: 1.1rem; }
     .sc-coverage-label { font-size: .82rem; color: var(--ui-ink-2); }
-    .sc-coverage-pct { font-size: .85rem; font-weight: 800; color: #1e7e34; }
+    .sc-coverage-pct { font-size: .85rem; font-weight: 600; color: #1e7e34; }
     .sc-bar { height: 8px; background: var(--ui-line-2); border-radius: 999px; overflow: hidden; }
     .sc-bar > span { display: block; height: 100%; width: 0; background: #28a745; border-radius: 999px; transition: width .5s cubic-bezier(.2,.8,.2,1); }
 
@@ -2067,7 +2067,7 @@
     .sc-part { border: 1px solid var(--ui-line); border-radius: 12px; padding: .7rem .85rem; }
     .sc-part-stock { border-color: #b7e1c1; background: #fbfefc; }
     .sc-part-achat { border-color: #cdd3ea; background: #fbfcff; }
-    .sc-part-qte { font-size: 1.3rem; font-weight: 800; color: var(--ui-ink); margin: .35rem 0 .15rem; font-variant-numeric: tabular-nums; }
+    .sc-part-qte { font-size: 1.3rem; font-weight: 600; color: var(--ui-ink); margin: .35rem 0 .15rem; font-variant-numeric: tabular-nums; }
     .sc-part-line { font-size: .78rem; color: var(--ui-ink-2); font-variant-numeric: tabular-nums; }
     .sc-result.sans-achat { grid-template-columns: 1fr; }
 
@@ -2642,18 +2642,18 @@
 
             if (container && iconWrapper && icon && title && badgeHeader && desc) {
                 if (manquants > 0) {
-                    container.style.background = 'linear-gradient(135deg, rgba(255, 243, 205, 0.6) 0%, rgba(255, 255, 255, 0.95) 100%)';
+                    container.style.background = '#fffbeb';
                     container.style.borderColor = 'rgba(255, 193, 7, 0.4)';
-                    iconWrapper.style.background = 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)';
+                    iconWrapper.style.background = '#d97706';
                     icon.className = 'fas fa-exclamation-triangle fa-lg';
                     title.textContent = 'Prix proforma requis';
                     badgeHeader.className = 'badge rounded-pill bg-danger text-white px-2 py-1 small';
                     badgeHeader.innerHTML = `<i class="fas fa-exclamation-circle me-1"></i>${manquants} article(s) sans prix`;
                     desc.innerHTML = `Il reste <strong>${manquants} article(s)</strong> sans prix unitaire. Renseignez et enregistrez les prix pour pouvoir valider ou envoyer la demande au CODEP.`;
                 } else {
-                    container.style.background = 'linear-gradient(135deg, rgba(209, 250, 229, 0.5) 0%, rgba(255, 255, 255, 0.95) 100%)';
+                    container.style.background = '#f0fdf4';
                     container.style.borderColor = 'rgba(16, 185, 129, 0.3)';
-                    iconWrapper.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+                    iconWrapper.style.background = '#28a745';
                     icon.className = 'fas fa-check-circle fa-lg';
                     title.textContent = 'Prix proforma renseignés';
                     badgeHeader.className = 'badge rounded-pill bg-success text-white px-2 py-1 small';

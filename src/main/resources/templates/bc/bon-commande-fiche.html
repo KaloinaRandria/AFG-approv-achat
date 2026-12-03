@@ -32,7 +32,7 @@
         /* ── Style du tableau de bord, à l'écran comme à l'impression ── */
         @media screen, print {
             .bc-document { color: var(--ui-ink); padding: 32px; overflow-x: auto; }
-            .bc-titre { color: var(--ui-brand); font-weight: 800; font-size: 1.25rem; letter-spacing: .18em; margin: 8px 0 22px; }
+            .bc-titre { color: var(--ui-brand); font-weight: 600; font-size: 1.25rem; letter-spacing: .18em; margin: 8px 0 22px; }
 
             .bc-document table.bc-entete,
             .bc-document table.bc-lignes,
@@ -69,8 +69,8 @@
             .bc-totaux td.fw-bold:first-child { font-weight: 600 !important; color: var(--ui-ink-2); }
             .bc-totaux tr:last-child td { border-bottom: 0; }
             .bc-totaux tr.bc-ttc td { background: #f4f6fa; font-size: 1.05rem; padding-top: .75rem; padding-bottom: .75rem; }
-            .bc-totaux tr.bc-ttc td:first-child { color: var(--ui-ink) !important; font-weight: 800 !important; }
-            .bc-totaux tr.bc-ttc td:last-child { color: var(--ui-brand); font-weight: 800 !important; }
+            .bc-totaux tr.bc-ttc td:first-child { color: var(--ui-ink) !important; font-weight: 600 !important; }
+            .bc-totaux tr.bc-ttc td:last-child { color: var(--ui-brand); font-weight: 600 !important; }
 
             .bc-document table.bc-signatures { border-collapse: separate; border-spacing: 16px 0; margin-top: 36px; width: calc(100% + 32px); margin-left: -16px; }
             .bc-signatures td {
@@ -83,7 +83,7 @@
         /* ── Bandeau d'indicateurs et suivis (écran uniquement) ── */
         .bc-kpi { padding: .9rem 1.1rem; height: 100%; }
         .bc-kpi-label { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ui-muted); display: flex; align-items: center; gap: .4rem; }
-        .bc-kpi-value { font-size: 1.15rem; font-weight: 800; color: var(--ui-ink); margin-top: .3rem; line-height: 1.25; word-break: break-word; font-variant-numeric: tabular-nums; }
+        .bc-kpi-value { font-size: 1.15rem; font-weight: 600; color: var(--ui-ink); margin-top: .3rem; line-height: 1.25; word-break: break-word; font-variant-numeric: tabular-nums; }
         .bc-kpi-sub { font-size: .76rem; color: var(--ui-muted); margin-top: .15rem; }
         .ui-progress { height: 6px; background: var(--ui-line-2); border-radius: 999px; overflow: hidden; min-width: 80px; }
         .ui-progress > span { display: block; height: 100%; width: 0; border-radius: 999px; background: #2a78d6; transition: width .6s cubic-bezier(.2,.8,.2,1); }

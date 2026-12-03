@@ -20,7 +20,7 @@
             --db-ink-2:    #535d75;
             --db-muted:    #8a92a6;
             --db-brand:    #001051;
-            --db-accent:   #2a5bd7;
+            --db-accent:   #00129f;
             --db-accent-w: #eaf0fd;
             --db-good:     #0f8a3c;
             --db-good-w:   #e6f6ec;
@@ -37,10 +37,10 @@
 
         /* ── En-tête ─────────────────────────────────────────────────── */
         .db-head { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: flex-end; margin-bottom: 1.25rem; }
-        .db-eyebrow { font-size: .78rem; font-weight: 600; color: var(--db-muted); text-transform: uppercase; letter-spacing: .08em; }
-        .db-title { font-size: 1.75rem; font-weight: 800; letter-spacing: -.02em; color: var(--db-brand); margin: .1rem 0 .15rem; }
+
+        .db-title { font-size: 1.5rem; font-weight: 600; letter-spacing: -.01em; color: var(--db-brand); margin: 0 0 4px; }
         .db-subtitle { color: var(--db-ink-2); font-size: .92rem; }
-        .db-subtitle strong { color: var(--db-ink); font-weight: 600; }
+        .db-subtitle strong { color: var(--db-ink); font-weight: 500; }
 
         /* ── Barre de filtres ────────────────────────────────────────── */
         .db-toolbar {
@@ -50,7 +50,7 @@
         }
         .db-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; background: var(--db-plane); border-radius: 10px; padding: 3px; }
         .db-seg button {
-            border: 0; background: transparent; color: var(--db-ink-2); font-size: .8rem; font-weight: 600;
+            border: 0; background: transparent; color: var(--db-ink-2); font-size: .8125rem; font-weight: 500;
             padding: .35rem .7rem; border-radius: 8px; transition: background .15s, color .15s; white-space: nowrap;
         }
         .db-seg button:hover { color: var(--db-ink); background: rgba(255,255,255,.6); }
@@ -59,8 +59,8 @@
         .db-range .form-control { width: 150px; font-size: .82rem; border-color: var(--db-line); border-radius: 8px; color: var(--db-ink); }
         .db-range .sep { color: var(--db-muted); font-size: .8rem; }
         .db-btn {
-            display: inline-flex; align-items: center; gap: .4rem; border-radius: 8px; font-size: .8rem; font-weight: 600;
-            padding: .4rem .8rem; border: 1px solid transparent; text-decoration: none; transition: all .15s; line-height: 1.2;
+            display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; font-size: .8125rem; font-weight: 500;
+            padding: 6px 12px; border: 1px solid transparent; text-decoration: none; transition: background-color .15s ease, color .15s ease; line-height: 1.2;
         }
         .db-btn-primary { background: var(--db-brand); color: #fff; }
         .db-btn-primary:hover { background: #0a1f7a; color: #fff; }
@@ -70,8 +70,8 @@
         /* ── Sections ────────────────────────────────────────────────── */
         .db-section { margin-bottom: 2rem; }
         .db-section-title {
-            display: flex; align-items: center; gap: .6rem; font-size: .78rem; font-weight: 700; color: var(--db-muted);
-            text-transform: uppercase; letter-spacing: .08em; margin-bottom: .85rem;
+            display: flex; align-items: center; gap: 8px; font-size: .875rem; font-weight: 600; color: var(--db-ink-2);
+            margin-bottom: 12px;
         }
         .db-section-title::after { content: ""; flex: 1; height: 1px; background: var(--db-line); }
 
@@ -84,13 +84,13 @@
             display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem;
             padding: 1rem 1.25rem .25rem;
         }
-        .db-card-title { font-size: .95rem; font-weight: 700; color: var(--db-ink); margin: 0; }
+        .db-card-title { font-size: .9375rem; font-weight: 600; color: var(--db-ink); margin: 0; }
         .db-card-sub { font-size: .78rem; color: var(--db-muted); margin-top: .1rem; }
         .db-card-body { padding: .75rem 1.25rem 1.1rem; flex: 1 1 auto; }
         .db-card-body.flush { padding: .5rem 0 .25rem; }
         .db-hint { font-size: .72rem; color: var(--db-muted); white-space: nowrap; }
         .db-empty { color: var(--db-muted); font-size: .88rem; padding: .5rem 0; display: flex; align-items: center; gap: .5rem; }
-        .db-link { font-size: .8rem; font-weight: 600; color: var(--db-accent); text-decoration: none; white-space: nowrap; }
+        .db-link { font-size: .8125rem; font-weight: 500; color: var(--db-accent); text-decoration: none; white-space: nowrap; }
         .db-link:hover { text-decoration: underline; }
 
         /* ── Tuiles « À traiter » ────────────────────────────────────── */
@@ -98,20 +98,20 @@
             display: flex; align-items: center; gap: .85rem; height: 100%;
             padding: .85rem 1rem; border: 1px solid var(--db-line); border-radius: 12px;
             background: var(--db-surface); color: inherit; text-decoration: none; position: relative;
-            transition: box-shadow .15s, transform .15s, border-color .15s;
+            transition: box-shadow .15s ease, border-color .15s ease;
         }
-        .db-action:hover { box-shadow: var(--db-shadow-h); transform: translateY(-2px); border-color: #d5dbe8; color: inherit; }
+        .db-action:hover { box-shadow: var(--db-shadow); border-color: #d5dbe8; color: inherit; }
         .db-action-icon {
             flex: 0 0 2.6rem; height: 2.6rem; border-radius: 10px; display: flex; align-items: center; justify-content: center;
             background: var(--db-accent-w); color: var(--db-accent); font-size: 1rem;
         }
         .db-action.urgent .db-action-icon { background: var(--db-bad-w); color: var(--db-bad); }
         .db-action-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
-        .db-action-title { font-weight: 700; font-size: .9rem; color: var(--db-ink); }
+        .db-action-title { font-weight: 600; font-size: .875rem; color: var(--db-ink); }
         .db-action-detail { font-size: .78rem; color: var(--db-ink-2); }
         .db-action-age { font-size: .74rem; color: var(--db-muted); margin-top: .15rem; }
-        .db-action.urgent .db-action-age { color: var(--db-bad); font-weight: 600; }
-        .db-action-count { font-size: 1.65rem; font-weight: 800; color: var(--db-brand); font-variant-numeric: tabular-nums; }
+        .db-action.urgent .db-action-age { color: var(--db-bad); font-weight: 500; }
+        .db-action-count { font-size: 1.625rem; font-weight: 600; color: var(--db-brand); font-variant-numeric: tabular-nums; }
         .db-action.urgent .db-action-count { color: var(--db-bad); }
 
         /* ── KPI principaux ──────────────────────────────────────────── */
@@ -123,13 +123,13 @@
         .tone-blue  .db-kpi-icon { background: #eaf1fc; color: #2a78d6; }
         .tone-red   .db-kpi-icon { background: var(--db-bad-w); color: var(--db-bad); }
         .tone-green .db-kpi-icon { background: var(--db-good-w); color: var(--db-good); }
-        .db-kpi-label { font-size: .82rem; font-weight: 600; color: var(--db-ink-2); }
-        .db-kpi-value { font-size: 2.3rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; color: var(--db-ink); font-variant-numeric: tabular-nums; }
+        .db-kpi-label { font-size: .8125rem; font-weight: 500; color: var(--db-ink-2); }
+        .db-kpi-value { font-size: 2.25rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; color: var(--db-ink); font-variant-numeric: tabular-nums; }
         .db-kpi-foot { font-size: .75rem; color: var(--db-muted); }
         .db-spark { height: 56px; margin: .25rem -1.25rem 0; }
 
         .db-trend {
-            display: inline-flex; align-items: center; gap: .25rem; font-size: .75rem; font-weight: 700;
+            display: inline-flex; align-items: center; gap: 4px; font-size: .75rem; font-weight: 500;
             padding: .2rem .5rem; border-radius: 999px; background: var(--db-plane); color: var(--db-ink-2);
             font-variant-numeric: tabular-nums;
         }
@@ -137,20 +137,20 @@
         .db-trend.bad  { background: var(--db-bad-w);  color: var(--db-bad); }
 
         /* ── KPI achats (compacts) ───────────────────────────────────── */
-        .db-mini { display: block; padding: 1rem 1.15rem; color: inherit; text-decoration: none; position: relative; transition: box-shadow .15s, transform .15s; }
-        a.db-mini:hover { box-shadow: var(--db-shadow-h); transform: translateY(-2px); color: inherit; }
+        .db-mini { display: block; padding: 1rem 1.15rem; color: inherit; text-decoration: none; position: relative; transition: box-shadow .15s ease, border-color .15s ease; }
+        a.db-mini:hover { border-color: #d5dbe8; color: inherit; }
         a.db-mini::after {
             content: "\f061"; font-family: "Font Awesome 5 Free"; font-weight: 900; font-size: .7rem;
             position: absolute; top: 1rem; right: 1rem; color: var(--db-muted); transition: transform .15s, color .15s;
         }
         a.db-mini:hover::after { transform: translateX(3px); color: var(--db-accent); }
-        .db-mini-label { font-size: .78rem; font-weight: 600; color: var(--db-ink-2); display: flex; align-items: center; gap: .45rem; padding-right: 1rem; }
+        .db-mini-label { font-size: .8125rem; font-weight: 500; color: var(--db-ink-2); display: flex; align-items: center; gap: .45rem; padding-right: 1rem; }
         .db-mini-label i { color: var(--db-muted); width: 1rem; text-align: center; }
-        .db-mini-value { font-size: 1.55rem; font-weight: 800; letter-spacing: -.02em; color: var(--db-ink); margin: .35rem 0 .15rem; font-variant-numeric: tabular-nums; line-height: 1.15; }
-        .db-mini-value small { font-size: .78rem; font-weight: 600; color: var(--db-muted); letter-spacing: 0; }
+        .db-mini-value { font-size: 1.5rem; font-weight: 600; letter-spacing: -.02em; color: var(--db-ink); margin: .35rem 0 .15rem; font-variant-numeric: tabular-nums; line-height: 1.15; }
+        .db-mini-value small { font-size: .8125rem; font-weight: 500; color: var(--db-muted); letter-spacing: 0; }
         .db-mini-value.secondary { font-size: 1.05rem; margin-top: 0; }
         .db-mini-sub { font-size: .75rem; color: var(--db-muted); }
-        .db-mini.alerte { border-color: #f3c4c4; background: linear-gradient(180deg, #fff 0%, #fff8f8 100%); }
+        .db-mini.alerte { border-color: #f3c4c4; background: #fffafa; }
         .db-mini.alerte .db-mini-value { color: var(--db-bad); }
         .db-mini.alerte .db-mini-label i { color: var(--db-bad); }
         .db-meter { height: 6px; background: var(--db-line-2); border-radius: 999px; overflow: hidden; margin: .5rem 0 .4rem; }
@@ -159,17 +159,17 @@
         /* ── SLA ─────────────────────────────────────────────────────── */
         .db-sla { padding: 1rem 1.1rem; border: 1px solid var(--db-line); border-radius: 12px; height: 100%; background: #fcfcfd; }
         .db-sla-head { display: flex; justify-content: space-between; align-items: center; }
-        .db-prio { display: inline-flex; align-items: center; gap: .4rem; font-size: .78rem; font-weight: 700; color: var(--db-ink); }
+        .db-prio { display: inline-flex; align-items: center; gap: 8px; font-size: .8125rem; font-weight: 600; color: var(--db-ink); }
         .db-prio::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
-        .db-sla-value { font-size: 1.9rem; font-weight: 800; letter-spacing: -.02em; color: var(--db-ink); margin: .5rem 0 .1rem; font-variant-numeric: tabular-nums; }
-        .db-sla-value small { font-size: .85rem; font-weight: 600; color: var(--db-muted); }
+        .db-sla-value { font-size: 1.875rem; font-weight: 600; letter-spacing: -.02em; color: var(--db-ink); margin: .5rem 0 .1rem; font-variant-numeric: tabular-nums; }
+        .db-sla-value small { font-size: .875rem; font-weight: 500; color: var(--db-muted); }
         .db-sla-target { font-size: .75rem; color: var(--db-muted); }
         .db-bullet { position: relative; height: 8px; background: var(--db-line-2); border-radius: 999px; margin: .85rem 0 .3rem; }
         .db-bullet > .fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 999px; background: var(--db-good); transition: width .6s cubic-bezier(.2,.8,.2,1); }
         .db-bullet > .fill.over { background: var(--db-bad); }
         .db-bullet > .target { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: var(--db-ink); border-radius: 2px; }
         .db-bullet-scale { display: flex; justify-content: space-between; font-size: .68rem; color: var(--db-muted); }
-        .db-status { display: none; align-items: center; gap: .3rem; font-size: .72rem; font-weight: 700; padding: .15rem .5rem; border-radius: 999px; }
+        .db-status { display: none; align-items: center; gap: 4px; font-size: .75rem; font-weight: 500; padding: .15rem .5rem; border-radius: 999px; }
         .db-status.ok   { display: inline-flex; background: var(--db-good-w); color: var(--db-good); }
         .db-status.over { display: inline-flex; background: var(--db-bad-w);  color: var(--db-bad); }
 
@@ -177,34 +177,34 @@
         .db-step { margin-bottom: .85rem; }
         .db-step:last-child { margin-bottom: 0; }
         .db-step-row { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; font-size: .84rem; margin-bottom: .35rem; }
-        .db-step-name { font-weight: 600; color: var(--db-ink); }
-        .db-step-val { font-weight: 800; color: var(--db-ink); font-variant-numeric: tabular-nums; }
+        .db-step-name { font-weight: 500; color: var(--db-ink); }
+        .db-step-val { font-weight: 600; color: var(--db-ink); font-variant-numeric: tabular-nums; }
         .db-step-n { color: var(--db-muted); font-size: .75rem; margin-left: .3rem; }
         .db-step-bar { height: 8px; background: var(--db-line-2); border-radius: 999px; overflow: hidden; }
         .db-step-bar > span { display: block; height: 100%; border-radius: 999px; background: #2a78d6; }
         .db-step.slow .db-step-bar > span { background: var(--db-bad); }
-        .db-tag { display: inline-block; font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: .1rem .4rem; border-radius: 4px; margin-left: .35rem; background: var(--db-bad-w); color: var(--db-bad); vertical-align: 1px; }
+        .db-tag { display: inline-block; font-size: .75rem; font-weight: 500; padding: 0 6px; border-radius: 4px; margin-left: .35rem; background: var(--db-bad-w); color: var(--db-bad); vertical-align: 1px; }
 
         /* ── Tableaux ────────────────────────────────────────────────── */
         .db-table { width: 100%; font-size: .85rem; border-collapse: collapse; }
-        .db-table th { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--db-muted); padding: .5rem 1.25rem; border-bottom: 1px solid var(--db-line); }
-        .db-table td { padding: .65rem 1.25rem; border-bottom: 1px solid var(--db-line-2); vertical-align: middle; }
+        .db-table th { font-size: .8125rem; font-weight: 500; color: var(--db-ink-2); padding: 8px 20px; border-bottom: 1px solid var(--db-line); }
+        .db-table td { padding: 12px 20px; border-bottom: 1px solid var(--db-line-2); vertical-align: middle; }
         .db-table tr:last-child td { border-bottom: 0; }
         .db-table tbody tr.ligne-cliquable { cursor: pointer; transition: background .12s; }
         .db-table tbody tr.ligne-cliquable:hover { background: #f8f9fc; }
-        .db-table a { color: var(--db-brand); font-weight: 700; text-decoration: none; }
+        .db-table a { color: var(--db-brand); font-weight: 600; text-decoration: none; }
         .db-table a:hover { text-decoration: underline; }
         .db-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-        .db-rank { display: inline-flex; width: 1.5rem; height: 1.5rem; border-radius: 6px; align-items: center; justify-content: center; font-size: .72rem; font-weight: 800; background: var(--db-plane); color: var(--db-ink-2); margin-right: .6rem; }
+        .db-rank { display: inline-flex; width: 1.5rem; height: 1.5rem; border-radius: 6px; align-items: center; justify-content: center; font-size: .75rem; font-weight: 600; background: var(--db-plane); color: var(--db-ink-2); margin-right: 8px; font-variant-numeric: tabular-nums; }
         tr:first-child .db-rank { background: #fff4d6; color: #9a6700; }
-        .db-table .badge { font-weight: 600; font-size: .72rem; padding: .35em .6em; border-radius: 6px; }
+        .db-table .badge { font-weight: 500; font-size: .75rem; padding: .35em .6em; border-radius: 6px; }
 
-        .db-refus { padding: .8rem 1.25rem; border-bottom: 1px solid var(--db-line-2); }
+        .db-refus { padding: 12px 20px; border-bottom: 1px solid var(--db-line-2); }
         .db-refus:last-child { border-bottom: 0; }
-        .db-refus a { font-weight: 700; color: var(--db-brand); text-decoration: none; }
+        .db-refus a { font-weight: 600; color: var(--db-brand); text-decoration: none; }
         .db-refus-motif { font-size: .8rem; color: var(--db-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .db-refus-by { font-size: .78rem; color: var(--db-ink-2); margin-top: .3rem; }
-        .db-refus-quote { display: block; margin-top: .3rem; padding: .35rem .6rem; background: #fff8f8; border-radius: 6px; font-size: .78rem; color: var(--db-ink-2); font-style: italic; }
+        .db-refus-quote { display: block; margin-top: 4px; padding: 6px 8px; background: #fff8f8; border-radius: 6px; font-size: .8125rem; color: var(--db-ink-2); }
 
         /* ── Graphiques ──────────────────────────────────────────────── */
         .db-chart { width: 100%; height: 280px; }
@@ -213,7 +213,7 @@
         @media (max-width: 768px) {
             .db-range { margin-left: 0; }
             .db-range .form-control { width: 135px; }
-            .db-title { font-size: 1.45rem; }
+            .db-title { font-size: 1.375rem; }
         }
     </style>
 </head>
@@ -226,10 +226,7 @@
         <!-- ===== EN-TÊTE ===== -->
         <header class="db-head">
             <div>
-                <div class="db-eyebrow">Approvisionnement &amp; achats</div>
-                <h1 class="db-title">
-                    Bonjour<th:block th:if="${currentUser != null and currentUser.prenom != null}">, <span th:text="${currentUser.prenom}"></span></th:block>
-                </h1>
+                <h1 class="db-title">Approvisionnement et achats</h1>
                 <div class="db-subtitle">
                     Activité du <strong th:text="${#temporals.format(dateFrom, 'dd MMM yyyy')}"></strong>
                     au <strong th:text="${#temporals.format(dateTo, 'dd MMM yyyy')}"></strong>
@@ -751,7 +748,7 @@
                 // ── Palette (validée daltonisme) et encre
                 const C = {
                     ink: '#0f1b3d', ink2: '#535d75', muted: '#8a92a6', grid: '#eef0f5', axis: '#d5d9e3', surface: '#ffffff',
-                    blue: '#2a78d6', blueLight: '#86b6ef', violet: '#6250d6', navy: '#001051',
+                    blue: '#2a78d6', blueLight: '#86b6ef', violet: '#9aa6c8', navy: '#001051',
                     good: '#0ca30c', critical: '#d03b3b', serious: '#ec835a'
                 };
                 const FONT = "Figtree, 'Segoe UI', sans-serif";

@@ -143,7 +143,7 @@ public class FournisseurController {
 
             // Message succès
             redirectAttributes.addFlashAttribute("ok",
-                    "Fournisseur <strong>" + fournisseurModifie.getNom() + "</strong> modifié avec succès !");
+                    "Fournisseur <strong>" + fournisseurModifie.getNom() + "</strong> modifié");
         } catch (IllegalArgumentException e) {
             // Erreur validation
             redirectAttributes.addFlashAttribute("ko",
