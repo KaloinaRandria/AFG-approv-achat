@@ -87,7 +87,6 @@
 .fw-bold { font-weight: 600 !important; }
 
 
-
 /* ── 3. Cartes ───────────────────────────────────────────────────────────── */
 
 .card {
@@ -286,7 +285,7 @@
 /* Entêtes neutres (sans fond bleu) : texte secondaire, en minuscules, comme au tableau de bord.
    Toutes les cellules d'un même entête sont traitées pareil (une largeur en style
    inline ne doit pas en exclure une seule colonne). */
-.main-content .table:not(.dt-head-gradient):not(.dataTable):not(.bl-table) > thead:not(.table-dark):not([class*="bg-"]) > tr:not([class*="bg-"]) > th:not([class*="bg-"]) {
+.main-content .table:not(.dt-head-gradient):not(.bl-table) > thead:not(.table-dark):not([class*="bg-"]) > tr:not([class*="bg-"]) > th:not([class*="bg-"]) {
     font-size: .8125rem;
     font-weight: 500;
     color: var(--ui-ink-2);
@@ -296,8 +295,7 @@
 }
 
 /* Entêtes bleu nuit : typographie affinée */
-table.dt-head-gradient thead th,
-table.dataTable thead th {
+table.dt-head-gradient thead th {
     font-size: .8125rem;
     font-weight: 500 !important;
     letter-spacing: 0 !important;
@@ -323,24 +321,6 @@ table.dataTable thead th {
 /* Sauf les tableaux de document : leur marge basse sépare le tableau des blocs qui suivent
    (commentaire du contrôleur de gestion, actions) dans les fiches en card-body p-0 */
 .card-body.p-0 .table:not(.bl-table), .card > .table { margin-bottom: 0; }
-
-/* DataTables : bordures et zébrures adoucies */
-table.dataTable th,
-table.dataTable td {
-    border-color: var(--ui-line-2) !important;
-}
-
-table.dataTable tbody tr:nth-child(odd) { background-color: #fbfbfd; }
-table.dataTable tbody tr:hover { background-color: #f3f6fc; }
-
-.dataTables_wrapper .dataTables_filter input,
-.dataTables_wrapper .dataTables_length select {
-    border: 1px solid var(--ui-input) !important;
-    border-radius: var(--ui-radius-s) !important;
-    padding: .3rem .6rem !important;
-}
-
-.dataTables_wrapper .dataTables_info { color: var(--ui-muted) !important; font-size: .8rem; }
 
 
 /* ── 7. Modales, pagination, onglets ─────────────────────────────────────── */

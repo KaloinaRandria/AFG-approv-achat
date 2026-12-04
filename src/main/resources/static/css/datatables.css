@@ -7,7 +7,7 @@
    2. Titres et icônes de la charte
    3. Boutons
    4. Formulaires : Select2, autocomplétion, dépôt de fichiers
-   5. Tableaux : entête bleu nuit, DataTables
+   5. Tableaux : entête bleu nuit
    6. Badges de statut et suivi de validation
    7. État de stock : couleurs, alertes, notifications, historique
    8. Documents : bon de livraison, bon de sortie, demande
@@ -377,10 +377,6 @@ html.nav-en-cours, html.nav-en-cours * { cursor: progress !important; }
     margin: 0 auto;
 }
 
-.mobile-search-container {
-    margin-bottom: 15px;
-}
-
 
 /* ── 2. Titres et icônes de la charte ─────────────────────────────────────────
    Les anciennes classes « gradient » sont gardées (une centaine de gabarits les
@@ -711,134 +707,6 @@ table.dt-head-gradient thead th {
 table.dt-head-gradient thead th a {
     color: #fff !important;
     text-decoration: none !important;
-}
-
-/* DataTables (listes des devises, UDM, lignes budgétaires…) */
-table.dataTable,
-table.dataTable th,
-table.dataTable td,
-.dataTables_wrapper,
-.dataTables_info,
-.dataTables_paginate,
-.dataTables_filter,
-.dataTables_length,
-.dataTables_processing {
-    font-family: 'Figtree', 'Segoe UI', sans-serif !important;
-}
-
-table.dataTable {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.9rem;
-}
-
-table.dataTable th,
-table.dataTable td {
-    border: 1px solid #ddd;
-    padding: 8px;
-}
-
-table.dataTable thead {
-    background: #001051 !important;
-    color: white !important;
-}
-
-table.dataTable thead th {
-    font-weight: 500;
-}
-
-table.dataTable tbody tr:nth-child(odd) {
-    background-color: #f9f9f9;
-}
-
-table.dataTable tbody tr:hover {
-    background-color: #e9ecef;
-}
-
-.dataTables_wrapper .dataTables_length,
-.dataTables_wrapper .dataTables_filter {
-    padding: 10px 0;
-}
-
-.dataTables_wrapper .dataTables_info {
-    padding-top: 10px !important;
-}
-
-.dataTables_wrapper .dataTables_filter input,
-.dataTables_wrapper .dataTables_length select {
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    padding: 4px;
-    font-size: 0.9rem;
-}
-
-.dataTables_length select {
-    padding: 4px 8px;
-    font-size: 0.875rem;
-    border: 1px solid #ced4da;
-    border-radius: 4px;
-    background-color: #f8f9fa;
-    color: #212529;
-    height: 32px;
-    width: 120px;
-}
-
-/* Pagination DataTables : liens compacts, page active en vert */
-.dataTables_paginate {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    padding-top: 0.8rem;
-}
-
-.dataTables_paginate .pagination {
-    display: flex;
-    gap: 0;
-    margin: 0;
-}
-
-.dataTables_paginate .page-item .page-link {
-    background: none !important;
-    border: none !important;
-    box-shadow: none !important;
-    outline: none !important;
-    padding: 2px 6px;
-    font-size: 0.75rem;
-    color: #001051;
-    text-decoration: none;
-    cursor: pointer;
-    transition: color 0.2s ease;
-}
-
-.dataTables_paginate .page-item:hover,
-.dataTables_paginate .page-item:focus,
-.dataTables_paginate .page-item:active,
-.dataTables_paginate .page-item .page-link:hover,
-.dataTables_paginate .page-item .page-link:focus,
-.dataTables_paginate .page-item .page-link:active {
-    background: none !important;
-    border: none !important;
-    box-shadow: none !important;
-    outline: none !important;
-}
-
-.dataTables_paginate .page-item .page-link:hover {
-    color: #00129f;
-}
-
-.dataTables_paginate .page-item.active .page-link {
-    color: #00AD00;
-    font-weight: 600;
-    pointer-events: none;
-    background: none;
-}
-
-.dataTables_paginate .page-item.disabled .page-link {
-    color: #adb5bd;
-    pointer-events: none;
-    cursor: default;
-    background: none !important;
-    border: none !important;
 }
 
 

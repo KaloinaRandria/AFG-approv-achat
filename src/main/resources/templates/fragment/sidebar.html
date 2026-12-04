@@ -670,7 +670,7 @@
                 if (mobile()) { fermer(); return; }
                 const reduit = html.classList.toggle("sidebar-reduit");
                 try { localStorage.setItem("sidebarReduit", reduit ? "1" : "0"); } catch (e) { /* non mémorisé */ }
-                // Les tableaux (DataTables) recalculent leur largeur
+                // Les graphiques (ECharts) recalculent leur largeur
                 setTimeout(() => window.dispatchEvent(new Event("resize")), 220);
             });
 

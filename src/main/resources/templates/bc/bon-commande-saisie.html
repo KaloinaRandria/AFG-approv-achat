@@ -95,7 +95,7 @@
                                            disabled
                                            th:value="${responsableFournisseurActuel != null ? (responsableFournisseurActuel.responsable.prenom + ' ' + responsableFournisseurActuel.responsable.nom) : ''}">
                                     <button type="button" class="btn btn-outline-secondary" id="btnModifierResponsable">
-                                        <i class="bi bi-pencil"></i> Modifier
+                                        <i class="fas fa-edit"></i> Modifier
                                     </button>
                                 </div>
                                 <input type="hidden" name="responsableFournisseurId" id="responsableFournisseurIdInput"
@@ -164,7 +164,7 @@
                                            disabled
                                            th:value="${adresseFournisseurActuel != null ? adresseFournisseurActuel.adresse.libelle : ''}">
                                     <button type="button" class="btn btn-outline-secondary" id="btnModifierAdresse">
-                                        <i class="bi bi-pencil"></i> Modifier
+                                        <i class="fas fa-edit"></i> Modifier
                                     </button>
                                 </div>
                                 <input type="hidden" name="adresseFournisseurId" id="adresseFournisseurIdInput"
@@ -247,7 +247,7 @@
 
                                     <a class="btn btn-outline-gradient-blue"
                                        th:href="@{/demande/fiche/{id}(id=${bonCommandeMere.demandeMere.id})}">
-                                        <i class="bi bi-box-arrow-up-right"></i>
+                                        <i class="fas fa-external-link-alt"></i>
                                         Consulter
                                     </a>
                                 </div>
@@ -469,8 +469,8 @@
             separateDialCode: true,
             nationalMode: true,
             formatOnDisplay: true,
-            autoPlaceholder: "polite",
-            utilsScript: "https://unpkg.com/intl-tel-input@17.0.19/build/js/utils.js"
+            autoPlaceholder: "polite"
+            // utils.js est déjà chargé par fragment/load_script (webjar intl-tel-input)
         });
 
         // ---------- Validation rouge/vert (inputs + textarea + téléphone) ----------

@@ -35,8 +35,8 @@
 
 .curseur-main { cursor: pointer; }
 
-/* Ligne vide réservée par les listes DataTables */
-.cellule-vide { height: 32px; }
+/* Recherche instantanée au-dessus des petites listes de référence (filtre-liste.js) */
+.liste-recherche { max-width: 280px; }
 
 /* Aperçu des pièces jointes (image ou PDF) dans les modales */
 .apercu-image { max-height: 80vh; width: 100%; object-fit: contain; }
