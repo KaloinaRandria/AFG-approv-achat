@@ -1,0 +1,4 @@
+.grille-bareme th, .grille-bareme td { white-space: nowrap; }
+.grille-bareme td.case { min-width: 10rem; }
+.grille-bareme .montant { font-weight: 600; }
+.grille-bareme .petit { font-size: .75rem; }

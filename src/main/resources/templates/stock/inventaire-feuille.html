@@ -4,22 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <title th:text="${'Feuille de comptage ' + inv.reference}">Feuille de comptage</title>
-    <style>
-        body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #0f1b3d; margin: 24px; }
-        h1 { font-size: 18px; margin: 0 0 4px; }
-        .entete { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
-        .meta { color: #535d75; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { border: 1px solid #b9c0cf; padding: 6px 8px; }
-        th { background: #f1f3f7; text-align: left; }
-        td.saisie { width: 90px; }
-        td.obs { width: 30%; }
-        tr { page-break-inside: avoid; }
-        .signatures { display: flex; gap: 48px; margin-top: 32px; }
-        .signatures div { flex: 1; border-top: 1px solid #0f1b3d; padding-top: 6px; }
-        .imprimer { margin-bottom: 12px; }
-        @media print { .imprimer { display: none; } body { margin: 0; } thead { display: table-header-group; } }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/stock/inventaire-feuille.css}"/>
 </head>
 <body>
 <div class="imprimer">
@@ -40,7 +25,7 @@
 <table>
     <thead>
     <tr>
-        <th style="width: 32px;">#</th>
+        <th class="col-numero">#</th>
         <th>Code</th>
         <th>Désignation</th>
         <th>UdM</th>

@@ -8,12 +8,7 @@
     <th:block th:insert="~{fragment/font :: font}"></th:block>
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
     <meta name="context-path" th:content="@{/}" />
-    <style>
-        .grille-bareme th, .grille-bareme td { white-space: nowrap; }
-        .grille-bareme td.case { min-width: 10rem; }
-        .grille-bareme .montant { font-weight: 600; }
-        .grille-bareme .petit { font-size: .75rem; }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/perdiem/bareme.css}"/>
 </head>
 <body>
 

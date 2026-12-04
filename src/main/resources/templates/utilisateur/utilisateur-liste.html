@@ -9,13 +9,7 @@
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
 
     <meta name="context-path" th:content="@{/}" />
-    <style>
-        tr.utilisateur-inactif td { color: var(--bs-secondary-color, #6c757d); }
-        tr.utilisateur-inactif td .fw-semibold { text-decoration: line-through; }
-        .th-tri { color: inherit; text-decoration: none; white-space: nowrap; }
-        .th-tri:hover { text-decoration: underline; }
-        .badge-role { font-weight: 500; }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/utilisateur/utilisateur-liste.css}"/>
 </head>
 
 <body>
@@ -130,7 +124,7 @@
                             <th><i class="fas fa-user-shield me-2 icon-gradient-light-blue"></i>Rôles</th>
                             <th><i class="fas fa-user-check me-2 icon-gradient-light-blue"></i>Validateurs</th>
                             <th class="text-center">Statut</th>
-                            <th class="text-center" style="width: 1%;">Actions</th>
+                            <th class="text-center largeur-1">Actions</th>
                         </tr>
                         </thead>
                         <tbody>

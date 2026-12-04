@@ -9,6 +9,7 @@
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
 
     <meta name="context-path" th:content="@{/}" />
+    <link rel="stylesheet" th:href="@{/css/stock/stock-liste.css}"/>
 </head>
 
 <body>
@@ -183,7 +184,7 @@
                                     <!-- Rupture de stock -->
                                     <th:block th:if="${e.alerte.typeAlerte == 'RUPTURE'}">
                                         <div class="d-inline-block">
-                                        <span class="notification-badge badge bg-danger text-light p-2 notification-pulse"
+                                        <span class="notification-badge badge bg-danger text-light p-2 notification-pulse btn-alerte"
                                               title="Rupture de stock - Cliquez pour voir les détails"
                                               data-bs-toggle="tooltip"
                                               data-bs-placement="top"
@@ -193,8 +194,7 @@
                                               th:data-seuil="${e.seuilMin}"
                                               th:data-type="RUPTURE"
                                               th:data-udm="${e.udm}"
-                                              onclick="showAlertFromRow(this)"
-                                              style="display: inline-flex; align-items: center; justify-content: center; width: 40px;">
+                                              onclick="showAlertFromRow(this)">
                                             <i class="fas fa-exclamation-circle"></i>
                                         </span>
                                         </div>
@@ -203,7 +203,7 @@
                                     <!-- Seuil minimum atteint -->
                                     <th:block th:if="${e.alerte.typeAlerte == 'SEUIL'}">
                                         <div class="d-inline-block">
-                                        <span class="notification-badge badge bg-warning text-dark p-2"
+                                        <span class="notification-badge badge bg-warning text-dark p-2 btn-alerte"
                                               title="Seuil minimum atteint - Cliquez pour voir les détails"
                                               data-bs-toggle="tooltip"
                                               data-bs-placement="top"
@@ -213,8 +213,7 @@
                                               th:data-seuil="${e.seuilMin}"
                                               th:data-type="SEUIL"
                                               th:data-udm="${e.udm}"
-                                              onclick="showAlertFromRow(this)"
-                                              style="display: inline-flex; align-items: center; justify-content: center; width: 40px;">
+                                              onclick="showAlertFromRow(this)">
                                             <i class="fas fa-exclamation-triangle"></i>
                                         </span>
                                         </div>
@@ -224,11 +223,10 @@
                                 <!-- Pas d'alerte -->
                                 <th:block th:unless="${e.alerte != null}">
                                     <div class="d-inline-block">
-                                    <span class="badge bg-success text-light p-2"
+                                    <span class="badge bg-success text-light p-2 btn-alerte"
                                           title="Stock normal"
                                           data-bs-toggle="tooltip"
-                                          data-bs-placement="top"
-                                          style="display: inline-flex; align-items: center; justify-content: center; width: 40px;">
+                                          data-bs-placement="top">
                                         <i class="fas fa-check-circle"></i>
                                     </span>
                                     </div>
@@ -315,27 +313,24 @@
                     </h6>
                     <div>
     <span id="btnFilterRupture"
-          class="badge bg-danger me-2"
+          class="badge bg-danger me-2 curseur-main"
           role="button"
-          style="cursor:pointer;"
           onclick="filterAlertes('RUPTURE')">
         <i class="fas fa-exclamation-circle me-1"></i>
         Rupture: <span th:text="${ruptureCount != null ? ruptureCount : 0}"></span>
     </span>
 
                         <span id="btnFilterSeuil"
-                              class="badge bg-warning text-dark"
+                              class="badge bg-warning text-dark curseur-main"
                               role="button"
-                              style="cursor:pointer;"
                               onclick="filterAlertes('SEUIL')">
         <i class="fas fa-exclamation-triangle me-1"></i>
         Seuil: <span th:text="${seuilCount != null ? seuilCount : 0}"></span>
     </span>
 
                         <span id="btnFilterAll"
-                              class="badge bg-secondary ms-2"
+                              class="badge bg-secondary ms-2 curseur-main"
                               role="button"
-                              style="cursor:pointer;"
                               onclick="filterAlertes(null)">
         Tout
     </span>
@@ -344,7 +339,7 @@
                 </div>
 
                 <!-- Liste des alertes -->
-                <div class="notifications-container" style="max-height: 60vh; overflow-y: auto;">
+                <div class="notifications-container notifications-container">
 
                     <!-- Si aucune alerte -->
                     <div th:if="${alertes == null or #lists.isEmpty(alertes)}"
@@ -357,9 +352,8 @@
                     <!-- Boucle sur les alertes -->
                     <div th:each="a : ${alertes}"
                          th:unless="${alertes == null or #lists.isEmpty(alertes)}"
-                         class="notification-item border-bottom p-3"
+                         class="notification-item border-bottom p-3 curseur-main"
                          th:classappend="${a.getTypeAlerte() == 'RUPTURE'} ? 'alert-rupture' : 'alert-seuil'"
-                         style="cursor: pointer;"
                          th:data-code="${a.getCodeArticle()}"
                          th:data-designation="${a.getDesignation()}"
                          th:data-type="${a.getTypeAlerte()}"
@@ -469,7 +463,7 @@
                         <span class="badge bg-gradient-blue" id="historiqueCount">0 mouvement(s)</span>
 
                         <!-- Optionnel: taille page -->
-                        <select class="form-select form-select-sm" style="width: 130px" id="historiqueSize">
+                        <select class="form-select form-select-sm select-taille" id="historiqueSize">
                             <option value="5">5 / page</option>
                             <option value="10" selected>10 / page</option>
                             <option value="20">20 / page</option>

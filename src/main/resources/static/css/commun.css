@@ -1,0 +1,51 @@
+/* Classes communes, issues des anciens attributs style="..." des templates.
+   Chargé par fragment/load_css, après theme.css.
+   Les largeurs gardent !important, comme les utilitaires Bootstrap,
+   pour primer comme le faisait le style en ligne. */
+
+/* Largeur des colonnes de tableau, en pourcentage */
+.largeur-1 { width: 1% !important; }
+.largeur-3 { width: 3% !important; }
+.largeur-5 { width: 5% !important; }
+.largeur-7 { width: 7% !important; }
+.largeur-8 { width: 8% !important; }
+.largeur-9 { width: 9% !important; }
+.largeur-10 { width: 10% !important; }
+.largeur-11 { width: 11% !important; }
+.largeur-12 { width: 12% !important; }
+.largeur-13 { width: 13% !important; }
+.largeur-14 { width: 14% !important; }
+.largeur-15 { width: 15% !important; }
+.largeur-16 { width: 16% !important; }
+.largeur-17 { width: 17% !important; }
+.largeur-18 { width: 18% !important; }
+.largeur-20 { width: 20% !important; }
+.largeur-22 { width: 22% !important; }
+.largeur-25 { width: 25% !important; }
+.largeur-30 { width: 30% !important; }
+.largeur-34 { width: 34% !important; }
+.largeur-39 { width: 39% !important; }
+.largeur-40 { width: 40% !important; }
+.largeur-45 { width: 45% !important; }
+.largeur-55 { width: 55% !important; }
+
+/* Texte saisi par l'utilisateur : garder ses retours à la ligne */
+.texte-pre-wrap { white-space: pre-wrap; }
+.texte-pre-line { white-space: pre-line; }
+
+.curseur-main { cursor: pointer; }
+
+/* Ligne vide réservée par les listes DataTables */
+.cellule-vide { height: 32px; }
+
+/* Aperçu des pièces jointes (image ou PDF) dans les modales */
+.apercu-image { max-height: 80vh; width: 100%; object-fit: contain; }
+.apercu-pdf { border: none; border-radius: 8px; min-height: 75vh; }
+
+/* Barre latérale et pied de page (fragments sidebar et footer) */
+.sidebar-fond { background-color: #0A1A44; overflow-y: auto; }
+.sidebar-utilisateur-nom {
+    max-width: 200px; display: inline-block;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pied-de-page { background-color: #f5f5f5; }

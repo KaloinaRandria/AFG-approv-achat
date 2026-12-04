@@ -8,6 +8,7 @@
     <th:block th:insert="~{fragment/font :: font}"></th:block>
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
     <meta name="context-path" th:content="@{/}" />
+    <link rel="stylesheet" th:href="@{/css/bc/bon-commande-manuel-saisie.css}"/>
 </head>
 <body>
 <div th:replace="~{fragment/sidebar :: sidebar}"></div>
@@ -139,15 +140,15 @@
                         <table class="table align-middle" id="tableLignes">
                             <thead class="table-light">
                             <tr>
-                                <th style="width:34%">Désignation <span class="text-danger">*</span></th>
-                                <th style="width:18%">Article concerné
+                                <th class="largeur-34">Désignation <span class="text-danger">*</span></th>
+                                <th class="largeur-18">Article concerné
                                     <span class="text-muted small fw-normal d-block">facultatif, non imprimé</span>
                                 </th>
-                                <th style="width:9%">Qté <span class="text-danger">*</span></th>
-                                <th style="width:10%">Unité</th>
-                                <th style="width:13%">PU HT (<span class="code-devise" th:text="${bonCommandeMere.codeDevise}">MGA</span>) <span class="text-danger">*</span></th>
-                                <th style="width:13%" class="text-end">Montant HT</th>
-                                <th style="width:3%"></th>
+                                <th class="largeur-9">Qté <span class="text-danger">*</span></th>
+                                <th class="largeur-10">Unité</th>
+                                <th class="largeur-13">PU HT (<span class="code-devise" th:text="${bonCommandeMere.codeDevise}">MGA</span>) <span class="text-danger">*</span></th>
+                                <th class="text-end largeur-13">Montant HT</th>
+                                <th class="largeur-3"></th>
                             </tr>
                             </thead>
                             <tbody id="corpsLignes">
@@ -198,14 +199,14 @@
                             <table class="table table-sm table-bordered">
                                 <tbody>
                                 <tr>
-                                    <th class="text-end bg-light" style="width:55%">Montant HT</th>
+                                    <th class="text-end bg-light largeur-55">Montant HT</th>
                                     <td class="text-end fw-bold"><span id="totalHT">0,00</span> <span class="code-devise" th:text="${bonCommandeMere.codeDevise}">MGA</span></td>
                                 </tr>
                                 <tr>
                                     <th class="text-end bg-light">
                                         Remise
                                         <input type="number" id="tauxRemise" name="tauxRemise"
-                                               class="form-control form-control-sm d-inline-block ms-1" style="width:80px"
+                                               class="form-control form-control-sm d-inline-block ms-1 champ-taux"
                                                min="0" max="100" step="0.01" placeholder="%"
                                                th:value="${bonCommandeMere.remise > 0 ? bonCommandeMere.remise : ''}">
                                         <span class="text-muted small">%</span>
@@ -220,7 +221,7 @@
                                     <th class="text-end bg-light">
                                         TVA
                                         <input type="number" id="tauxTVA" name="tauxTVA"
-                                               class="form-control form-control-sm d-inline-block ms-1" style="width:80px"
+                                               class="form-control form-control-sm d-inline-block ms-1 champ-taux"
                                                min="0" max="100" step="0.01" placeholder="%"
                                                th:value="${bonCommandeMere.tauxTVA > 0 ? bonCommandeMere.tauxTVA : ''}">
                                         <span class="text-muted small">%</span>

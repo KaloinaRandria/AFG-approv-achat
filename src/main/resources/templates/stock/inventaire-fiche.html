@@ -7,21 +7,7 @@
     <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
     <th:block th:insert="~{fragment/font :: font}"></th:block>
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
-    <style>
-        .inv-kpi { border: 1px solid var(--ui-line, #e6e9f0); border-radius: 12px; background: #fff; padding: .75rem 1rem; height: 100%; }
-        .inv-kpi .lib { font-size: .75rem; color: var(--ui-muted, #8a92a6); text-transform: uppercase; letter-spacing: .03em; }
-        .inv-kpi .val { font-size: 1.25rem; font-weight: 700; }
-        .inv-table td, .inv-table th { vertical-align: middle; }
-        .inv-table input.qte { width: 7.5rem; text-align: right; }
-        .inv-table input.qte.modifie { border-color: #0d6efd; background: #f0f6ff; }
-        .inv-table tr.ligne-ecart { background: #fff8e6; }
-        .inv-table .ecart-plus { color: #067647; font-weight: 600; }
-        .inv-table .ecart-moins { color: #b42318; font-weight: 600; }
-        .masquer-theorique .col-theo { display: none; }
-        /* Le titre en dégradé rend son texte transparent : le badge de statut retrouve sa couleur */
-        h1 .badge { -webkit-text-fill-color: currentColor; background-clip: border-box; -webkit-background-clip: border-box; }
-        .inv-barre-actions { position: sticky; bottom: 0; z-index: 5; background: #fff; border-top: 1px solid #e6e9f0; }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/stock/inventaire-fiche.css}"/>
 </head>
 <body>
 <div th:replace="~{fragment/sidebar :: sidebar}"></div>
@@ -97,7 +83,7 @@
                 <div class="inv-kpi">
                     <div class="lib">Avancement</div>
                     <div class="val" th:text="${synthese.comptees + ' / ' + synthese.lignes}">0 / 0</div>
-                    <div class="progress mt-1" style="height: 6px;">
+                    <div class="progress mt-1 progress-fine">
                         <div class="progress-bar bg-success" th:style="${'width:' + synthese.avancement + '%'}"></div>
                     </div>
                 </div>
@@ -141,9 +127,9 @@
         <div class="card shadow-lg border-0 mb-3">
             <div class="card-body">
                 <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
-                    <input type="search" class="form-control" id="filtreTexte" style="max-width: 18rem;"
+                    <input type="search" class="form-control filtre-texte" id="filtreTexte"
                            placeholder="Code ou désignation…">
-                    <select class="form-select" id="filtreEtat" style="max-width: 14rem;">
+                    <select class="form-select filtre-etat" id="filtreEtat">
                         <option value="">Tous les articles</option>
                         <option value="non-compte" th:if="${peutCompter}">Non comptés</option>
                         <option value="ecart">En écart</option>
@@ -249,8 +235,8 @@
                 <table class="table table-sm mb-0 small">
                     <tbody>
                     <tr th:each="e : ${inv.evenements}">
-                        <td class="text-nowrap ps-3" style="width: 11rem;" th:text="${#temporals.format(e.date, 'dd/MM/yyyy HH:mm')}"></td>
-                        <td style="width: 9rem;">
+                        <td class="text-nowrap ps-3 col-date" th:text="${#temporals.format(e.date, 'dd/MM/yyyy HH:mm')}"></td>
+                        <td class="col-action">
                             <span class="badge"
                                   th:classappend="${e.action.name() == 'VALIDATION' ? 'bg-success'
                                                  : (e.action.name() == 'REJET' ? 'bg-danger'

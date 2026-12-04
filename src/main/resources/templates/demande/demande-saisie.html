@@ -233,16 +233,16 @@
                             <table class="table table-bordered align-middle">
                                 <thead class="table-light">
                                 <tr>
-                                    <th style="width: 45%">Article</th>
-                                    <th style="width: 45%">Quantité</th>
-                                    <th style="width: 10%" class="text-center">UDM</th>
-                                    <th style="width: 10%" class="text-center">Action</th>
+                                    <th class="largeur-45">Article</th>
+                                    <th class="largeur-45">Quantité</th>
+                                    <th class="text-center largeur-10">UDM</th>
+                                    <th class="text-center largeur-10">Action</th>
                                 </tr>
                                 </thead>
                                 <tbody id="demandeFilleBody">
                                 <!-- Brouillon : lignes déjà enregistrées -->
                                 <tr th:each="l : ${lignesBrouillon}">
-                                    <td style="position: relative;">
+                                    <td class="position-relative">
                                         <input type="text"
                                                class="form-control article-input"
                                                placeholder="Code ou désignation"
@@ -277,7 +277,7 @@
                                     </td>
                                 </tr>
                                 <tr th:if="${lignesBrouillon == null or lignesBrouillon.isEmpty()}">
-                                    <td style="position: relative;">
+                                    <td class="position-relative">
                                         <input type="text"
                                                class="form-control article-input"
                                                placeholder="Code ou désignation"
@@ -403,7 +403,7 @@
                             <th class="text-muted">
                                 <i class="fas fa-align-left me-2 icon-gradient-blue"></i>Description
                             </th>
-                            <td id="pvDescription" style="white-space: pre-wrap;"></td>
+                            <td id="pvDescription" class="texte-pre-wrap"></td>
                         </tr>
                         </tbody>
                     </table>
@@ -418,11 +418,11 @@
                     <table class="table table-sm table-bordered align-middle">
                         <thead class="table-light">
                         <tr>
-                            <th style="width: 5%" class="text-center">#</th>
-                            <th style="width: 20%">Code</th>
-                            <th style="width: 45%">Désignation</th>
-                            <th style="width: 18%" class="text-end">Quantité</th>
-                            <th style="width: 12%" class="text-center">UDM</th>
+                            <th class="text-center largeur-5">#</th>
+                            <th class="largeur-20">Code</th>
+                            <th class="largeur-45">Désignation</th>
+                            <th class="text-end largeur-18">Quantité</th>
+                            <th class="text-center largeur-12">UDM</th>
                         </tr>
                         </thead>
                         <tbody id="pvDemandeDetailsBody"></tbody>
@@ -588,7 +588,7 @@
         function buildRow() {
             const tr = document.createElement("tr");
             tr.innerHTML = `
-      <td style="position: relative;">
+      <td class="position-relative">
         <input type="text"
                class="form-control article-input"
 
@@ -1111,8 +1111,7 @@
                         reader.onload = (ev) => {
                             previewFileBody.innerHTML = `
                                 <img src="${ev.target.result}"
-                                     class="img-fluid rounded-3"
-                                     style="max-height: 80vh; width: 100%; object-fit: contain;"
+                                     class="img-fluid rounded-3 apercu-image"
                                      alt="${escapeHtml(file.name)}">
                             `;
                         };
@@ -1123,8 +1122,7 @@
                             previewFileBody.innerHTML = `
                                 <iframe src="${ev.target.result}"
                                         width="100%"
-                                        height="750px"
-                                        style="border: none; border-radius: 8px; min-height: 75vh;">
+                                        height="750px" class="apercu-pdf">
                                 </iframe>
                             `;
                         };

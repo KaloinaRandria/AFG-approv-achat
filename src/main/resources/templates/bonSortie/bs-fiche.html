@@ -204,7 +204,7 @@
                             <span class="ui-callout-icon"><i class="fas fa-comment"></i></span>
                             <div>
                                 <div class="ui-callout-title">Commentaire</div>
-                                <div th:text="${bs.commentaire}" style="white-space: pre-wrap;"></div>
+                                <div th:text="${bs.commentaire}" class="texte-pre-wrap"></div>
                             </div>
                         </div>
 
@@ -217,12 +217,12 @@
                             <table class="bl-table ui-lines table table-hover align-middle">
                                 <thead class="table-light">
                                 <tr>
-                                    <th style="width:45%">DÉSIGNATION</th>
-                                    <th class="text-end" style="width:15%">QTÉ DEMANDÉE</th>
-                                    <th class="text-end" style="width:15%">QTÉ SORTIE</th>
-                                    <th class="text-end" style="width:10%">UDM</th>
-                                    <th class="text-end" style="width:15%">PRIX UNITAIRE (<span th:text="${bs.demandeMere.codeDevise}">MGA</span>)</th>
-                                    <th class="text-end" style="width:15%">MONTANT (<span th:text="${bs.demandeMere.codeDevise}">MGA</span>)</th>
+                                    <th class="largeur-45">DÉSIGNATION</th>
+                                    <th class="text-end largeur-15">QTÉ DEMANDÉE</th>
+                                    <th class="text-end largeur-15">QTÉ SORTIE</th>
+                                    <th class="text-end largeur-10">UDM</th>
+                                    <th class="text-end largeur-15">PRIX UNITAIRE (<span th:text="${bs.demandeMere.codeDevise}">MGA</span>)</th>
+                                    <th class="text-end largeur-15">MONTANT (<span th:text="${bs.demandeMere.codeDevise}">MGA</span>)</th>
                                 </tr>
                                 </thead>
 

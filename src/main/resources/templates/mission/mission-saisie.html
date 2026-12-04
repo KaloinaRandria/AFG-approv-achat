@@ -8,6 +8,7 @@
     <th:block th:insert="~{fragment/font :: font}"></th:block>
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
     <meta name="context-path" th:content="@{/}" />
+    <link rel="stylesheet" th:href="@{/css/mission/mission-saisie.css}"/>
 </head>
 <body>
 
@@ -146,7 +147,7 @@
 
             <!-- ===================== CALCUL ===================== -->
             <div class="col-xl-4">
-                <div class="card shadow-sm border-0 mb-4 position-sticky" style="top: 1rem;">
+                <div class="card shadow-sm border-0 mb-4 position-sticky carte-collante">
                     <div class="card-header">
                         <h5 class="mb-0"><i class="fas fa-calculator me-2"></i> Per diem</h5>
                     </div>

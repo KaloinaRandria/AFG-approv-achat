@@ -1,8 +1,7 @@
 <!-- fragment/sidebar.html -->
 <div th:fragment="sidebar"
      id="sidebar"
-     class="d-flex flex-column flex-shrink-0 vh-100 position-fixed border-end"
-     style="background-color: #0A1A44; overflow-y: auto;" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+     class="d-flex flex-column flex-shrink-0 vh-100 position-fixed border-end sidebar-fond" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 
     <!-- État du menu appliqué avant l'affichage (pas de saut de mise en page) : replié sur ordinateur -->
     <script>
@@ -629,7 +628,7 @@
                  height="40" class="rounded-circle me-2">
             <img th:if="${#authentication.principal.pdp == null || #authentication.principal.pdp.thumbnail == '' }"
                  th:src="@{/img/avatar.png}" alt="Avatar" width="40" height="40" class="rounded-circle me-2">
-            <strong style="max-width: 200px; display: inline-block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+            <strong
                     class="sidebar-utilisateur-nom text-white"
                     th:text="${#authentication.principal.prenom + ' ' + #authentication.principal.nom}"></strong>
         </a>

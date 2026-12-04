@@ -8,6 +8,7 @@
     <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
     <th:block th:insert="~{fragment/font :: font}"></th:block>
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/bc/bon-commande-saisie.css}"/>
 </head>
 <body>
 <div th:replace="~{fragment/sidebar :: sidebar}"></div>
@@ -70,8 +71,7 @@
                                            th:value="${bonCommandeMere.fournisseur != null ? bonCommandeMere.fournisseur.id : ''}">
                                 </div>
                                 <div id="fournisseurList"
-                                     class="list-group position-absolute w-100 shadow"
-                                     style="z-index: 1000;"></div>
+                                     class="list-group position-absolute w-100 shadow liste-fournisseurs"></div>
                             </div>
                             <div class="col-md-6">
                                 <label for="referenceFournisseur" class="form-label"><strong>Référence fournisseur </strong></label>
@@ -360,7 +360,7 @@
 
                                     <!-- Montant HT total (calculé automatiquement) -->
                                     <tr>
-                                        <th class="text-end bg-light" style="width: 55%">Montant HT</th>
+                                        <th class="text-end bg-light largeur-55">Montant HT</th>
                                         <td class="text-end fw-bold">
                                             <span id="displayMontantHT">0,00</span> <span class="code-devise" th:text="${bonCommandeMere.demandeMere != null ? bonCommandeMere.demandeMere.codeDevise : bonCommandeMere.codeDevise}">MGA</span>
                                             <input type="hidden" name="montantHT" id="montantHTInput"
@@ -375,8 +375,7 @@
                                             <input type="number"
                                                    id="tauxRemise"
                                                    name="tauxRemise"
-                                                   class="form-control form-control-sm d-inline-block ms-1"
-                                                   style="width: 70px;"
+                                                   class="form-control form-control-sm d-inline-block ms-1 champ-taux"
                                                    min="0" max="100" step="0.01"
                                                    placeholder="%"
                                                    th:value="${bonCommandeMere.remise > 0 ? bonCommandeMere.remise : ''}">
@@ -400,8 +399,7 @@
                                             <input type="number"
                                                    id="tauxTVA"
                                                    name="tauxTVA"
-                                                   class="form-control form-control-sm d-inline-block ms-1"
-                                                   style="width: 70px;"
+                                                   class="form-control form-control-sm d-inline-block ms-1 champ-taux"
                                                    min="0" max="100" step="0.01"
                                                    placeholder="%"
                                                    th:value="${bonCommandeMere.tauxTVA > 0 ? bonCommandeMere.tauxTVA : ''}">

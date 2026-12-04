@@ -8,12 +8,7 @@
     <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
     <th:block th:insert="~{fragment/font :: font}"></th:block>
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
-    <style>
-        .reception-table td, .reception-table th { vertical-align: middle; }
-        .reception-table .num { text-align: end; white-space: nowrap; }
-        .reception-table input.form-control { min-width: 110px; }
-        .ligne-soldee { opacity: .55; }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/bl/bl-reception.css}"/>
 </head>
 <body>
 <div th:replace="~{fragment/sidebar :: sidebar}"></div>
@@ -86,12 +81,12 @@
                             <thead class="table-light">
                             <tr>
                                 <th>Désignation</th>
-                                <th style="width:22%">Article en stock</th>
+                                <th class="largeur-22">Article en stock</th>
                                 <th class="num">Commandé</th>
                                 <th class="num">Déjà reçu</th>
                                 <th class="num">Reste</th>
-                                <th style="width:13%">Qté reçue</th>
-                                <th style="width:14%">Prix unitaire</th>
+                                <th class="largeur-13">Qté reçue</th>
+                                <th class="largeur-14">Prix unitaire</th>
                             </tr>
                             </thead>
                             <tbody>

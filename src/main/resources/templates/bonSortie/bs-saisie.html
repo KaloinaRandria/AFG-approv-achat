@@ -7,18 +7,7 @@
     <th:block th:insert="~{fragment/font :: font}"></th:block>
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
     <meta name="context-path" th:content="@{/}" />
-    <style>
-        /* Barre de résumé collée en bas de l'écran pendant la saisie */
-        .bs-barre {
-            position: sticky; bottom: 0; z-index: 10;
-            background: var(--bs-body-bg, #fff);
-            border-top: 1px solid rgba(0, 0, 0, .08);
-            box-shadow: 0 -6px 16px rgba(0, 0, 0, .06);
-        }
-        .bs-qte { max-width: 130px; margin-left: auto; }
-        tr.bs-ligne-active > td { background: rgba(25, 135, 84, .06); }
-        tr.bs-ligne-erreur > td { background: rgba(220, 53, 69, .07); }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/bonSortie/bs-saisie.css}"/>
 </head>
 <body>
 <div th:replace="~{fragment/sidebar :: sidebar}"></div>
@@ -137,7 +126,7 @@
                                 <th class="text-end">Restant</th>
                                 <th class="text-end">Prix unitaire (<span th:text="${demande.codeDevise}">MGA</span>)</th>
                                 <th class="text-center">Stock utilisable</th>
-                                <th class="text-end" style="width: 160px;">Qté à sortir</th>
+                                <th class="text-end col-qte-sortie">Qté à sortir</th>
                             </tr>
                             </thead>
                             <tbody>
@@ -344,7 +333,7 @@
 
         confirmerAction({
             titre: `Confirmer la sortie de ${choisies.length} article(s) ?`,
-            texte: `<div class="table-responsive" style="max-height:40vh">
+            texte: `<div class="table-responsive recap-sortie">
                         <table class="table table-sm align-middle mb-2">
                             <thead class="table-light"><tr><th class="text-start">Article</th><th class="text-end">Quantité</th></tr></thead>
                             <tbody>${corps}</tbody>
