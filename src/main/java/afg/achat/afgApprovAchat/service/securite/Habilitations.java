@@ -32,7 +32,10 @@ public final class Habilitations {
 
     /** Domaine Moyens Généraux (rôle métier). */
     public static final String MG = "MOYENS_GENERAUX";
-    /** Domaine Informatique (rôle métier) : gestion des utilisateurs. */
+    /**
+     * Domaine Informatique (rôle métier) : gestion des utilisateurs, et sortie de stock du matériel
+     * informatique ({@link DomaineSortie}).
+     */
     public static final String IT = "IT";
     /**
      * Domaine Ressources humaines (rôle métier) : missions et per diem.

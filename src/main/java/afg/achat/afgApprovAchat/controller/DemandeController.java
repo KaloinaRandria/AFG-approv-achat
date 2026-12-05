@@ -1040,8 +1040,10 @@ public class DemandeController {
 
         // ── Bon de sortie ────────────────────────────────────────────────────────
         // Seules les demandes de fourniture portent sur des articles en stock
-        // La saisie se fait sur sa propre page (/bon-sortie/nouveau) ; la fiche n'en garde que le lien
-        boolean canCreateBS = isMG && BonSortieService.peutCreerBonSortie(demande);
+        // La saisie se fait sur sa propre page (/bon-sortie/nouveau) ; la fiche n'en garde que le lien.
+        // Chaque service sort ses articles : matériel informatique pour l'IT, le reste pour les M.G.
+        var domainesSortie = afg.achat.afgApprovAchat.service.securite.DomaineSortie.geres(auth);
+        boolean canCreateBS = !domainesSortie.isEmpty() && bonSortieService.resteASortir(demande, domainesSortie);
 
         model.addAttribute("canCreateBS", canCreateBS);
         model.addAttribute("bonsSortie", bonSortieService.getBonSortieByDemande(demande));

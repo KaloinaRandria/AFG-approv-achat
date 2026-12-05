@@ -25,6 +25,12 @@
         <p class="text-muted mb-4">
             Demandes de matériel validées dont des articles restent à sortir du stock.
             Le stock disponible tient compte du stock réservé par les autres demandes.
+            <th:block th:if="${#sets.size(domaines) == 1}">
+                Seuls les articles sortis par
+                <strong th:text="${domaines.iterator().next().libelle}">IT</strong>
+                sont affichés<th:block th:if="${domaines.contains(T(afg.achat.afgApprovAchat.service.securite.DomaineSortie).IT)}">
+                (familles de matériel informatique)</th:block>.
+            </th:block>
         </p>
 
         <!-- ── Prêtes : du stock est disponible ── -->
@@ -82,7 +88,7 @@
                   th:if="${d.demande.etatLivraison != null and d.demande.etatLivraison.name() == 'EN_COURS_SORTIE'}">Sortie partielle</span>
             <div class="small text-muted" th:text="${d.demande.motifEvoque}"></div>
         </div>
-        <a class="btn btn-sm btn-gradient-green" th:if="${d.prete()}"
+        <a class="btn btn-sm btn-gradient-green" th:if="${d.prete() and peutSortir}"
            th:href="@{/bon-sortie/nouveau(demande=${d.demande.id})}">
             <i class="fas fa-file-export me-1"></i> Faire le bon de sortie
         </a>

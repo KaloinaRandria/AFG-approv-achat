@@ -108,6 +108,17 @@ public class FamilleService {
         return f;
     }
 
+    /**
+     * Matériel informatique : les articles de la famille sont sortis du stock par l'IT (et visibles
+     * par l'IT dans l'état du stock) ; sinon par les Moyens Généraux.
+     */
+    @Transactional
+    public Famille definirMaterielInformatique(int id, boolean materielInformatique) {
+        Famille f = lire(id);
+        f.setMaterielInformatique(materielInformatique);
+        return familleRepo.save(f);
+    }
+
     /** Suppression réservée à une famille sans article. */
     @Transactional
     public Famille supprimer(int id) {

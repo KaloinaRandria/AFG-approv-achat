@@ -84,12 +84,13 @@ public class StockAlerteService {
         return toAlertes(etats);
     }
 
-    public List<StockAlerte> getAlertesAllByFamilleId(int familleId) {
-        return toAlertes(vEtatStockRepo.findAlertesAllByFamilleId(familleId));
+    /** Alertes des familles de matériel informatique (périmètre du rôle IT). */
+    public List<StockAlerte> getAlertesMaterielInformatique() {
+        return toAlertes(vEtatStockRepo.findAlertesMaterielInformatique());
     }
 
-    public int getAlertesCountByFamilleId(int familleId) {
-        long count = vEtatStockRepo.countAlertesByFamilleId(familleId);
+    public int getAlertesCountMaterielInformatique() {
+        long count = vEtatStockRepo.countAlertesMaterielInformatique();
         return (count > Integer.MAX_VALUE) ? Integer.MAX_VALUE : (int) count;
     }
 

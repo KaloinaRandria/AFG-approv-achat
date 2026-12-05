@@ -116,6 +116,18 @@ public class WorkflowService {
 
         if (estBackoffice(auth)) return true;
 
+        // L'IT sort le matériel informatique : il ouvre les demandes de matériel validées qui en contiennent
+        if (afg.achat.afgApprovAchat.service.securite.Habilitations.aRole(auth,
+                    afg.achat.afgApprovAchat.service.securite.DomaineSortie.IT.getRole())
+                && demande.getStatut() == StatutDemande.VALIDE
+                && demande.getTypeDemandeEffectif().isArticlesEnStock()
+                && demandeFilleService.getDemandeFilleByDemandeMere(demande).stream()
+                    .anyMatch(df -> df.getStatut() != StatutDemande.REFUSE
+                            && afg.achat.afgApprovAchat.service.securite.DomaineSortie.de(df)
+                               == afg.achat.afgApprovAchat.service.securite.DomaineSortie.IT)) {
+            return true;
+        }
+
         // Le validateur M.G. décide au CODEP : il ouvre les demandes qui l'attendent
         if (demande.getStatut() == StatutDemande.DECISION_CODEP
                 && afg.achat.afgApprovAchat.service.securite.Habilitations.aRole(auth, EtapeWorkflow.DECISION_CODEP.getRoleValidateur())) {

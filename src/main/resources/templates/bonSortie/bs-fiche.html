@@ -47,13 +47,12 @@
 
                 <div class="d-flex gap-2">
                     <button type="button" class="btn btn-outline-danger"
-                            th:if="${bs.statut?.name() == 'CONFIRME'}"
-                            sec:authorize="hasRole('ROLE_MOYENS_GENERAUX')"
+                            th:if="${peutAnnuler}"
                             data-bs-toggle="modal" data-bs-target="#modalAnnulerBs">
                         <i class="fas fa-undo me-1"></i> Annuler le bon
                     </button>
                     <a class="btn btn-outline-secondary"
-                       sec:authorize="hasAnyRole('ROLE_ADMIN','ROLE_MOYENS_GENERAUX')"
+                       th:if="${peutVoirListe}"
                        th:href="@{/bon-sortie/list}">
                         <i class="fas fa-list-ul me-1"></i> Liste des bons de sortie
                     </a>
@@ -338,7 +337,7 @@
 
 <!-- MODAL ANNULATION -->
 <div class="modal fade no-print" id="modalAnnulerBs" tabindex="-1" aria-hidden="true"
-     th:if="${bs.statut?.name() == 'CONFIRME'}" sec:authorize="hasRole('ROLE_MOYENS_GENERAUX')">
+     th:if="${peutAnnuler}">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="post" th:action="@{/bon-sortie/{id}/annuler(id=${bs.id})}"

@@ -26,6 +26,14 @@ public class Famille {
     @ManyToOne @JoinColumn(name = "id_sous_famille" , referencedColumnName = "id_famille")
     Famille sousFamille;
 
+    /**
+     * Matériel informatique : la sortie de stock de ses articles est faite par l'IT, pas par les
+     * Moyens Généraux ({@link afg.achat.afgApprovAchat.service.securite.DomaineSortie}). Se règle
+     * dans l'écran des familles.
+     */
+    @Column(name = "materiel_informatique", nullable = false)
+    boolean materielInformatique;
+
     public Famille(String description) {
         this.setDescription(description);
     }

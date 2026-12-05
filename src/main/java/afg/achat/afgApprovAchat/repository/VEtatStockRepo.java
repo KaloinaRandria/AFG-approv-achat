@@ -105,6 +105,7 @@ WHERE 1=1
   AND (:udm = '' OR lower(coalesce(v.unite_de_mesure,'')) LIKE lower(concat('%', :udm, '%'))
                OR lower(coalesce(v.desc_udm,'')) LIKE lower(concat('%', :udm, '%')))
   AND (:familleId IS NULL OR f.id_famille = :familleId)
+  AND (:informatiqueSeulement = false OR f.materiel_informatique)
   AND COALESCE(a.actif, true)
 
   AND (
@@ -138,6 +139,7 @@ WHERE 1=1
   AND (:udm = '' OR lower(coalesce(v.unite_de_mesure,'')) LIKE lower(concat('%', :udm, '%'))
                OR lower(coalesce(v.desc_udm,'')) LIKE lower(concat('%', :udm, '%')))
   AND (:familleId IS NULL OR f.id_famille = :familleId)
+  AND (:informatiqueSeulement = false OR f.materiel_informatique)
   AND COALESCE(a.actif, true)
 
   AND (
@@ -166,6 +168,7 @@ WHERE 1=1
             @Param("udm") String udm,
             @Param("etat") String etat,
             @Param("familleId") Integer familleId,
+            @Param("informatiqueSeulement") boolean informatiqueSeulement,
             Pageable pageable
     );
 
@@ -174,24 +177,24 @@ SELECT v.*
 FROM v_etat_stock v
 JOIN article a ON a.id_article = v.id_article
 JOIN famille f ON f.id_famille = a.id_famille
-WHERE f.id_famille = :familleId
+WHERE f.materiel_informatique
   AND COALESCE(a.actif, true)
   AND (CAST(v.stock_disponible AS numeric) <= 0
        OR CAST(v.stock_disponible AS numeric) <= CAST(v.seuil_min AS numeric))
 ORDER BY v.code_article DESC
 """, nativeQuery = true)
-    List<VEtatStock> findAlertesAllByFamilleId(@Param("familleId") int familleId);
+    List<VEtatStock> findAlertesMaterielInformatique();
 
     @Query(value = """
 SELECT COUNT(*)
 FROM v_etat_stock v
 JOIN article a ON a.id_article = v.id_article
 JOIN famille f ON f.id_famille = a.id_famille
-WHERE f.id_famille = :familleId
+WHERE f.materiel_informatique
   AND COALESCE(a.actif, true)
   AND (CAST(v.stock_disponible AS numeric) <= 0
        OR CAST(v.stock_disponible AS numeric) <= CAST(v.seuil_min AS numeric))
 """, nativeQuery = true)
-    long countAlertesByFamilleId(@Param("familleId") int familleId);
+    long countAlertesMaterielInformatique();
 
 }

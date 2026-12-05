@@ -35,6 +35,10 @@ public interface BonSortieMereRepo extends JpaRepository<BonSortieMere, Integer>
      * @param numero    numéro du bon de sortie ou identifiant de la demande
      * @param demandeur nom ou prénom du demandeur
      * @param article   code ou désignation d'un article sorti sur le bon
+     * @param tousDomaines  vrai : bons de tous les services ; faux : seulement ceux qui contiennent un
+     *                      article du domaine {@code informatique}
+     * @param informatique  domaine gardé quand {@code tousDomaines} est faux : matériel informatique
+     *                      (IT) ou autres articles (Moyens Généraux)
      */
     @Query(value = """
         SELECT bs FROM BonSortieMere bs
@@ -51,6 +55,12 @@ public interface BonSortieMereRepo extends JpaRepository<BonSortieMere, Integer>
                 WHERE f.bonSortieMere = bs
                   AND (LOWER(f.article.codeArticle) LIKE LOWER(CONCAT('%', :article, '%'))
                        OR LOWER(f.article.designation) LIKE LOWER(CONCAT('%', :article, '%')))))
+          AND (:tousDomaines = true OR EXISTS (
+                SELECT 1 FROM BonSortieFille fd
+                LEFT JOIN fd.article ad
+                LEFT JOIN ad.famille fam
+                WHERE fd.bonSortieMere = bs
+                  AND COALESCE(fam.materielInformatique, false) = :informatique))
         ORDER BY COALESCE(bs.dateConfirmation, bs.dateCreation) DESC, bs.id DESC
         """,
         countQuery = """
@@ -68,6 +78,12 @@ public interface BonSortieMereRepo extends JpaRepository<BonSortieMere, Integer>
                 WHERE f.bonSortieMere = bs
                   AND (LOWER(f.article.codeArticle) LIKE LOWER(CONCAT('%', :article, '%'))
                        OR LOWER(f.article.designation) LIKE LOWER(CONCAT('%', :article, '%')))))
+          AND (:tousDomaines = true OR EXISTS (
+                SELECT 1 FROM BonSortieFille fd
+                LEFT JOIN fd.article ad
+                LEFT JOIN ad.famille fam
+                WHERE fd.bonSortieMere = bs
+                  AND COALESCE(fam.materielInformatique, false) = :informatique))
         """)
     Page<BonSortieMere> rechercher(@Param("statuts") List<BonSortieMere.StatutBonSortie> statuts,
                                    @Param("du") LocalDateTime du,
@@ -75,5 +91,7 @@ public interface BonSortieMereRepo extends JpaRepository<BonSortieMere, Integer>
                                    @Param("numero") String numero,
                                    @Param("demandeur") String demandeur,
                                    @Param("article") String article,
+                                   @Param("tousDomaines") boolean tousDomaines,
+                                   @Param("informatique") boolean informatique,
                                    Pageable pageable);
 }
