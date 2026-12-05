@@ -1,5 +1,6 @@
 package afg.achat.afgApprovAchat.model.util;
 
+import lombok.Getter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -33,10 +34,20 @@ public enum EtapeWorkflow {
     VALIDE        (StatutDemande.VALIDE,         "VALIDÉE",                        null,                      null,              null,             "badge-green",      "badge-success", "fa-check-circle"),
     REFUSE        (StatutDemande.REFUSE,         "REFUSÉE",                        null,                      null,              null,             "badge-red",        "badge-danger",  "fa-times-circle");
 
+    @Getter
     private final int statut;
+    @Getter
     private final String libelleAttente;
+    @Getter
     private final String libelleValidateur;
+    /**
+     * -- GETTER --
+     * Rôle (sans préfixe ROLE_, éventuellement composé « A+B ») qui décide à cette étape ;
+     * pour l'étape N+1 (hiérarchie).
+     */
+    @Getter
     private final String roleValidateur;
+    @Getter
     private final String prefixePieceJointe;
     private final String badgeListe;
     private final String badgeFiche;
@@ -53,13 +64,6 @@ public enum EtapeWorkflow {
         this.badgeFiche = badgeFiche;
         this.icone = icone;
     }
-
-    public int getStatut()                { return statut; }
-    public String getLibelleAttente()     { return libelleAttente; }
-    public String getLibelleValidateur()  { return libelleValidateur; }
-    /** Rôle (sans préfixe ROLE_, éventuellement composé « A+B ») qui décide à cette étape ; {@code null} pour l'étape N+1 (hiérarchie). */
-    public String getRoleValidateur()     { return roleValidateur; }
-    public String getPrefixePieceJointe() { return prefixePieceJointe; }
 
     public boolean estTerminale() {
         return this == VALIDE || this == REFUSE;
