@@ -23,20 +23,18 @@
         <java.version>21</java.version>
         <!-- Requis pour Hibernate Search 7.2 -->
         <jboss-logging.version>3.6.1.Final</jboss-logging.version>
+        <!-- Hibernate Search 7.2 est construit sur Hibernate ORM 6.6 (Spring Boot 3.3 impose 6.5) ;
+             la 6.6 écrit aussi « Database info » (HHH10001005) au démarrage -->
+        <hibernate.version>6.6.13.Final</hibernate.version>
+        <hibernate-search.version>7.2.0.Final</hibernate-search.version>
     </properties>
 
     <dependencies>
 
-        <!-- Spring Boot core — avec exclusion du vieux hibernate-core transitif -->
+        <!-- Spring Boot core -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>org.hibernate</groupId>
-                    <artifactId>hibernate-core</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
 
         <dependency>
@@ -93,27 +91,57 @@
         <dependency>
             <groupId>org.webjars</groupId>
             <artifactId>bootstrap</artifactId>
-            <version>5.1.3</version>
+            <!-- Version écrite aussi dans fragment/load_css.html et load_script.html -->
+            <version>5.3.8</version>
         </dependency>
         <dependency>
             <groupId>org.webjars</groupId>
             <artifactId>font-awesome</artifactId>
             <version>5.15.0</version>
         </dependency>
-        <dependency>
-            <groupId>org.webjars</groupId>
-            <artifactId>webjars-locator-core</artifactId>
-            <version>0.52</version>
-        </dependency>
+        <!-- Bibliothèques du navigateur servies par l'application (aucun CDN) :
+             chaque version est aussi écrite dans les chemins /webjars/... des gabarits -->
         <dependency>
             <groupId>org.webjars</groupId>
             <artifactId>jquery</artifactId>
-            <version>3.6.0</version>
+            <version>3.7.1</version>
         </dependency>
         <dependency>
-            <groupId>org.webjars</groupId>
-            <artifactId>datatables</artifactId>
-            <version>1.10.25</version>
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>sweetalert2</artifactId>
+            <version>11.26.26</version>
+        </dependency>
+        <dependency>
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>select2</artifactId>
+            <version>4.1.0-rc.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>select2-bootstrap-5-theme</artifactId>
+            <version>1.3.0</version>
+            <!-- Sa plage [5.1.3,6) tire un Bootstrap 6 alpha : Bootstrap vient de org.webjars:bootstrap -->
+            <exclusions>
+                <exclusion>
+                    <groupId>org.webjars.npm</groupId>
+                    <artifactId>bootstrap</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>intl-tel-input</artifactId>
+            <version>17.0.19</version>
+        </dependency>
+        <dependency>
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>echarts</artifactId>
+            <version>5.5.1</version>
+        </dependency>
+        <dependency>
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>material-icons</artifactId>
+            <version>1.13.2</version>
         </dependency>
 
         <!-- OpenCSV -->
@@ -121,29 +149,31 @@
             <groupId>com.opencsv</groupId>
             <artifactId>opencsv</artifactId>
             <version>5.9</version>
+            <!-- commons-logging (via commons-beanutils) fait doublon avec spring-jcl -->
+            <exclusions>
+                <exclusion>
+                    <groupId>commons-logging</groupId>
+                    <artifactId>commons-logging</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
-        <!-- ✅ Hibernate Search 7.2 — compatible Hibernate 6.5 + Spring Boot 3.3 -->
+        <!-- Hibernate Search 7.2 — Hibernate ORM 6.6 (voir hibernate.version) -->
         <dependency>
             <groupId>org.hibernate.search</groupId>
             <artifactId>hibernate-search-mapper-orm</artifactId>
-            <version>7.2.0.Final</version>
+            <version>${hibernate-search.version}</version>
         </dependency>
         <dependency>
             <groupId>org.hibernate.search</groupId>
             <artifactId>hibernate-search-backend-lucene</artifactId>
-            <version>7.2.0.Final</version>
+            <version>${hibernate-search.version}</version>
         </dependency>
 
         <!-- Tests -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.security</groupId>
-            <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
 
@@ -174,10 +204,6 @@
                         </exclude>
                     </excludes>
                 </configuration>
-            </plugin>
-            <plugin>
-                <artifactId>maven-war-plugin</artifactId>
-                <version>3.4.0</version>
             </plugin>
         </plugins>
     </build>

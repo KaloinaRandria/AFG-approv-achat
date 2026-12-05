@@ -37,6 +37,8 @@ public class WebSecurityConfig {
                             "/login-error",
                             "/error",
                             "/error/**",
+                            // Page de maintenance : visible sans être connecté
+                            "/maintenance",
                             "/webjars/**",
                             "/img/**",
                             "/static/**",

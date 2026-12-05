@@ -11,6 +11,7 @@ public class PosteService {
     PosteRepo posteRepo;
 
     public void insertPoste(Poste poste) {
+        afg.achat.afgApprovAchat.model.Referentiel.refuserEcriture();
         posteRepo.save(poste);
     }
 }

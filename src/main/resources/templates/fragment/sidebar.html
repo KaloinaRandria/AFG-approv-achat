@@ -1,8 +1,7 @@
 <!-- fragment/sidebar.html -->
 <div th:fragment="sidebar"
      id="sidebar"
-     class="d-flex flex-column flex-shrink-0 vh-100 position-fixed border-end"
-     style="background-color: #0A1A44; overflow-y: auto;" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+     class="d-flex flex-column flex-shrink-0 vh-100 position-fixed border-end sidebar-fond" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 
     <!-- État du menu appliqué avant l'affichage (pas de saut de mise en page) : replié sur ordinateur -->
     <script>
@@ -24,12 +23,12 @@
     </div>
 
     <!-- TITRE DU MODULE -->
-    <div class="sidebar-titre text-white text-center fw-bold mb-3" style="font-size: 15px; letter-spacing: 1px;">
-        APPROVISIONNEMENT & ACHAT
+    <div class="sidebar-titre text-center mb-3">
+        Approvisionnement et achats
     </div>
 
     <!-- MENU -->
-    <div class="px-3 mb-2">
+    <div class="px-2 mb-2">
         <a class="nav-link text-white d-flex align-items-center sidebar-link"
            th:href="@{/dashboard}"
            th:classappend="${currentUri == '/dashboard' ? 'active' : ''}">
@@ -64,56 +63,56 @@
                     <!-- Regroupé par type : matériel, autres (paiement direct), puis consultation -->
                     <ul class="nav flex-column sidebar-sous-menu">
                         <li class="sidebar-groupe">
-                            <i class="fas fa-boxes fa-fw me-1"></i> Matériel
+                            Matériel
                         </li>
                         <li>
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/demande/list(typeDemande='FOURNITURE')}"
                                th:classappend="${currentUri == '/demande/list' and menuTypeDemande == 'FOURNITURE' ? 'active' : ''}">
-                                <i class="fas fa-list-ul fa-fw me-2"></i> Liste des demandes
+                                Liste des demandes
                             </a>
                         </li>
                         <li>
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/demande/add}"
                                th:classappend="${currentUri == '/demande/add' and typeDemande != null and typeDemande.name() == 'FOURNITURE' ? 'active' : ''}">
-                                <i class="fas fa-plus-circle fa-fw me-2"></i> Nouvelle demande
+                                Nouvelle demande
                             </a>
                         </li>
 
                         <li class="sidebar-groupe">
-                            <i class="fas fa-hand-holding-usd fa-fw me-1"></i> Autres · paiement direct
+                            Autres · paiement direct
                         </li>
                         <li>
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/demande/list(typeDemande='AUTRE')}"
                                th:classappend="${currentUri == '/demande/list' and menuTypeDemande == 'AUTRE' ? 'active' : ''}">
-                                <i class="fas fa-list-ul fa-fw me-2"></i> Liste des demandes
+                                Liste des demandes
                             </a>
                         </li>
                         <li>
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/demande/add(type='AUTRE')}"
                                th:classappend="${currentUri == '/demande/add' and typeDemande != null and typeDemande.name() == 'AUTRE' ? 'active' : ''}">
-                                <i class="fas fa-plus-circle fa-fw me-2"></i> Nouvelle demande
+                                Nouvelle demande
                             </a>
                         </li>
 
                         <li class="sidebar-groupe">
-                            <i class="fas fa-search fa-fw me-1"></i> Consultation
+                            Consultation
                         </li>
                         <li>
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/demande/list}"
                                th:classappend="${currentUri == '/demande/list' and menuTypeDemande == '' ? 'active' : ''}">
-                                <i class="fas fa-layer-group fa-fw me-2"></i> Toutes les demandes
+                                Toutes les demandes
                             </a>
                         </li>
                         <li>
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/demande/list(typeDemande='STANDARD')}"
                                th:classappend="${currentUri == '/demande/list' and menuTypeDemande == 'STANDARD' ? 'active' : ''}">
-                                <i class="fas fa-archive fa-fw me-2"></i> Anciennes demandes
+                                Anciennes demandes
                             </a>
                         </li>
                     </ul>
@@ -171,7 +170,6 @@
         <div class="accordion-item bg-transparent border-0"
              sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','FINANCE','FINANCE_CONSULT')">
             <a class="nav-link text-white d-flex align-items-center sidebar-link"
-               style="padding: 1rem 1.25rem;"
                th:href="@{/demande/paiements-directs}"
                th:classappend="${currentUri == '/demande/paiements-directs' ? 'active' : ''}">
                 <i class="fas fa-money-check-alt me-3"></i> Paiements directs
@@ -193,7 +191,7 @@
                         aria-controls="collapseBL"
                         sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')"
                         th:classappend="${currentUri.contains('/bonlivraison') ? '' : 'collapsed'}">
-                    <i class="fas fa-clipboard-list me-3"></i> Bon de Livraison
+                    <i class="fas fa-clipboard-list me-3"></i> Bon de livraison
                 </button>
             </h2>
 
@@ -228,10 +226,9 @@
         </div>
 
         <!-- Bons de sortie : historique de toutes les sorties de stock (Moyens Généraux) -->
-        <!-- Dans l'accordéon : même retrait que les boutons voisins (padding Bootstrap 1rem 1.25rem) -->
+        <!-- Dans l'accordéon : même retrait que les boutons voisins (règle #sidebar .sidebar-link de datatables.css) -->
         <div class="accordion-item bg-transparent border-0" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')">
             <a class="nav-link text-white d-flex align-items-center sidebar-link"
-               style="padding: 1rem 1.25rem;"
                th:href="@{/bon-sortie/list}"
                th:classappend="${currentUri.startsWith('/bon-sortie') and !currentUri.startsWith('/bon-sortie/a-faire') ? 'active' : ''}">
                 <i class="fas fa-file-export me-3"></i> Bons de sortie
@@ -239,7 +236,6 @@
         </div>
         <div class="accordion-item bg-transparent border-0" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')">
             <a class="nav-link text-white d-flex align-items-center sidebar-link"
-               style="padding: 1rem 1.25rem;"
                th:href="@{/bon-sortie/a-faire}"
                th:classappend="${currentUri.startsWith('/bon-sortie/a-faire') ? 'active' : ''}">
                 <i class="fas fa-dolly me-3"></i> Bons de sortie à faire
@@ -374,7 +370,7 @@
                             <a class="nav-link text-white sidebar-sub" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')"
                                th:href="@{/fournisseur/add}"
                                th:classappend="${currentUri == '/fournisseur/add' ? 'active' : ''}">
-                                Ajouter un nouveau fournisseur
+                                Ajouter un fournisseur
                             </a>
                         </li>
                     </ul>
@@ -386,11 +382,99 @@
         <div class="accordion-item bg-transparent border-0"
              sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','FINANCE','FINANCE_CONSULT')">
             <a class="nav-link text-white d-flex align-items-center sidebar-link"
-               style="padding: 1rem 1.25rem;"
                th:href="@{/devise/devise-pages}"
                th:classappend="${currentUri == '/devise/devise-pages' ? 'active' : ''}">
                 <i class="fas fa-coins me-3"></i> Devise et cours
             </a>
+        </div>
+        </div>
+
+        <!-- ═══════════════════ MISSIONS : consultation pour tous, saisie par le RH MAKER ═══════════════════ -->
+        <div class="sidebar-groupe-menu groupe-missions">
+        <div class="sidebar-categorie"><span>Missions</span></div>
+        <div class="accordion-item bg-transparent border-0">
+            <h2 class="accordion-header">
+                <button class="accordion-button bg-transparent text-start text-white sidebar-button collapsed"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#collapseMission"
+                        aria-expanded="false"
+                        aria-controls="collapseMission"
+                        th:classappend="${currentUri.startsWith('/mission') ? '' : 'collapsed'}">
+                    <i class="fas fa-suitcase-rolling me-3"></i> Ordres de mission
+                </button>
+            </h2>
+            <div id="collapseMission"
+                 class="accordion-collapse collapse"
+                 data-bs-parent="#sidebarAccordion"
+                 th:classappend="${currentUri.startsWith('/mission') ? 'show' : ''}">
+                <div class="accordion-body p-0">
+                    <ul class="nav flex-column px-3">
+                        <li>
+                            <a class="nav-link text-white sidebar-sub"
+                               th:href="@{/mission/liste}"
+                               th:classappend="${currentUri.startsWith('/mission') and !currentUri.startsWith('/mission/saisie') ? 'active' : ''}">
+                                Mes missions
+                            </a>
+                        </li>
+                        <li sec:authorize="hasAnyRole('ADMIN','CONTROLEUR','SG','FINANCE') or (hasRole('RH') and (hasRole('CHECKER') or hasRole('MAKER')))">
+                            <a class="nav-link text-white sidebar-sub"
+                               th:href="@{/mission/liste(vue='a_traiter')}">
+                                Missions à traiter
+                            </a>
+                        </li>
+                        <li sec:authorize="hasRole('ADMIN') or (hasRole('RH') and hasRole('MAKER'))">
+                            <a class="nav-link text-white sidebar-sub"
+                               th:href="@{/mission/saisie}"
+                               th:classappend="${currentUri.startsWith('/mission/saisie') ? 'active' : ''}">
+                                Nouvelle mission
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        </div>
+
+        <!-- ═══════════════════ RESSOURCES HUMAINES : missions et per diem ═══════════════════ -->
+        <!-- RH consulte, RH + MAKER propose (barème, référentiels), RH + CHECKER (DRH) valide -->
+        <div class="sidebar-groupe-menu groupe-rh" sec:authorize="hasAnyRole('ADMIN','RH')">
+        <div class="sidebar-categorie"><span>Ressources humaines</span></div>
+        <div class="accordion-item bg-transparent border-0">
+            <h2 class="accordion-header">
+                <button class="accordion-button bg-transparent text-start text-white sidebar-button collapsed"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#collapsePerDiem"
+                        aria-expanded="false"
+                        aria-controls="collapsePerDiem"
+                        th:classappend="${currentUri.startsWith('/perdiem') ? '' : 'collapsed'}">
+                    <i class="fas fa-plane-departure me-3"></i> Missions et per diem
+                </button>
+            </h2>
+            <div id="collapsePerDiem"
+                 class="accordion-collapse collapse"
+                 data-bs-parent="#sidebarAccordion"
+                 th:classappend="${currentUri.startsWith('/perdiem') ? 'show' : ''}">
+                <div class="accordion-body p-0">
+                    <ul class="nav flex-column px-3">
+                        <li>
+                            <a class="nav-link text-white sidebar-sub"
+                               th:href="@{/perdiem/bareme}"
+                               th:classappend="${currentUri.startsWith('/perdiem/bareme') ? 'active' : ''}">
+                                Barème des per diem
+                            </a>
+                        </li>
+                        <li>
+                            <a class="nav-link text-white sidebar-sub"
+                               th:href="@{/perdiem/referentiels}"
+                               th:classappend="${currentUri.startsWith('/perdiem/referentiels') ? 'active' : ''}">
+                                Catégories et zones
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
         </div>
         </div>
 
@@ -483,25 +567,18 @@
                  th:classappend="${currentUri.contains('/user') ? 'show' : ''}">
                 <div class="accordion-body p-0">
                     <ul class="nav flex-column px-3">
-                        <li sec:authorize="hasRole('ADMIN') or (hasRole('IT') and hasRole('MAKER'))">
-                            <a class="nav-link text-white sidebar-sub"
-                               th:href="@{/user/add}"
-                               th:classappend="${currentUri == '/user/add' ? 'active' : ''}">
-                                <i class="fas fa-user-plus me-2"></i> Insérer un utilisateur
-                            </a>
-                        </li>
                         <li>
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/user/list}"
                                th:classappend="${currentUri == '/user/list' ? 'active' : ''}">
-                                <i class="fas fa-list me-2"></i> Liste des utilisateurs
+                                Liste des utilisateurs
                             </a>
                         </li>
                         <li>
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/user/demandes}"
                                th:classappend="${currentUri == '/user/demandes' ? 'active' : ''}">
-                                <i class="fas fa-user-check me-2"></i> Demandes de compte
+                                Demandes de compte
                             </a>
                         </li>
                     </ul>
@@ -533,7 +610,7 @@
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/admin/mail-config}"
                                th:classappend="${currentUri == '/admin/mail-config' ? 'active' : ''}">
-                                <i class="fas fa-lock me-2"></i> Mot de passe mail
+                                Mot de passe mail
                             </a>
                         </li>
                     </ul>
@@ -551,7 +628,7 @@
                  height="40" class="rounded-circle me-2">
             <img th:if="${#authentication.principal.pdp == null || #authentication.principal.pdp.thumbnail == '' }"
                  th:src="@{/img/avatar.png}" alt="Avatar" width="40" height="40" class="rounded-circle me-2">
-            <strong style="max-width: 200px; display: inline-block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+            <strong
                     class="sidebar-utilisateur-nom text-white"
                     th:text="${#authentication.principal.prenom + ' ' + #authentication.principal.nom}"></strong>
         </a>
@@ -593,7 +670,7 @@
                 if (mobile()) { fermer(); return; }
                 const reduit = html.classList.toggle("sidebar-reduit");
                 try { localStorage.setItem("sidebarReduit", reduit ? "1" : "0"); } catch (e) { /* non mémorisé */ }
-                // Les tableaux (DataTables) recalculent leur largeur
+                // Les graphiques (ECharts) recalculent leur largeur
                 setTimeout(() => window.dispatchEvent(new Event("resize")), 220);
             });
 

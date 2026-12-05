@@ -42,6 +42,13 @@
             <div class="card shadow-lg border-0">
                 <div class="card-body">
 
+                    <div class="alert alert-primary py-2 small">
+                        <i class="fas fa-id-badge me-1"></i>
+                        Identité, poste, direction, supérieur et statut viennent de l'application
+                        <strong>RH (afg-rh)</strong> : ils se modifient là-bas. Ici, seuls les
+                        <strong>rôles</strong> et les <strong>validateurs</strong> changent.
+                    </div>
+
                     <div class="alert alert-secondary py-2" th:if="${modification and compteInactif}">
                         <i class="fas fa-user-slash me-2"></i>Ce compte est <strong>inactif</strong> : il ne peut pas se connecter.
                     </div>
@@ -55,37 +62,30 @@
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label for="nom" class="form-label fw-bold required-field">Nom</label>
-                                <input type="text" class="form-control" id="nom" th:field="*{nom}"
-                                       placeholder="Ex : Rakoto" required minlength="2" maxlength="100"
-                                       autocomplete="off" autofocus>
+                                <input type="text" class="form-control" id="nom" th:field="*{nom}" readonly>
                                 <div class="invalid-feedback">Le nom est obligatoire (2 caractères minimum).</div>
                             </div>
 
                             <div class="col-md-4">
                                 <label for="prenom" class="form-label fw-bold required-field">Prénom</label>
-                                <input type="text" class="form-control" id="prenom" th:field="*{prenom}"
-                                       placeholder="Ex : Jean" required minlength="2" maxlength="100"
-                                       autocomplete="off">
+                                <input type="text" class="form-control" id="prenom" th:field="*{prenom}" readonly>
                                 <div class="invalid-feedback">Le prénom est obligatoire (2 caractères minimum).</div>
                             </div>
 
                             <div class="col-md-4">
                                 <label for="contact" class="form-label fw-bold">Contact</label>
-                                <input type="text" class="form-control" id="contact" th:field="*{contact}"
-                                       placeholder="Ex : +261 34 00 000 00" autocomplete="off">
+                                <input type="text" class="form-control" id="contact" th:field="*{contact}" readonly>
                             </div>
 
                             <div class="col-md-8">
                                 <label for="mail" class="form-label fw-bold required-field">Adresse e-mail</label>
                                 <div class="input-group has-validation">
                                     <span class="input-group-text"><i class="fas fa-envelope"></i></span>
-                                    <input type="email" class="form-control" id="mail" th:field="*{mail}"
-                                           placeholder="prenom.nom@afgbank.mg" required autocomplete="off">
+                                    <input type="email" class="form-control" id="mail" th:field="*{mail}" readonly>
                                     <div class="invalid-feedback" id="mailErreur">Adresse e-mail invalide.</div>
                                 </div>
                                 <div class="form-text" id="mailAide">
                                     <i class="fas fa-info-circle me-1"></i>Identifiant de connexion (compte Active Directory).
-                                    Proposée à partir du prénom et du nom : vérifiez-la.
                                 </div>
                             </div>
                         </div>
@@ -100,7 +100,7 @@
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label for="serviceId" class="form-label fw-bold">Service</label>
-                                <select class="select2" id="serviceId" th:field="*{serviceId}"
+                                <select class="select2" id="serviceId" th:field="*{serviceId}" disabled
                                         data-placeholder="Rechercher un service...">
                                     <option value=""></option>
                                     <option th:each="s : ${services}" th:value="${s.id}" th:text="${s.libelle}"></option>
@@ -109,7 +109,7 @@
 
                             <div class="col-md-4">
                                 <label for="posteId" class="form-label fw-bold">Poste</label>
-                                <select class="select2" id="posteId" th:field="*{posteId}"
+                                <select class="select2" id="posteId" th:field="*{posteId}" disabled
                                         data-placeholder="Rechercher un poste...">
                                     <option value=""></option>
                                     <option th:each="p : ${postes}" th:value="${p.id}" th:text="${p.poste}"></option>
@@ -118,7 +118,7 @@
 
                             <div class="col-md-4">
                                 <label for="superieurHierarchiqueId" class="form-label fw-bold">Supérieur hiérarchique</label>
-                                <select class="select2" id="superieurHierarchiqueId" th:field="*{superieurHierarchiqueId}"
+                                <select class="select2" id="superieurHierarchiqueId" th:field="*{superieurHierarchiqueId}" disabled
                                         data-placeholder="Rechercher un supérieur...">
                                     <option value=""></option>
                                     <option th:each="u : ${utilisateursActifs}" th:value="${u.id}"
@@ -126,7 +126,7 @@
                                             th:disabled="${modification and u.id == idUtilisateur}"></option>
                                     <option th:each="h : ${utilisateursHorsListe}" th:value="${h.id}" th:text="${h.libelle}"></option>
                                 </select>
-                                <div class="form-text">Laisser vide si aucun supérieur direct.</div>
+                                <div class="form-text">N+1 saisi dans afg-rh.</div>
                             </div>
                         </div>
                     </div>

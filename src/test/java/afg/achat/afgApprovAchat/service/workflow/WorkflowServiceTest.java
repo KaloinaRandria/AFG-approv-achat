@@ -102,7 +102,7 @@ class WorkflowServiceTest {
         demande.setStatut(StatutDemande.VALIDATION_N1);
         assertTrue(service.calculerDroits(demande, current, auth("ROLE_MOYENS_GENERAUX")).mg());
         demande.setStatut(StatutDemande.DECISION_CODEP);
-        assertTrue(service.calculerDroits(demande, current, auth("ROLE_MOYENS_GENERAUX")).codep());
+        assertTrue(service.calculerDroits(demande, current, auth("ROLE_MOYENS_GENERAUX", "ROLE_CHECKER")).codep());
         demande.setStatut(StatutDemande.VALIDATION_N2);
         assertTrue(service.calculerDroits(demande, current, auth("ROLE_CONTROLEUR")).controleur());
         demande.setStatut(StatutDemande.VALIDATION_N3);
@@ -238,7 +238,7 @@ class WorkflowServiceTest {
         Utilisateur controleur = utilisateur(40);
         when(utilisateurService.getUtilisateursByRole("CONTROLEUR")).thenReturn(List.of(controleur));
 
-        service.approuver(demande, current, auth("ROLE_MOYENS_GENERAUX"), cmd());
+        service.approuver(demande, current, auth("ROLE_MOYENS_GENERAUX", "ROLE_CHECKER"), cmd());
 
         verify(pieceJointeService).enregistrerPourCodep(any(), eq(demande), eq("PV_CODEP"));
         verify(demandeMereService).appliquerDecisionGlobale(demande, StatutDemande.VALIDATION_N2);
@@ -321,7 +321,8 @@ class WorkflowServiceTest {
     void fourniturePasseParLesMGPuisLeControleur() {
         demande.setTypeDemande(TypeDemande.FOURNITURE);
         demande.setStatut(StatutDemande.VALIDATION_N1);
-        when(modeTraitementService.getModeTraitementById(1)).thenReturn(new ModeTraitement());
+        // Le type de demande impose le mode de traitement (matériel → M.G. avec bon de commande)
+        when(modeTraitementService.getModeImpose(TypeDemande.FOURNITURE)).thenReturn(new ModeTraitement());
 
         service.approuver(demande, current, auth("ROLE_MOYENS_GENERAUX"),
                 new DecisionDemande("ok", null, "OPEX", null, "1", null, null));
@@ -358,7 +359,7 @@ class WorkflowServiceTest {
         demande.setTypeDemande(TypeDemande.FOURNITURE);
         demande.setStatut(StatutDemande.DECISION_CODEP);
 
-        service.approuver(demande, current, auth("ROLE_MOYENS_GENERAUX"), cmd());
+        service.approuver(demande, current, auth("ROLE_MOYENS_GENERAUX", "ROLE_CHECKER"), cmd());
 
         verify(demandeMereService).appliquerDecisionGlobale(demande, StatutDemande.VALIDATION_N2);
     }

@@ -18,6 +18,9 @@ import org.springframework.security.core.Authentication;
  * <p>Un rôle requis peut être composé : {@code "MOYENS_GENERAUX+CHECKER"} exige les deux rôles
  * (voir {@link #aRole}).</p>
  *
+ * <p>Le principe des quatre yeux (une autre personne que l'auteur valide) est défini une seule fois,
+ * ici : {@link #peutValiderDemandeDe}, {@link #respecteQuatreYeux}, {@link #estAuteur}.</p>
+ *
  * <p>Utilisable dans une annotation : {@code @PreAuthorize("T(afg.achat.afgApprovAchat.service.securite.Habilitations).peutCreer(authentication, 'IT')")}.</p>
  */
 public final class Habilitations {
@@ -31,6 +34,11 @@ public final class Habilitations {
     public static final String MG = "MOYENS_GENERAUX";
     /** Domaine Informatique (rôle métier) : gestion des utilisateurs. */
     public static final String IT = "IT";
+    /**
+     * Domaine Ressources humaines (rôle métier) : missions et per diem.
+     * RH seul consulte ; RH + MAKER saisit (barème, montant des missions) ; RH + CHECKER (DRH) valide.
+     */
+    public static final String RH = "RH";
 
     public static final String ADMIN = "ADMIN";
 
@@ -90,15 +98,40 @@ public final class Habilitations {
         return estAdmin(auth) || aRole(auth, roleChecker(domaine)) || aUnDe(auth, rolesEquivalents);
     }
 
+    // ── Principe des quatre yeux (maker / checker) ───────────────────────────
+    // Règle unique de l'application : ce qu'une personne a saisi ou soumis se valide par une autre.
+    // Les services décrivent seulement qui sont les auteurs de leur objet (créateur, soumetteur,
+    // compteur…) ; la comparaison des personnes et l'exception de l'administrateur sont ici.
+
+    /** Même compte (comparaison par identifiant) ; faux si l'un des deux est inconnu. */
+    public static boolean estLaMemePersonne(Utilisateur a, Utilisateur b) {
+        return a != null && b != null && a.getId() == b.getId();
+    }
+
+    /** La personne est l'un des auteurs indiqués. */
+    public static boolean estAuteur(Utilisateur personne, Utilisateur... auteurs) {
+        if (auteurs == null) return false;
+        for (Utilisateur a : auteurs) {
+            if (estLaMemePersonne(personne, a)) return true;
+        }
+        return false;
+    }
+
     /**
-     * Principe des quatre yeux : une demande se valide par une autre personne que son auteur,
-     * sauf pour l'administrateur.
+     * Quatre yeux seuls, sans contrôle de rôle : le valideur n'est aucun des auteurs, sauf pour
+     * l'administrateur. Un auteur inconnu ({@code null}) ne bloque pas.
+     */
+    public static boolean respecteQuatreYeux(Authentication auth, Utilisateur valideur, Utilisateur... auteurs) {
+        return estAdmin(auth) || !estAuteur(valideur, auteurs);
+    }
+
+    /**
+     * Valider ou rejeter ce que d'autres ont saisi dans le domaine : rôle de valideur du domaine
+     * ({@link #peutValider}) et quatre yeux ({@link #respecteQuatreYeux}).
      */
     public static boolean peutValiderDemandeDe(Authentication auth, String domaine,
-                                               Utilisateur auteur, Utilisateur valideur) {
-        if (!peutValider(auth, domaine)) return false;
-        if (estAdmin(auth)) return true;
-        return auteur == null || valideur == null || auteur.getId() != valideur.getId();
+                                               Utilisateur valideur, Utilisateur... auteurs) {
+        return peutValider(auth, domaine) && respecteQuatreYeux(auth, valideur, auteurs);
     }
 
     private static boolean aUnDe(Authentication auth, String... roles) {

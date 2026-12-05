@@ -19,7 +19,8 @@
 --
 -- N'affecte pas l'appli achat ni la base PROCESS_PREPROD actuelle : l'appli process continue
 -- de tourner sur son ancienne base jusqu'au déploiement de sa nouvelle version (phase 3).
--- En PREPROD, exécuter ensuite scriptSQL/reprise_process_preprod.sql (habilitations).
+-- En PREPROD, il a été suivi le 26/11/2026 de la reprise des habilitations de PROCESS_PREPROD
+-- (script ponctuel reprise_process_preprod.sql, supprimé depuis : voir l'historique Git).
 --
 -- Rejouable : tables et droits créés seulement s'ils n'existent pas.
 -- ═════════════════════════════════════════════════════════════════════════════

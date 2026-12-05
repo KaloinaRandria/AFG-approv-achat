@@ -1,6 +1,15 @@
 # Plan : demande de Per Diem et ordre de mission
 
-> Statut : **proposition**, rédigée le 26/11/2026. Les points marqués **[à confirmer]** reprennent
+> Statut : **proposition**, rédigée le 26/11/2026. Lots 0 et 1 codés le 26/11/2026
+> (scripts `scriptSQL/PROD/08_per_diem_bareme.sql` et `09_per_diem_bareme_initial.sql` ; exécutés en PREPROD le 26/11/2026 avec une correction ponctuelle (`per_diem_correction_preprod.sql`, supprimée le 02/12/2026, historique Git), schéma validé ; PROD non).
+> Lot 2 codé le 30/11/2026 (détail : `docs/plan-per-diem-lot2.md` ; script `10_per_diem_missions.sql` exécuté en PREPROD le 30/11/2026).
+> Lots 3 et 4 codés le 30/11/2026 : circuit DRH → CG → S.G. (`MissionWorkflowService`, `validation_mission`,
+> écran « Missions à valider », mails) et ordre de mission numéroté imprimable / PDF (`mission/ordre-mission.html`) ;
+> script `11_per_diem_circuit_ordre_mission.sql` exécuté en PREPROD le 30/11/2026, schéma validé.
+> Lot 5 codé le 30/11/2026 (détail : `docs/plan-per-diem-lot5.md`) : paiement de l'avance par la Finance,
+> décompte de retour (complément / reversement validé par le DRH), annulation, liste « Missions à traiter »,
+> frise du circuit sur la fiche ; script `12_per_diem_paiement_regularisation.sql` exécuté en PREPROD le 30/11/2026, schéma validé.
+> Les points marqués **[à confirmer]** reprennent
 > les questions ouvertes du §9 ; la valeur indiquée est la recommandation retenue par défaut.
 > Modèle de référence : ordre de mission n° 093/26 (mission à Tuléar, 25 au 27/10/2026).
 
@@ -8,9 +17,10 @@
 
 Gérer dans l'application, de bout en bout, une mission d'un collaborateur :
 
-1. saisie de la mission (missionnaire, destination, objet, itinéraire, transport) ;
-2. calcul du per diem à partir d'un **barème** et du **nombre de jours / nuitées** ;
-3. circuit de validation **RH → DRH → Contrôleur de gestion → S.G.** ;
+1. saisie de la mission par le **RH MAKER** (missionnaire, destination, objet, itinéraire, transport) ;
+   le collaborateur ne saisit rien, il consulte ses missions ;
+2. calcul du per diem à partir d'un **barème** et du **nombre de jours** (taux journalier ; l'hébergement est payé par la banque) ;
+3. circuit de validation **RH MAKER (saisie) → RH CHECKER (DRH) → Contrôleur de gestion → S.G.** ;
 4. émission de l'**ordre de mission** numéroté `NNN/AA` (ex. `093/26`), imprimable ;
 5. paiement du per diem par la Finance, puis régularisation au retour.
 
@@ -24,7 +34,7 @@ N+1 → Moyens Généraux → Contrôleur → D.F.C. → S.G., que `TypeDemande`
 
 - d'étapes absentes du circuit achat (RH, DRH) ;
 - d'une étape où l'on **saisit** une donnée (le montant), pas seulement où l'on approuve ;
-- de données propres (itinéraire, nuitées, barème, numéro d'OM) sans rapport avec `DemandeMere`
+- de données propres (itinéraire, nombre de jours, barème, numéro d'OM) sans rapport avec `DemandeMere`
   (articles, bon de commande, stock).
 
 On crée donc un module `perdiem` avec ses propres entités et son propre enum d'étapes,
@@ -56,9 +66,9 @@ du rôle métier, l'action vient de MAKER / CHECKER.
 
 | Rôles portés | Profil | Peut |
 |---|---|---|
-| (aucun rôle particulier) | Collaborateur / demandeur | créer une mission pour lui-même, suivre ses missions |
-| `RH` + `MAKER` | Gestionnaire RH | créer une mission pour un tiers, appliquer le barème, saisir / ajuster le per diem, gérer le barème (proposition) |
-| `RH` + `CHECKER` | DRH | valider ou refuser, valider les modifications du barème |
+| (aucun rôle particulier) | Collaborateur / missionnaire | consulter ses missions ; **ne saisit rien** |
+| `RH` + `MAKER` | Gestionnaire RH | **seul à saisir** : crée la mission (pour tout collaborateur), applique le barème, ajuste le per diem, soumet au DRH, corrige une mission renvoyée ; propose les taux du barème |
+| `RH` + `CHECKER` | DRH | valider, refuser ou renvoyer au RH MAKER ; valider les modifications du barème |
 | `CONTROLEUR` | Contrôleur de gestion | valider (contrôle budgétaire), refuser |
 | `SG` | Secrétaire Général | valider (émission de l'OM), refuser |
 | `FINANCE` | Finance | marquer l'avance et le solde comme payés |
@@ -67,36 +77,37 @@ du rôle métier, l'action vient de MAKER / CHECKER.
 Règles maker / checker : le DRH qui valide ne peut pas être la personne qui a saisi le montant,
 ni le missionnaire lui-même (même contrôle que pour `DemandeCompte`).
 
-Script : `scriptSQL/ajout_role_rh.sql` (insère `RH` dans `role`, rejouable), puis
-`scriptSQL/PROD/0x_role_rh.sql`.
+Script : le rôle `RH` est inséré par `scriptSQL/PROD/08_per_diem_bareme.sql` (rejouable).
 
 ## 4. Circuit de validation
 
+Le collaborateur ne saisit rien et ne valide rien : il n'y a ni étape « demandeur » ni étape N+1.
+
 ```
-BROUILLON ─▶ SOUMISE ─▶ [N+1] ─▶ SAISIE_RH ─▶ VALIDATION_DRH ─▶ VALIDATION_CG ─▶ VALIDATION_SG ─▶ EMISE
-   │            demandeur  (opt.)   RH MAKER      RH CHECKER        CONTROLEUR        SG              │
-   │                                                                                                   ▼
-   └────────────── REFUSEE (à toute étape, commentaire obligatoire) ◀──────────────     PAYEE ─▶ CLOTUREE
-                                                                                      (Finance)  (régularisation)
+BROUILLON ─▶ VALIDATION_DRH ─▶ VALIDATION_CG ─▶ VALIDATION_SG ─▶ EMISE ─▶ PAYEE ─▶ CLOTUREE
+ RH MAKER      RH CHECKER         CONTROLEUR          SG                  Finance   (régularisation)
+ (saisie)        │
+    ▲            │ renvoi pour correction
+    └────────────┘
+REFUSEE : à toute étape de validation (DRH, CG, S.G.), commentaire obligatoire
 ```
 
 | Étape | Qui agit | Action | Suivante |
 |---|---|---|---|
-| `BROUILLON` | demandeur | saisit, modifie, soumet | `SOUMISE` |
-| `SOUMISE` | N+1 du missionnaire **[à confirmer : étape N+1 oui/non]** | approuve / refuse | `SAISIE_RH` |
-| `SAISIE_RH` | RH MAKER | applique le barème, ajuste, renvoie au demandeur pour correction ou transmet | `VALIDATION_DRH` |
-| `VALIDATION_DRH` | RH CHECKER | approuve / refuse / **renvoie au RH MAKER** | `VALIDATION_CG` |
-| `VALIDATION_CG` | CONTROLEUR | contrôle budget, approuve / refuse | `VALIDATION_SG` |
+| `BROUILLON` | RH MAKER | saisit la mission, applique le barème, ajuste le per diem (motif obligatoire), soumet | `VALIDATION_DRH` |
+| `VALIDATION_DRH` | RH CHECKER (DRH) | approuve / refuse / **renvoie au RH MAKER** | `VALIDATION_CG` |
+| `VALIDATION_CG` | CONTROLEUR | contrôle budgétaire (imputation), approuve / refuse | `VALIDATION_SG` |
 | `VALIDATION_SG` | SG | approuve / refuse | `EMISE` (numéro attribué, OM imprimable) |
 | `EMISE` | Finance | paie l'avance | `PAYEE` |
 | `PAYEE` | RH MAKER | saisit le décompte réel au retour (cf. §7) | `CLOTUREE` |
 
-- « Renvoyer » (DRH → RH MAKER, RH MAKER → demandeur) n'est pas un refus : la mission revient à
-  l'étape précédente avec un commentaire, comme une correction.
+- « Renvoyer » (DRH → RH MAKER) n'est pas un refus : la mission revient en `BROUILLON` avec un
+  commentaire, le RH MAKER la corrige et la soumet de nouveau.
+- Quatre yeux : le DRH ne valide ni une mission qu'il a saisie, ni sa propre mission (missionnaire).
 - Chaque action crée une ligne `validation_mission` (étape, décision, acteur, date, commentaire) :
   c'est l'historique affiché sur la fiche.
-- Mail au(x) acteur(s) de l'étape suivante, et au demandeur à l'émission / au refus
-  (`EmailSenderService` + gabarits Thymeleaf dans `templates/email`).
+- Mail au(x) acteur(s) de l'étape suivante, au RH MAKER en cas de renvoi, et au missionnaire à
+  l'émission / au refus (`EmailSenderService` + gabarits Thymeleaf dans `templates/email`).
 
 ## 5. Modèle de données
 
@@ -110,7 +121,7 @@ BROUILLON ─▶ SOUMISE ─▶ [N+1] ─▶ SAISIE_RH ─▶ VALIDATION_DRH ─
 | `id_missionnaire` | FK `utilisateur` | |
 | `fonction_missionnaire` | varchar | **copiée** à la création (le poste peut changer ensuite ; l'OM doit rester fidèle) |
 | `id_categorie_personnel` | FK `categorie_personnel` | déduite du poste, modifiable par le RH |
-| `id_demandeur` | FK `utilisateur` | qui a saisi (lui-même ou un RH) |
+| `id_saisi_par` | FK `utilisateur` | le RH MAKER qui a saisi la mission |
 | `ville_depart` | varchar | défaut « Antananarivo » |
 | `destination` | varchar | ex. « TULEAR, MADAGASCAR » |
 | `id_zone` | FK `zone_mission` | détermine la ligne du barème |
@@ -118,8 +129,7 @@ BROUILLON ─▶ SOUMISE ─▶ [N+1] ─▶ SAISIE_RH ─▶ VALIDATION_DRH ─
 | `date_depart_aller` / `date_arrivee_aller` | date (+ heure optionnelle) | |
 | `date_depart_retour` / `date_arrivee_retour` | date (+ heure optionnelle) | |
 | `id_transport` | FK `transport` | avion, voiture de service, taxi-brousse… (table existante) |
-| `hebergement_pris_en_charge` | boolean | hôtel réservé et payé par AFG → pas d'indemnité d'hébergement |
-| `nb_jours` / `nb_nuitees` | int | calculés, figés à la saisie RH, ajustables |
+| `nb_jours` | int | calculé, figé à la soumission au DRH, ajustable par le RH MAKER (cf. §5.4) |
 | `montant_per_diem` | numeric | total figé (somme des lignes §5.4) |
 | `id_devise` | FK `devise` | MGA par défaut |
 | `id_centre_budgetaire` / ligne budgétaire | FK | imputation, contrôlée par le CG |
@@ -132,11 +142,9 @@ BROUILLON ─▶ SOUMISE ─▶ [N+1] ─▶ SAISIE_RH ─▶ VALIDATION_DRH ─
 | Colonne | Remarque |
 |---|---|
 | `id_bareme` | PK |
-| `id_categorie_personnel` | Directeur, Cadre, Agent… |
-| `id_zone` | Antananarivo, chef-lieu de province, autre ville, étranger (Afrique, Europe…) |
-| `type_indemnite` | `REPAS`, `HEBERGEMENT`, `FORFAIT_JOURNALIER`, `DEPLACEMENT_LOCAL` |
-| `unite` | `JOUR` ou `NUITEE` |
-| `montant`, `id_devise` | |
+| `id_categorie_personnel` | DG / DGA / SG, Cadre supérieur (CODIR), Cadre moyen, Non cadre |
+| `id_zone` | Madagascar, Afrique, Hors Afrique (y c. Afrique du Nord, océan Indien, Afrique du Sud) |
+| `montant`, `id_devise` | **par jour** : repas + déplacements locaux (l'hébergement est payé par la banque) |
 | `date_effet`, `date_fin` | `date_fin` null = en vigueur |
 | `statut` | `PROPOSE` → `VALIDE` (RH MAKER propose, DRH valide) |
 
@@ -145,8 +153,22 @@ jamais une ligne validée ; on la clôt (`date_fin`) et on en crée une nouvelle
 déjà calculées gardent leur montant (§5.4).
 
 Tables de référence : `categorie_personnel` (code, libellé, ordre, actif) et `zone_mission`
-(code, libellé, pays, actif). Lien `poste → categorie_personnel` pour proposer la catégorie
-automatiquement.
+(code, libellé, étranger, ordre, actif). Lien `poste → categorie_personnel` pour proposer la
+catégorie automatiquement (lot 2).
+
+Barème en vigueur (grille DRH, chargée par `scriptSQL/PROD/09_per_diem_bareme_initial.sql`,
+date d'effet 01/01/2026) :
+
+| Catégorie | Madagascar | Afrique | Hors Afrique |
+|---|---|---|---|
+| DG / DGA / SG | 180 000 MGA | 90 000 XOF (≈ 137,20 €) | 110 000 XOF (≈ 167,69 €) |
+| Cadre supérieur (CODIR) | 150 000 MGA | 75 000 XOF (≈ 114,34 €) | 90 000 XOF (≈ 137,20 €) |
+| Cadre moyen (chef de service ou de département) | 150 000 MGA | 60 000 XOF (≈ 91,47 €) | 80 000 XOF (≈ 121,96 €) |
+| Non cadre | 110 000 MGA | 50 000 XOF (≈ 76,22 €) | 75 000 XOF (≈ 114,34 €) |
+
+À Madagascar, la grille ne distingue que « Cadres » : même taux pour CODIR et cadre moyen.
+À l'étranger, le taux est enregistré en franc CFA ; l'écran affiche la contre-valeur en euro
+(parité fixe 655,957) au cours enregistré des devises.
 
 ### 5.3 `mission_etape` (itinéraire multi-villes, optionnel en V1)
 
@@ -154,16 +176,16 @@ Une ligne par tronçon (ville départ, ville arrivée, date, transport). En V1, 
 de `mission` suffisent pour le modèle 093/26 ; la table permet ensuite Tana → Tuléar →
 Fianarantsoa → Tana sans changer le reste.
 
-### 5.4 `mission_ligne_per_diem` (détail figé du calcul)
+### 5.4 Calcul figé sur la mission
+
+Un seul taux par jour : pas de table de lignes, le détail tient dans `mission`.
 
 | Colonne | Remarque |
 |---|---|
-| `id_mission` | |
-| `type_indemnite`, `unite` | copiés du barème |
-| `quantite` | nb de jours ou de nuitées |
-| `montant_unitaire` | **copié** du barème au moment du calcul |
-| `id_bareme` | traçabilité de la ligne d'origine |
-| `montant` | quantité × montant unitaire |
+| `id_bareme_per_diem` | traçabilité du taux appliqué |
+| `taux_journalier`, `id_devise` | **copiés** du barème au moment du calcul |
+| `nb_jours` | calculé (§6.1), ajustable |
+| `montant_per_diem` | nb de jours × taux journalier |
 | `ajuste` / `motif_ajustement` | si le RH MAKER a modifié la valeur proposée |
 
 ### 5.5 Autres tables
@@ -177,21 +199,20 @@ Fianarantsoa → Tana sans changer le reste.
 
 ## 6. Calculs
 
-### 6.1 Jours et nuitées
+### 6.1 Nombre de jours
 
 - `nb_jours = date_arrivee_retour − date_depart_aller + 1`
-- `nb_nuitees = date_arrivee_retour − date_depart_aller` (0 pour un aller-retour dans la journée)
-- Exemple 093/26 : départ 25/10, retour 27/10 → **3 jours, 2 nuitées**.
-- Option **[à confirmer]** : demi-journée selon les heures de départ / retour (ex. départ après
-  14 h → pas de repas du midi le premier jour). Non retenu en V1 sauf si la note RH le prévoit.
+- Exemple 093/26 : départ 25/10, retour 27/10 → **3 jours**.
+- Option **[à confirmer]** : demi-journée selon les heures de départ / retour. Non retenu en V1
+  sauf si la note RH le prévoit.
 
 ### 6.2 Montant
 
-Pour chaque ligne du barème applicable (catégorie × zone × date de départ) :
-`montant = quantité (jours ou nuitées) × montant unitaire`.
-Si `hebergement_pris_en_charge = true`, la ligne `HEBERGEMENT` est omise.
-Le total est la somme des lignes ; le RH MAKER peut ajuster une ligne avec un motif obligatoire,
-visible du DRH.
+Taux applicable : celui de la catégorie et de la zone de la mission, à la date de départ.
+`montant_per_diem = nb_jours × taux journalier`, dans la devise du barème (MGA à Madagascar,
+XOF à l'étranger, avec la contre-valeur en euro). L'hébergement est payé directement par la
+banque et ne fait pas partie du per diem. Le RH MAKER peut ajuster le nombre de jours ou le
+montant avec un motif obligatoire, visible du DRH.
 
 ### 6.3 Numéro d'ordre de mission
 
@@ -199,6 +220,8 @@ visible du DRH.
   mission est refusée.
 - Format `String.format("%03d/%02d", sequence, annee % 100)` → `093/26`. Repart à 001 au 1er janvier
   (année de la date de validation S.G.).
+- Décision du 30/11/2026 : la numérotation de l'application **repart à 001** (`001/26`), sans
+  reprendre la numérotation papier (ex. 093/26) ; `compteur_ordre_mission` démarre vide.
 
 ### 6.4 Paiement
 
@@ -226,26 +249,27 @@ Une mission **annulée avant le départ** passe à `ANNULEE` ; son numéro d'OM 
 
 | Écran | Accès | Contenu |
 |---|---|---|
-| Mes missions | tous | liste + bouton « Nouvelle mission » |
-| Saisie mission | demandeur, RH MAKER | missionnaire (lui-même ou, pour le RH, recherche), destination, zone, objet, 4 dates, transport, hébergement pris en charge, imputation |
+| Mes missions | tous | liste ; bouton « Nouvelle mission » pour le RH MAKER |
+| Saisie mission | RH MAKER | missionnaire (recherche), destination, zone, objet, 4 dates, transport, imputation |
 | Fiche mission | acteurs + missionnaire | données, détail du calcul, frise du circuit, historique, pièces jointes, boutons de l'étape en cours |
-| Missions à traiter | RH, DRH, CG, SG, Finance | missions en attente de l'utilisateur connecté (badge dans le menu) |
-| Ordre de mission (impression) | tous, une fois `EMISE` | reproduction du modèle 093/26 : logo, « Antananarivo, le … », cadre « ORDRE DE MISSION N° … », civilité + nom + fonction, destination, objet, 4 dates, transport, mentions, signataire S.G., pied de page légal ; `@media print`, bouton Imprimer (comme le bon de commande) |
-| Barème | RH (consultation), RH MAKER (proposition), RH CHECKER (validation) | grille catégorie × zone × type, historique des versions |
+| Missions à valider | DRH, CG, SG (Finance au lot 5) | missions en attente d'une décision de l'utilisateur connecté (`/mission/liste?vue=a_traiter`) ; sur la fiche : approuver, refuser, renvoyer au RH (DRH), imputation budgétaire (CG), historique du circuit |
+| Ordre de mission (impression) | acteurs + missionnaire, une fois `EMISE` | reproduction du modèle 093/26 (`/mission/{id}/ordre-mission`) : logo, « Antananarivo, le … » (date de validation S.G.), cadre « ORDRE DE MISSION N° … », civilité + nom + fonction, destination, objet, 4 dates, transport, mentions, signataire S.G., pied de page légal ; page A4, bouton « Imprimer / Enregistrer en PDF » |
+| Barème | RH (consultation), RH MAKER (proposition), RH CHECKER (validation) | grille catégorie × zone (taux par jour, contre-valeur €), historique des versions |
 | Référentiels | RH MAKER | catégories de personnel, zones, lien poste → catégorie |
 | Tableau de bord RH | RH, CG, SG | missions en cours, coût par direction / mois / zone |
 
-**Signature de l'OM [à confirmer]** : par défaut, nom du S.G. + mention « Validé électroniquement le
-… » + QR code renvoyant à la fiche (vérification d'authenticité). Une signature / un cachet scanné
-reste possible (image stockée, affichée seulement quand le statut est `EMISE`).
+**Signature de l'OM [à confirmer]** : codé au lot 4 : nom du S.G. qui a validé + mention « Validé
+électroniquement le … » + « Secrétaire Général ». Restent possibles : QR code renvoyant à la fiche
+(vérification d'authenticité), signature / cachet scanné (image stockée, affichée seulement quand le
+statut est `EMISE`).
 
 ## 9. Questions ouvertes
 
 | # | Question | Défaut retenu dans ce plan |
 |---|---|---|
 | Q1 | Appli achat ou AFG-process ? | Appli achat |
-| Q2 | Qui crée la mission ? | Le missionnaire **et** le RH MAKER (pour un tiers) |
-| Q3 | Validation du N+1 avant le RH ? | Oui (étape `SOUMISE`), désactivable |
+| Q2 | Qui crée la mission ? | **Le RH MAKER seulement** (décision du 30/11/2026) |
+| Q3 | Validation du N+1 avant le RH ? | **Non** (décision du 30/11/2026) : circuit RH MAKER → DRH → CG → S.G. |
 | Q4 | Quand attribuer le numéro d'OM ? | À la validation S.G. |
 | Q5 | Grille du barème (catégories × zones × montants) | À fournir par la DRH |
 | Q6 | Signature de l'OM | Mention électronique + QR code |
@@ -258,7 +282,7 @@ reste possible (image stockée, affichée seulement quand le statut est `EMISE`)
 
 - date de retour ≥ date de départ ; dates cohérentes entre aller et retour ;
 - pas de chevauchement avec une autre mission non refusée du même missionnaire ;
-- une ligne de barème `VALIDE` doit exister pour la catégorie, la zone et la date, sinon saisie RH bloquée avec un message clair ;
+- un per diem calculé (taux `VALIDE` pour la catégorie, la zone et la date de départ) est exigé pour soumettre au DRH, sinon soumission bloquée avec un message clair ;
 - séparation des tâches : le DRH ne valide ni sa propre mission, ni un montant qu'il a lui-même saisi ;
 - le CG voit le disponible de la ligne budgétaire imputée (si l'information existe déjà côté achat).
 
@@ -268,14 +292,14 @@ reste possible (image stockée, affichée seulement quand le statut est `EMISE`)
 |---|---|---|
 | **0** | Rôle `RH` (script rejouable + PROD), menu « Missions » visible selon les rôles | un utilisateur RH voit le menu |
 | **1** | Référentiels : `categorie_personnel`, `zone_mission`, `bareme_per_diem` versionné + écrans barème (maker / checker) | barème saisi et validé en PREPROD |
-| **2** | `mission` + saisie + brouillon / soumission + calcul jours / nuitées / montant (`mission_ligne_per_diem`) | une mission calculée comme l'exemple 093/26 |
-| **3** | Circuit `EtapeMission` + `validation_mission` + écrans « à traiter » + mails | une mission va de la soumission à `EMISE` |
+| **2** | `mission` + saisie par le RH MAKER + brouillon / soumission au DRH + calcul jours × taux journalier (figé sur la mission) | une mission calculée comme l'exemple 093/26, soumise au DRH |
+| **3** | Validations DRH → CG → S.G. (`validation_mission`, renvoi au RH MAKER, refus) + écrans « à traiter » + mails | une mission va de la soumission à `EMISE` |
 | **4** | Numérotation `compteur_ordre_mission` + gabarit d'impression de l'OM (modèle fourni) | OM `001/26` imprimé, conforme au modèle |
 | **5** | Paiement (avance) par la Finance + régularisation au retour + annulation | mission `CLOTUREE` |
 | **6** | Tableau de bord RH, itinéraire multi-villes, missions groupées | — |
 
-Pour chaque lot touchant la base : script SQL dans `scriptSQL/` (PREPROD) et `scriptSQL/PROD/`
-(numéroté), à cause de `ddl-auto=validate` ; ajout des nouvelles entités à `SchemaValidationTest`.
+Pour chaque lot touchant la base : script SQL numéroté dans `scriptSQL/PROD/`
+(base de dev, puis PREPROD, puis PROD), à cause de `ddl-auto=validate` ; ajout des nouvelles entités à `SchemaValidationTest`.
 
 ## 12. Hors périmètre (V1)
 

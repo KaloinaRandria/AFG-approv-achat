@@ -2,6 +2,10 @@
 
 > Statut : décisions validées ; phase 0 commitée, phases 1 et 2 exécutées en PREPROD le 26/11/2026 (PROD : non). Rédigé le 26/11/2026 à partir de l'état des deux dépôts
 > (achat : `fb8a0d7`, process : `ffc6c8b`).
+>
+> **Suite (01/12/2026)** : le référentiel passe sous la responsabilité d'afg-rh (décision D1 de
+> `afg-rh/docs/plan-centralisation-referentiel.md`) ; la décision D1 ci-dessous (achat seule à
+> écrire) est remplacée à partir de la phase 4 de ce plan.
 
 ## 1. Objectif
 
@@ -133,8 +137,8 @@ FK à réécrire vers les nouveaux identifiants : `evaluation.id_utilisateur`,
    dans `public` ou `process` après le déplacement, ou tenter de modifier les tables du référentiel.
    Conséquence : toute nouvelle entité ou colonne a désormais son script SQL, exécuté avant le
    déploiement. Vérification sans démarrer l'appli : test `SchemaValidationTest` (voir plus bas).
-3. **Logins PostgreSQL dédiés** : script `scriptSQL/PROD/05_login_applicatif.sql` (copie dans
-   `AFG-process/scriptSQL/login_applicatif.sql`), à exécuter par `postgres` sur chaque base. Le login
+3. **Logins PostgreSQL dédiés** : script `scriptSQL/PROD/05_login_applicatif.sql` (sa copie
+   `AFG-process/scriptSQL/login_applicatif.sql` a été supprimée le 02/12/2026 : le login process est créé par `07`), à exécuter par `postgres` sur chaque base. Le login
    est nommé d'après la base (`achat_approv_preprod_app`, `achat_approv_prod_app`,
    `process_preprod_app`…) car **PREPROD et PROD sont sur le même serveur** et toutes les applis du
    serveur (achat, process, RH, Intranet…) utilisent aujourd'hui le seul compte `postgres`,
@@ -250,7 +254,7 @@ Deux scripts, par `postgres`, sur la base commune :
    de passe), lui donne lecture / écriture sur `process`, **lecture seule** sur `referentiel`, rien
    sur `public`, et `search_path = process, referentiel` pour ce login dans cette base. Contrôles en
    fin de script.
-2. [`scriptSQL/reprise_process_preprod.sql`](../scriptSQL/reprise_process_preprod.sql) — PREPROD
+2. `scriptSQL/reprise_process_preprod.sql` (supprimé le 02/12/2026 après usage, historique Git) — PREPROD
    seulement (hors dossier PROD) : rôles, 11 attributions, 2 demandes. S'arrête si un mail est
    introuvable dans le référentiel.
 
@@ -275,7 +279,7 @@ d'ici là ne serait pas repris : refaire le relevé juste avant la bascule.
 | `UtilisateurService.appliquerRoles` | remplace `appliquer` : ne touche qu'aux rôles |
 | `UtilisateurController`, écrans utilisateurs | plus de page « Demande de création » (`/user/add` renvoie vers la liste avec un message) ; formulaire de demande de rôles avec l'identité en lecture seule ; bandeau « les comptes se gèrent dans l'appli achat » |
 | `DirectionController` / `DirectionService` / écran Directions | lecture seule (D3) : plus d'enregistrement ni de renommage de dossier |
-| `scriptSQL/init_utilisateur_admin.sql`, `init_roles_it.sql` | n'insèrent plus d'utilisateur : ils donnent des rôles à des collaborateurs existants du référentiel |
+| `scriptSQL/PROD/01_init_utilisateur_admin.sql`, `02_init_roles_it.sql` (dépôt AFG-process) | n'insèrent plus d'utilisateur : ils donnent des rôles à des collaborateurs existants du référentiel |
 
 Si une direction est renommée dans l'appli achat, les PDF déjà déposés restent lisibles (chemin
 complet enregistré sur chaque procédure) ; les nouveaux iront dans un dossier au nouveau code.

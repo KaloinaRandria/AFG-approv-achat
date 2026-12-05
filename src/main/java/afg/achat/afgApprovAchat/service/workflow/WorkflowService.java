@@ -88,7 +88,7 @@ public class WorkflowService {
         int statut = demande.getStatut();
 
         boolean estNPlus1 = demandeurId != null
-                && !demandeurId.equals(current.getId())
+                && !afg.achat.afgApprovAchat.service.securite.Habilitations.estAuteur(current, demande.getDemandeur())
                 && utilisateurService.getIdsUtilisateurVisible(current.getId()).contains(demandeurId);
         boolean estValidateurAssigne = demandeurId != null
                 && utilisateurService.getIdsUtilisateursAValider(current.getId()).contains(demandeurId);

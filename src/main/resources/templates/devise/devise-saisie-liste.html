@@ -9,47 +9,7 @@
     <th:block th:insert="~{fragment/font :: font}"></th:block>
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
     <meta name="context-path" th:content="@{/}"/>
-    <style>
-        .fx-kpi { background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: var(--ui-radius);
-                  box-shadow: var(--ui-shadow); padding: 16px 18px; height: 100%; display: flex; gap: 14px; align-items: center; }
-        .fx-kpi-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex: none;
-                       background: rgba(0, 18, 159, .08); color: var(--ui-brand-2); }
-        .fx-kpi-icon.warn { background: rgba(255, 159, 28, .14); color: #b86e00; }
-        .fx-kpi-icon.ok { background: rgba(25, 135, 84, .12); color: #198754; }
-        .fx-kpi-label { font-size: .78rem; color: var(--ui-muted); text-transform: uppercase; letter-spacing: .04em; }
-        .fx-kpi-value { font-size: 1.25rem; font-weight: 800; color: var(--ui-ink); line-height: 1.2; }
-
-        .fx-card { background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: var(--ui-radius);
-                   box-shadow: var(--ui-shadow); padding: 18px; height: 100%; display: flex; flex-direction: column;
-                   transition: box-shadow .15s ease, transform .15s ease; }
-        .fx-card:hover { box-shadow: var(--ui-shadow-h); transform: translateY(-1px); }
-        .fx-card.is-stale { border-color: rgba(255, 159, 28, .55); }
-        .fx-code { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; flex: none;
-                   background: linear-gradient(135deg, var(--ui-brand), var(--ui-brand-2)); color: #fff;
-                   font-weight: 800; font-size: .8rem; letter-spacing: .03em; }
-        .fx-name { font-weight: 700; color: var(--ui-ink); line-height: 1.2; }
-        .fx-rate { font-size: 1.6rem; font-weight: 800; color: var(--ui-ink); letter-spacing: -.02em;
-                   font-variant-numeric: tabular-nums; margin: 14px 0 2px; }
-        .fx-rate small { font-size: .85rem; font-weight: 600; color: var(--ui-muted); }
-        .fx-inverse { font-size: .82rem; color: var(--ui-ink-2); font-variant-numeric: tabular-nums; }
-        .fx-foot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--ui-line-2);
-                   display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .fx-pill { font-size: .72rem; font-weight: 700; border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
-        .fx-pill.ok { background: rgba(25, 135, 84, .12); color: #146c43; }
-        .fx-pill.warn { background: rgba(255, 159, 28, .16); color: #995c00; }
-
-        .fx-convert-result { font-size: 1.5rem; font-weight: 800; color: var(--ui-ink); font-variant-numeric: tabular-nums;
-                             word-break: break-word; }
-        .fx-swap { width: 38px; height: 38px; border-radius: 50%; padding: 0; }
-
-        .fx-up { color: #198754; }
-        .fx-down { color: #dc3545; }
-        .fx-hist td { font-variant-numeric: tabular-nums; }
-        .fx-indicatif-box { border: 1px dashed var(--ui-input); border-radius: var(--ui-radius-s); padding: 10px 12px;
-                            font-size: .85rem; display: flex; justify-content: space-between; align-items: center;
-                            gap: 10px; flex-wrap: wrap; }
-        .fx-indicatif-box .valeur { font-weight: 800; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/devise/devise-saisie-liste.css}"/>
 </head>
 <body>
 <div th:replace="~{fragment/sidebar :: sidebar}"></div>
@@ -129,7 +89,7 @@
                 <div class="card shadow-lg border-0">
                     <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                         <h5 class="mb-0 fw-bold">Cours en vigueur</h5>
-                        <div class="input-group input-group-sm" style="max-width: 260px;"
+                        <div class="input-group input-group-sm devise-recherche"
                              th:if="${#lists.size(devisesEtrangeres) > 3}">
                             <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
                             <input type="search" class="form-control" id="rechercheDevise"
@@ -231,7 +191,7 @@
                             </div>
                         </div>
 
-                        <div class="p-3 rounded-3" style="background: var(--ui-plane);">
+                        <div class="p-3 rounded-3 fond-plan">
                             <div class="small text-muted mb-1">Contre-valeur</div>
                             <div class="fx-convert-result" id="convResultat">—</div>
                             <div class="small text-muted mt-1" id="convTaux"></div>
@@ -312,8 +272,7 @@
                 </div>
                 <div class="modal-body">
                     <input type="hidden" id="edit-id" name="idDevise">
-                    <div class="d-flex justify-content-between align-items-center p-3 rounded-3 mb-3"
-                         style="background: var(--ui-plane);">
+                    <div class="d-flex justify-content-between align-items-center p-3 rounded-3 mb-3 fond-plan">
                         <div>
                             <div class="small text-muted">Cours actuel</div>
                             <div class="fw-bold" id="edit-actuel">—</div>

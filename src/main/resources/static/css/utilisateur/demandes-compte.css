@@ -1,0 +1,6 @@
+.dc-carte { border: 1px solid var(--ui-line, #e6e9f0); border-radius: 12px; background: #fff; }
+.dc-carte + .dc-carte { margin-top: 12px; }
+.dc-type { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.dc-avant { color: #b42318; text-decoration: line-through; }
+.dc-apres { color: #067647; font-weight: 600; }
+.dc-vide { color: var(--ui-muted, #8a92a6); font-style: italic; }

@@ -8,6 +8,7 @@
     <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
     <th:block th:insert="~{fragment/font :: font}"></th:block>
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/bc/bon-commande-saisie.css}"/>
 </head>
 <body>
 <div th:replace="~{fragment/sidebar :: sidebar}"></div>
@@ -70,8 +71,7 @@
                                            th:value="${bonCommandeMere.fournisseur != null ? bonCommandeMere.fournisseur.id : ''}">
                                 </div>
                                 <div id="fournisseurList"
-                                     class="list-group position-absolute w-100 shadow"
-                                     style="z-index: 1000;"></div>
+                                     class="list-group position-absolute w-100 shadow liste-fournisseurs"></div>
                             </div>
                             <div class="col-md-6">
                                 <label for="referenceFournisseur" class="form-label"><strong>Référence fournisseur </strong></label>
@@ -95,7 +95,7 @@
                                            disabled
                                            th:value="${responsableFournisseurActuel != null ? (responsableFournisseurActuel.responsable.prenom + ' ' + responsableFournisseurActuel.responsable.nom) : ''}">
                                     <button type="button" class="btn btn-outline-secondary" id="btnModifierResponsable">
-                                        <i class="bi bi-pencil"></i> Modifier
+                                        <i class="fas fa-edit"></i> Modifier
                                     </button>
                                 </div>
                                 <input type="hidden" name="responsableFournisseurId" id="responsableFournisseurIdInput"
@@ -164,7 +164,7 @@
                                            disabled
                                            th:value="${adresseFournisseurActuel != null ? adresseFournisseurActuel.adresse.libelle : ''}">
                                     <button type="button" class="btn btn-outline-secondary" id="btnModifierAdresse">
-                                        <i class="bi bi-pencil"></i> Modifier
+                                        <i class="fas fa-edit"></i> Modifier
                                     </button>
                                 </div>
                                 <input type="hidden" name="adresseFournisseurId" id="adresseFournisseurIdInput"
@@ -247,7 +247,7 @@
 
                                     <a class="btn btn-outline-gradient-blue"
                                        th:href="@{/demande/fiche/{id}(id=${bonCommandeMere.demandeMere.id})}">
-                                        <i class="bi bi-box-arrow-up-right"></i>
+                                        <i class="fas fa-external-link-alt"></i>
                                         Consulter
                                     </a>
                                 </div>
@@ -271,8 +271,8 @@
                                         <thead class="table-light">
                                         <tr>
                                             <th>Nom</th>
-                                            <th>EMAIL</th>
-                                            <th>TELEPHONE</th>
+                                            <th>E-mail</th>
+                                            <th>Téléphone</th>
                                         </tr>
                                         </thead>
 
@@ -300,7 +300,7 @@
                                         <th>Ref</th>
                                         <th>Désignation article</th>
                                         <th>Désignation fournisseur</th>
-                                        <th>QTE</th>
+                                        <th>Qté</th>
                                         <th>Unité</th>
                                         <th>Prix unitaire HT en <span th:text="${bonCommandeMere.demandeMere != null ? bonCommandeMere.demandeMere.codeDevise : bonCommandeMere.codeDevise}">MGA</span></th>
                                         <th>Montant HT en <span th:text="${bonCommandeMere.demandeMere != null ? bonCommandeMere.demandeMere.codeDevise : bonCommandeMere.codeDevise}">MGA</span></th>
@@ -360,7 +360,7 @@
 
                                     <!-- Montant HT total (calculé automatiquement) -->
                                     <tr>
-                                        <th class="text-end bg-light" style="width: 55%">Montant HT</th>
+                                        <th class="text-end bg-light largeur-55">Montant HT</th>
                                         <td class="text-end fw-bold">
                                             <span id="displayMontantHT">0,00</span> <span class="code-devise" th:text="${bonCommandeMere.demandeMere != null ? bonCommandeMere.demandeMere.codeDevise : bonCommandeMere.codeDevise}">MGA</span>
                                             <input type="hidden" name="montantHT" id="montantHTInput"
@@ -375,8 +375,7 @@
                                             <input type="number"
                                                    id="tauxRemise"
                                                    name="tauxRemise"
-                                                   class="form-control form-control-sm d-inline-block ms-1"
-                                                   style="width: 70px;"
+                                                   class="form-control form-control-sm d-inline-block ms-1 champ-taux"
                                                    min="0" max="100" step="0.01"
                                                    placeholder="%"
                                                    th:value="${bonCommandeMere.remise > 0 ? bonCommandeMere.remise : ''}">
@@ -400,8 +399,7 @@
                                             <input type="number"
                                                    id="tauxTVA"
                                                    name="tauxTVA"
-                                                   class="form-control form-control-sm d-inline-block ms-1"
-                                                   style="width: 70px;"
+                                                   class="form-control form-control-sm d-inline-block ms-1 champ-taux"
                                                    min="0" max="100" step="0.01"
                                                    placeholder="%"
                                                    th:value="${bonCommandeMere.tauxTVA > 0 ? bonCommandeMere.tauxTVA : ''}">
@@ -471,8 +469,8 @@
             separateDialCode: true,
             nationalMode: true,
             formatOnDisplay: true,
-            autoPlaceholder: "polite",
-            utilsScript: "https://unpkg.com/intl-tel-input@17.0.19/build/js/utils.js"
+            autoPlaceholder: "polite"
+            // utils.js est déjà chargé par fragment/load_script (webjar intl-tel-input)
         });
 
         // ---------- Validation rouge/vert (inputs + textarea + téléphone) ----------
