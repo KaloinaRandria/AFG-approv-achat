@@ -10,6 +10,10 @@ import java.time.LocalDateTime;
  * de son époque, même si le cours de la devise change ensuite.</p>
  *
  * <p>Les documents antérieurs à la devise n'en ont pas : ils sont en ariary (taux 1).</p>
+ *
+ * <p>Ce taux est <strong>indicatif</strong> : il sert au circuit de validation et à la valorisation
+ * du stock. Le taux réel d'un paiement direct est saisi par la Finance au moment du paiement et
+ * enregistré sur le paiement ({@code PaiementDirect}), sans modifier le document.</p>
  */
 public interface DocumentEnDevise {
 

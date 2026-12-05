@@ -274,7 +274,7 @@
                                         <div class="dm-value">
                                             <span class="badge bg-light text-dark border" th:text="${demande.codeDevise}">MGA</span>
                                             <span class="dm-sub" th:if="${demande.deviseEtrangere}"
-                                                  th:text="${'1 ' + demande.codeDevise + ' = ' + fmt.montant(demande.tauxEffectif, 'MGA')}"></span>
+                                                  th:text="${'1 ' + demande.codeDevise + ' = ' + fmt.montant(demande.tauxEffectif, 'MGA') + ' (indicatif)'}"></span>
                                         </div>
                                     </div>
                                     <div th:if="${demande.statutTransmissionFinance != null and demande.statutTransmissionFinance.name() != 'NON_CONCERNEE'}">
@@ -289,7 +289,11 @@
                                                      th:text="${(demande.dateTransmissionFinance != null ? 'le ' + #temporals.format(demande.dateTransmissionFinance, 'dd/MM/yyyy HH:mm') : '')
                                                               + (demande.transmisFinancePar != null ? ' par ' + demande.transmisFinancePar.nom + ' ' + demande.transmisFinancePar.prenom : '')}"></div>
                                             </th:block>
-                                            <span th:case="'PAYEE'" class="badge bg-success"><i class="fas fa-check-circle me-1"></i>Payée</span>
+                                            <th:block th:case="'PAYEE'">
+                                                <span class="badge bg-success"><i class="fas fa-check-circle me-1"></i>Payée</span>
+                                                <div class="dm-sub" th:if="${paiementDirect != null and paiementDirect.reglementSaisi}"
+                                                     th:text="${paiementDirect.libelleReglement}"></div>
+                                            </th:block>
                                         </div>
                                     </div>
                                 </div>
@@ -3511,6 +3515,53 @@
                         <i class="fas fa-info-circle me-2"></i>
                         Confirmez-vous le paiement effectif de cette demande ?
                     </div>
+                    <!-- Règlement : le taux en ariary est saisi par la Finance (celui de la demande est indicatif) -->
+                    <div id="payReglement" class="mb-3"
+                         th:with="attendu=${demande.totalEstime != null ? demande.totalEstime : demande.totalPrix}"
+                         th:attr="data-devise=${demande.codeDevise},data-etrangere=${demande.deviseEtrangere},
+                                  data-taux-indicatif=${demande.tauxEffectif},data-attendu=${attendu}">
+                        <label for="payMontant" class="form-label fw-bold">
+                            Montant payé (<span th:text="${demande.codeDevise}">MGA</span>)
+                        </label>
+                        <input type="text" inputmode="decimal" name="montantPaye" id="payMontant" class="form-control mb-2"
+                               th:value="${attendu != null ? T(afg.achat.afgApprovAchat.service.util.FormatNumber).nombre(attendu, demande.codeDevise) : ''}"
+                               required>
+                        <th:block th:if="${demande.deviseEtrangere}">
+                            <div class="row g-2">
+                                <div class="col-7">
+                                    <label for="payTaux" class="form-label fw-bold mb-1">
+                                        Cours : 1 <span th:text="${demande.codeDevise}">EUR</span> = … MGA
+                                    </label>
+                                    <input type="text" inputmode="decimal" name="tauxChange" id="payTaux" class="form-control"
+                                           th:value="${demande.devise != null and demande.devise.coursAriary > 0
+                                                       ? T(afg.achat.afgApprovAchat.service.util.FormatNumber).cours(demande.devise.coursAriary) : ''}"
+                                           required>
+                                </div>
+                                <div class="col-5">
+                                    <label for="payDateTaux" class="form-label fw-bold mb-1">Date du cours</label>
+                                    <input type="date" name="dateTaux" id="payDateTaux" class="form-control"
+                                           th:value="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}">
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 mt-2">
+                                <button type="button" class="btn btn-sm btn-outline-primary" id="payCoursIndicatif">
+                                    <i class="fas fa-cloud-download-alt me-1"></i>Cours indicatif
+                                </button>
+                                <span class="small text-muted" id="payCoursIndicatifInfo">
+                                    pré-rempli avec le cours enregistré de la devise
+                                </span>
+                            </div>
+                            <div class="border rounded bg-light p-2 mt-2 small">
+                                <div>Montant payé en ariary : <strong id="payAriary">—</strong></div>
+                                <div class="text-muted">
+                                    Contre-valeur estimée au taux indicatif de la demande
+                                    (<span th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).cours(demande.tauxEffectif)}"></span> MGA) :
+                                    <span id="payIndicatif">—</span>
+                                </div>
+                                <div>Écart de change : <strong id="payEcart">—</strong></div>
+                            </div>
+                        </th:block>
+                    </div>
                     <label for="payFinanceCommentaire" class="form-label fw-bold">Commentaire (facultatif)</label>
                     <input type="text" name="commentaire" id="payFinanceCommentaire" class="form-control" placeholder="Ex. Paiement effectué le ...">
                 </div>
@@ -3539,6 +3590,47 @@
                     btn.innerHTML = '<i class="fas fa-check-circle me-1"></i> Confirmer le paiement';
                 }
             });
+            /* Règlement : montant en ariary et écart de change recalculés à la saisie */
+            const zone = document.getElementById('payReglement');
+            const champMontant = document.getElementById('payMontant');
+            const champTaux = document.getElementById('payTaux');
+            const lire = v => { const n = parseFloat(String(v || '').replace(/[\s\u00A0\u202F]/g, '').replace(',', '.')); return isNaN(n) ? null : n; };
+            const mga = n => n == null ? '—' : n.toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' MGA';
+            const recalculer = () => {
+                if (!zone || !champTaux) return;
+                const montant = lire(champMontant.value), taux = lire(champTaux.value);
+                const indicatif = montant == null ? null : montant * (lire(zone.dataset.tauxIndicatif) || 1);
+                const paye = montant == null || taux == null || taux <= 0 ? null : Math.round(montant * taux * 100) / 100;
+                document.getElementById('payAriary').textContent = mga(paye);
+                document.getElementById('payIndicatif').textContent = mga(indicatif);
+                const ecart = paye == null || indicatif == null ? null : paye - indicatif;
+                const ecartEl = document.getElementById('payEcart');
+                ecartEl.textContent = ecart == null ? '—' : (ecart > 0 ? '+' : '') + mga(ecart);
+                ecartEl.className = ecart == null || Math.abs(ecart) < 0.005 ? '' : (ecart > 0 ? 'text-danger' : 'text-success');
+            };
+            [champMontant, champTaux].forEach(el => el && el.addEventListener('input', recalculer));
+            recalculer();
+
+            const btnIndicatif = document.getElementById('payCoursIndicatif');
+            if (btnIndicatif && zone) {
+                const CTX = document.querySelector('meta[name="context-path"]')?.getAttribute('content') ?? '/';
+                const info = document.getElementById('payCoursIndicatifInfo');
+                btnIndicatif.addEventListener('click', function () {
+                    info.className = 'small text-muted';
+                    info.textContent = 'Recherche du cours…';
+                    fetch(CTX + 'devise/cours-indicatif/' + encodeURIComponent(zone.dataset.devise), {headers: {'Accept': 'application/json'}})
+                        .then(r => r.json().catch(() => ({})).then(j => ({ok: r.ok, j})))
+                        .then(({ok, j}) => {
+                            if (!ok || !(j.coursAriary > 0)) throw new Error(j.message || 'Cours indisponible.');
+                            champTaux.value = j.coursAriary.toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 4});
+                            info.textContent = 'Cours indicatif (' + (j.source || '') + (j.dateSource ? ', ' + j.dateSource : '')
+                                + ') : à vérifier avant de confirmer';
+                            recalculer();
+                        })
+                        .catch(e => { info.className = 'small text-danger'; info.textContent = e.message; });
+                });
+            }
+
             payModal.addEventListener('submit', function () {
                 const btn = document.getElementById('btnConfirmerPaiementFiche');
                 if (!btn || btn.disabled) return;

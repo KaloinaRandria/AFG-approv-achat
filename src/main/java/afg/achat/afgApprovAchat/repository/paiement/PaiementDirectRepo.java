@@ -15,5 +15,8 @@ public interface PaiementDirectRepo extends JpaRepository<PaiementDirect, Long>,
 
     Optional<PaiementDirect> findByDemandeId(String demandeId);
 
+    /** Paiements des demandes indiquées (une page de la liste des paiements directs). */
+    java.util.List<PaiementDirect> findByDemandeIdIn(java.util.Collection<String> demandeIds);
+
     boolean existsByDemande(DemandeMere demande);
 }

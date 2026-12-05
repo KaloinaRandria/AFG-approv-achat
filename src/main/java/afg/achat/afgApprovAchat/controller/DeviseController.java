@@ -53,7 +53,7 @@ public class DeviseController {
                 .count();
 
         model.addAttribute("peutModifier",
-                request.isUserInRole("ROLE_ADMIN") || request.isUserInRole("ROLE_MOYENS_GENERAUX"));
+                request.isUserInRole("ROLE_ADMIN") || request.isUserInRole("ROLE_FINANCE"));
         model.addAttribute("devises", listeDevises);
         model.addAttribute("devisesEtrangeres", etrangeres);
         model.addAttribute("deviseReference", deviseService.getDeviseReference());
@@ -70,7 +70,7 @@ public class DeviseController {
         return "devise/devise-saisie-liste";
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX')")
+    @PreAuthorize("hasAnyRole('ADMIN','FINANCE')")
     @PostMapping("save-devise")
     public String insertDevise(@RequestParam(name = "acronyme") String acronyme,
                                @RequestParam(name = "designation") String designation,
@@ -104,7 +104,7 @@ public class DeviseController {
         return "redirect:/devise/devise-pages";
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX')")
+    @PreAuthorize("hasAnyRole('ADMIN','FINANCE')")
     @PostMapping("/modifier-cours")
     public String modifierCoursDevise(@RequestParam(name = "idDevise") String idDevise,
                                       @RequestParam(name = "coursAriary") String coursAriary,
@@ -128,7 +128,7 @@ public class DeviseController {
      * Cours indicatif d'une devise lu sur une API publique, pour pré-remplir la saisie.
      * Rien n'est enregistré : l'utilisateur valide le cours lui-même.
      */
-    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX')")
+    @PreAuthorize("hasAnyRole('ADMIN','FINANCE')")
     @GetMapping("/cours-indicatif/{acronyme}")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> coursIndicatif(@PathVariable String acronyme) {
