@@ -34,6 +34,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -264,6 +265,177 @@ class BonCommandeManuelServiceTest {
             assertTrue(e.getMessage().contains("pas une demande de matériel"));
         }
         verify(bonCommandeMereRepo, never()).save(any());
+    }
+
+    // ── Surplus commandé pour réapprovisionner le stock ──────────────────────
+
+    /** Ligne de demande de 10 souris ; {@code reste} est ce qu'il reste à commander hors du bon en cours. */
+    private afg.achat.afgApprovAchat.model.demande.DemandeFille souris(int id, double reste) {
+        afg.achat.afgApprovAchat.model.demande.DemandeFille df =
+                ligneDemande(id, afg.achat.afgApprovAchat.model.util.StatutDemande.VALIDE);
+        when(besoinAchatService.resteACommander(eq(df), any())).thenReturn(reste);
+        return df;
+    }
+
+    private static SaisieBonCommande.Ligne ligneSouris(String quantite, int demandeFilleId, String resteAffiche) {
+        return new SaisieBonCommande.Ligne("Souris", null, quantite, "Unité", "100",
+                String.valueOf(demandeFilleId), resteAffiche);
+    }
+
+    private static List<Double> quantites(List<BonCommandeFille> lignes) {
+        return lignes.stream().map(BonCommandeFille::getQuantiteCommandee).toList();
+    }
+
+    @Test
+    void quinzeCommandesPourDixDemandesDontCinqPourLeStock() {
+        afg.achat.afgApprovAchat.model.demande.DemandeFille df = souris(50, 10);
+
+        BonCommandeMere cree = service.enregistrer(saisie(null, 10.0, 20.0, ligneSouris("15", 50, "10.0")),
+                current, createur);
+
+        // La demande n'est commandée que pour son besoin : son reste à commander tombe à 0, jamais en dessous
+        assertEquals(List.of(10.0, 5.0), quantites(cree.getLignes()));
+        BonCommandeFille demande = cree.getLignes().get(0);
+        BonCommandeFille stock = cree.getLignes().get(1);
+        assertSame(df, demande.getDemandeFille());
+        assertNull(stock.getDemandeFille());
+        assertSame(df.getArticle(), stock.getArticle());
+        assertSame(cree, stock.getBonCommandeMere());
+        assertEquals(5, stock.getQuantiteRestante());
+        assertEquals(1000, demande.getMontantHT(), 0.001);
+        assertEquals(500, stock.getMontantHT(), 0.001);
+
+        // Montants sur les 15 : 1500 − 10 % + 20 % de TVA
+        assertEquals(1500, cree.getMontantHT(), 0.001);
+        assertEquals(1620, cree.getMontantTTC(), 0.001);
+
+        // Une seule ligne de 15 pour le fournisseur
+        List<LigneImprimee> imprimees = LigneImprimee.regrouper(cree.getLignes());
+        assertEquals(1, imprimees.size());
+        assertEquals(15, imprimees.get(0).quantite());
+        assertEquals(5, imprimees.get(0).getQuantiteReappro());
+    }
+
+    @Test
+    void leSurplusEstCompteDansLaContreValeurEnAriary() {
+        afg.achat.afgApprovAchat.model.demande.DemandeFille df = souris(50, 10);
+        afg.achat.afgApprovAchat.model.util.Devise eur = devise(2, "EUR", 5000);
+        df.getDemandeMere().appliquerDevise(eur, java.time.LocalDateTime.now());
+        when(deviseService.lireDevise(any())).thenReturn(eur);
+
+        BonCommandeMere cree = service.enregistrer(saisie(null, null, null, ligneSouris("15", 50, "10")),
+                current, createur);
+        assertEquals(1500.0 * 5000, cree.enAriary(cree.getMontantHT()), 0.001);
+    }
+
+    @Test
+    void leSurplusSeCalculeSurLeResteEtNonSurLaQuantiteDemandee() {
+        souris(50, 4); // 6 déjà sortis ou commandés sur 10
+        BonCommandeMere cree = service.enregistrer(saisie(null, null, null, ligneSouris("6.3", 50, "4")),
+                current, createur);
+        assertEquals(List.of(4.0, 2.3), quantites(cree.getLignes()));
+    }
+
+    @Test
+    void sansDepassementLaLigneNEstPasSeparee() {
+        souris(50, 10);
+        assertEquals(List.of(10.0), quantites(service.enregistrer(
+                saisie(null, null, null, ligneSouris("10", 50, "10")), current, createur).getLignes()));
+        assertEquals(List.of(7.0), quantites(service.enregistrer(
+                saisie(null, null, null, ligneSouris("7", 50, "10")), current, createur).getLignes()));
+    }
+
+    @Test
+    void lesSurplusSontEnFinDeBonPourServirLesDemandesDAbord() {
+        souris(50, 10);
+        souris(51, 3);
+        BonCommandeMere cree = service.enregistrer(saisie(null, null, null,
+                ligneSouris("15", 50, "10"), ligneSouris("3", 51, "3")), current, createur);
+        assertEquals(List.of(10.0, 3.0, 5.0), quantites(cree.getLignes()));
+        assertNull(cree.getLignes().get(2).getDemandeFille());
+    }
+
+    @Test
+    void uneDemandeDejaCouverteNeSeCommandePasUneDeuxiemeFois() {
+        souris(50, 0);
+        WorkflowException e = assertThrows(WorkflowException.class, () -> service.enregistrer(
+                saisie(null, null, null, ligneSouris("15", 50, "0")), current, createur));
+        assertTrue(e.getMessage().contains("il ne reste rien à commander"));
+        verify(bonCommandeMereRepo, never()).save(any());
+    }
+
+    @Test
+    void unResteQuiADiminuePendantLaSaisieNeDevientPasDuSurplus() {
+        // Formulaire ouvert avec 10 à commander ; un autre bon en a pris 4 entre-temps
+        souris(50, 6);
+        WorkflowException e = assertThrows(WorkflowException.class, () -> service.enregistrer(
+                saisie(null, null, null, ligneSouris("10", 50, "10")), current, createur));
+        assertTrue(e.getMessage().contains("de 10 à 6"));
+        verify(bonCommandeMereRepo, never()).save(any());
+    }
+
+    @Test
+    void uneLigneDeDemandeRepeteeNAcceptePasDeSurplus() {
+        souris(50, 10);
+        assertThrows(WorkflowException.class, () -> service.enregistrer(saisie(null, null, null,
+                ligneSouris("10", 50, "10"), ligneSouris("5", 50, "10")), current, createur));
+        verify(bonCommandeMereRepo, never()).save(any());
+    }
+
+    @Test
+    void laQuantiteDUneLigneDeDemandeResteStrictementPositive() {
+        souris(50, 10);
+        for (String quantite : List.of("0", "-5", "", "NaN", "Infinity")) {
+            assertThrows(WorkflowException.class, () -> service.enregistrer(
+                    saisie(null, null, null, ligneSouris(quantite, 50, "10")), current, createur), quantite);
+        }
+        verify(bonCommandeMereRepo, never()).save(any());
+    }
+
+    @Test
+    void laDeuxiemeLigneLibreDuMemeArticleFonctionneToujours() {
+        afg.achat.afgApprovAchat.model.demande.DemandeFille df = souris(50, 10);
+        when(articleService.getArticleByCodeArticle("ART7")).thenReturn(Optional.of(df.getArticle()));
+        BonCommandeMere cree = service.enregistrer(saisie(null, null, null, ligneSouris("10", 50, "10"),
+                new SaisieBonCommande.Ligne("Souris", "ART7", "5", "Unité", "100")), current, createur);
+        assertEquals(List.of(10.0, 5.0), quantites(cree.getLignes()));
+        assertNull(cree.getLignes().get(1).getDemandeFille());
+    }
+
+    @Test
+    void enModificationLaLigneEstReunieEtRedonneLesMemesQuantites() {
+        afg.achat.afgApprovAchat.model.demande.DemandeFille df = souris(50, 10);
+        service.enregistrer(saisie("BC9", null, null, ligneSouris("15", 50, "10"), ligne("Pose", "1", "10")),
+                current, createur);
+        assertEquals(List.of(10.0, 1.0, 5.0), quantites(bc.getLignes()));
+
+        java.util.Map<Integer, Double> restes = service.restesACommander(bc);
+        assertEquals(java.util.Map.of(50, 10.0), restes);
+        List<BonCommandeFille> formulaire = BonCommandeManuelService.lignesPourSaisie(bc, restes);
+        assertEquals(List.of(15.0, 1.0), quantites(formulaire));
+        assertSame(df, formulaire.get(0).getDemandeFille());
+        // L'affichage ne modifie pas le bon
+        assertEquals(List.of(10.0, 1.0, 5.0), quantites(bc.getLignes()));
+
+        // Ramener la quantité à 10 supprime le réapprovisionnement
+        service.enregistrer(saisie("BC9", null, null, ligneSouris("10", 50, "10")), current, createur);
+        assertEquals(List.of(10.0), quantites(bc.getLignes()));
+    }
+
+    @Test
+    void pasDeReunionQuandLeBesoinNEstPasCouvertOuLePrixDiffere() {
+        // 8 pour la demande (reste 10) et 5 pour le stock : réunis, ils donneraient 10 + 3
+        afg.achat.afgApprovAchat.model.demande.DemandeFille df = souris(50, 10);
+        when(articleService.getArticleByCodeArticle("ART7")).thenReturn(Optional.of(df.getArticle()));
+        service.enregistrer(saisie("BC9", null, null, ligneSouris("8", 50, "10"),
+                new SaisieBonCommande.Ligne("Souris", "ART7", "5", "Unité", "100")), current, createur);
+        assertEquals(List.of(8.0, 5.0),
+                quantites(BonCommandeManuelService.lignesPourSaisie(bc, service.restesACommander(bc))));
+
+        service.enregistrer(saisie("BC9", null, null, ligneSouris("10", 50, "10"),
+                new SaisieBonCommande.Ligne("Souris", "ART7", "5", "Unité", "90")), current, createur);
+        assertEquals(List.of(10.0, 5.0),
+                quantites(BonCommandeManuelService.lignesPourSaisie(bc, service.restesACommander(bc))));
     }
 
     // ── Devise ───────────────────────────────────────────────────────────────

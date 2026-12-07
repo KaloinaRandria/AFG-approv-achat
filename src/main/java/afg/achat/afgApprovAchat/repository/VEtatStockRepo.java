@@ -28,7 +28,7 @@ public interface VEtatStockRepo extends JpaRepository<VEtatStock, Integer> {
     @Query("SELECT v FROM VEtatStock v WHERE v.codeArticle = :codeArticle")
     VEtatStock findByCodeArticle(String codeArticle);
 
-    // ✅ Pagination + recherche globale (pour la liste)
+    //Pagination + recherche globale (pour la liste)
     Page<VEtatStock> findByCodeArticleContainingIgnoreCaseOrDesignationContainingIgnoreCase(
             String code,
             String designation,
@@ -94,11 +94,20 @@ public interface VEtatStockRepo extends JpaRepository<VEtatStock, Integer> {
     )
     List<VEtatStock> findAlertesAll();
 
+    /**
+     * Liste de l'état de stock : articles au mouvement le plus récent d'abord (même date que
+     * l'historique des mouvements), puis les articles sans mouvement, par code.
+     */
     @Query(value = """
 SELECT v.*
 FROM v_etat_stock v
 JOIN article a ON a.id_article = v.id_article
 JOIN famille f ON f.id_famille = a.id_famille
+LEFT JOIN (
+    SELECT h.id_article, MAX(h.date_mouvement) AS date_dernier_mouvement
+    FROM v_historique_mouvement_stock h
+    GROUP BY h.id_article
+) m ON m.id_article = v.id_article
 WHERE 1=1
   AND (:code = '' OR lower(coalesce(v.code_article,'')) LIKE lower(concat('%', :code, '%')))
   AND (:designation = '' OR lower(coalesce(v.designation,'')) LIKE lower(concat('%', :designation, '%')))
@@ -126,7 +135,7 @@ WHERE 1=1
                  OR CAST(v.stock_disponible AS numeric) <= CAST(v.seuil_min AS numeric))
         )
   )
-ORDER BY v.code_article ASC
+ORDER BY m.date_dernier_mouvement DESC NULLS LAST, v.code_article ASC
 """,
             countQuery = """
 SELECT COUNT(*)

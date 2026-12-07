@@ -129,7 +129,8 @@
                                                     : <span th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteRecu)}"></span>
                                                 </span>
                                                 <span th:unless="${d.bonCommandeFille != null and d.bonCommandeFille.demandeFille != null}"
-                                                      th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteRecu)}"></span>
+                                                      th:text="${(d.bonCommandeFille != null ? 'Hors demande (stock) : ' : '')
+                                                                 + T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteRecu)}"></span>
                                                 <span th:unless="${s.last}"> · </span>
                                             </th:block>
                                         </small>

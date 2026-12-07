@@ -105,6 +105,19 @@ class BonSortieServiceTest {
     }
 
     @Test
+    void leSurplusCommandePourLeStockNeSortPasSurLaDemande() {
+        // 10 demandées, 15 reçues : la demande ne sort que ses 10, puis elle est soldée
+        DemandeFille df = ligne(10, "ART1", 10, 15);
+        df.setTypeApprovisionnement(DemandeFille.TypeApprovisionnement.ACHAT);
+        assertThrows(IllegalArgumentException.class,
+                () -> service.creerEtConfirmer(demande, mg, null, Map.of(10, 15.0), TOUS));
+        verify(lotStockService, never()).consommerStock(any(), anyDouble());
+
+        service.creerEtConfirmer(demande, mg, null, Map.of(10, 10.0), TOUS);
+        verify(lotStockService).consommerStock("ART1", 10.0);
+    }
+
+    @Test
     void stockReserveParUneAutreDemandeNeSortPas() {
         ligne(10, "ART1", 5, 100);
         when(reservationStockService.stockLibre(eq("ART1"), any())).thenReturn(2.0);

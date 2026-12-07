@@ -38,18 +38,28 @@ public record SaisieBonCommande(String id,
      *
      * @param codeArticle    article concerné, facultatif ; il n'est pas imprimé
      * @param demandeFilleId ligne de demande que cette ligne commande, facultative ;
-     *                       elle fixe l'article et borne la quantité au reste à commander
+     *                       elle fixe l'article ; la quantité au-delà de son reste à
+     *                       commander est du réapprovisionnement de stock
+     * @param resteAffiche   reste à commander de la ligne de demande affiché dans le formulaire : le
+     *                       surplus n'est accepté que si ce reste n'a pas diminué entre-temps
      */
     public record Ligne(String designation,
                         String codeArticle,
                         String quantite,
                         String unite,
                         String prixUnitaire,
-                        String demandeFilleId) {
+                        String demandeFilleId,
+                        String resteAffiche) {
+
+        /** Ligne sans reste affiché : elle ne peut pas dépasser le reste à commander. */
+        public Ligne(String designation, String codeArticle, String quantite, String unite, String prixUnitaire,
+                     String demandeFilleId) {
+            this(designation, codeArticle, quantite, unite, prixUnitaire, demandeFilleId, null);
+        }
 
         /** Ligne libre, sans lien avec une demande. */
         public Ligne(String designation, String codeArticle, String quantite, String unite, String prixUnitaire) {
-            this(designation, codeArticle, quantite, unite, prixUnitaire, null);
+            this(designation, codeArticle, quantite, unite, prixUnitaire, null, null);
         }
 
         /** Ligne laissée entièrement vide dans le formulaire. */

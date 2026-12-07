@@ -100,6 +100,11 @@
                                         <span th:text="${': ' + T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteRecue)
                                                         + ' reçu sur ' + T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteCommandee)}"></span>
                                     </div>
+                                    <!-- Commandé en plus des demandes : servi en dernier -->
+                                    <div class="small text-muted" th:each="d : ${l.lignes}"
+                                         th:if="${l.fusionnee and d.demandeFille == null}"
+                                         th:text="${'Hors demande (stock) : ' + T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteRecue)
+                                                    + ' reçu sur ' + T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteCommandee)}"></div>
                                 </td>
                                 <td>
                                     <span th:if="${l.article != null}"

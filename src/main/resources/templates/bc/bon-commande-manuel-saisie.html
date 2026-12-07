@@ -152,13 +152,17 @@
                             </tr>
                             </thead>
                             <tbody id="corpsLignes">
-                            <tr th:each="l : ${lignes}" class="ligne-bc">
+                            <tr th:each="l : ${lignes}" class="ligne-bc"
+                                th:with="reste=${l.demandeFille != null ? restes[l.demandeFille.id] : null}"
+                                th:attr="data-reste=${reste}">
                                 <td>
                                     <textarea class="form-control form-control-sm" name="designation[]" rows="3" required
                                               maxlength="2000" th:text="${l.designationAffichee}"></textarea>
                                     <!-- Ligne de demande commandée par cette ligne (vide pour une ligne libre) -->
                                     <input type="hidden" name="demandeFilleId[]"
                                            th:value="${l.demandeFille != null ? l.demandeFille.id : ''}">
+                                    <!-- Reste à commander affiché : le serveur refuse un surplus s'il a diminué entre-temps -->
+                                    <input type="hidden" name="resteACommander[]" th:value="${reste != null ? reste : ''}">
                                     <span class="badge bg-info text-dark mt-1" th:if="${l.demandeFille != null}"
                                           th:text="'Demande ' + ${l.demandeFille.demandeMere.id}
                                                    + (${l.demandeFille.demandeMere.demandeur != null}
@@ -170,7 +174,10 @@
                                            th:readonly="${l.demandeFille != null}"
                                            th:value="${l.article != null ? l.article.codeArticle : ''}"></td>
                                 <td><input type="number" class="form-control form-control-sm champ-qte" name="quantite[]"
-                                           min="0" step="any" required th:value="${l.quantiteCommandee}"></td>
+                                           min="0" step="any" required th:value="${l.quantiteCommandee}">
+                                    <div class="small text-muted mt-1" th:if="${reste != null}"
+                                         th:text="'À commander : ' + ${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(reste)}"></div>
+                                    <span class="badge bg-warning text-dark text-wrap info-surplus d-none"></span></td>
                                 <td><input type="text" class="form-control form-control-sm champ-unite" name="unite[]"
                                            placeholder="Unité" th:value="${l.uniteAffichee}"></td>
                                 <td><input type="number" class="form-control form-control-sm champ-prix" name="prixUnitaire[]"
@@ -188,6 +195,11 @@
                     <div id="infoRegroupement" class="alert alert-info py-2 small d-none">
                         <i class="fas fa-layer-group me-1"></i>
                         <span id="infoRegroupementTexte"></span>
+                    </div>
+                    <!-- Quantités au-delà des demandes : rempli par le script -->
+                    <div id="infoReappro" class="alert alert-warning py-2 small d-none">
+                        <i class="fas fa-boxes me-1"></i>
+                        <span id="infoReapproTexte"></span>
                     </div>
                     <div id="alertePrix" class="alert alert-warning py-2 small d-none">
                         <i class="fas fa-exclamation-triangle me-1"></i>
@@ -257,6 +269,7 @@
         <td>
             <textarea class="form-control form-control-sm" name="designation[]" rows="3" required maxlength="2000"></textarea>
             <input type="hidden" name="demandeFilleId[]" value="">
+            <input type="hidden" name="resteACommander[]" value="">
         </td>
         <td><input type="text" class="form-control form-control-sm champ-article" name="codeArticle[]"
                    list="articlesDatalist" autocomplete="off" placeholder="Code ou désignation"></td>
@@ -337,8 +350,40 @@
             alerte.classList.toggle('d-none', conflits.length === 0);
         }
 
+        /*
+         * Quantité au-delà du reste à commander de la demande : c'est du réapprovisionnement de
+         * stock, signalé sur la ligne et sous le tableau. Le serveur fait la séparation.
+         */
+        function signalerReappro() {
+            const quantite = v => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(v);
+            const surplus = [];
+            corps.querySelectorAll('tr.ligne-bc[data-reste]').forEach(tr => {
+                const reste = parseFloat(tr.dataset.reste) || 0;
+                const commande = nombre(tr.querySelector('.champ-qte'));
+                const enPlus = commande - reste;
+                const badge = tr.querySelector('.info-surplus');
+                // Besoin déjà couvert (reste 0) : pas de surplus possible, l'enregistrement serait refusé
+                const visible = enPlus > 0.001;
+                badge.classList.toggle('d-none', !visible);
+                if (!visible) return;
+                if (reste <= 0.001) {
+                    badge.textContent = 'Demande déjà couverte';
+                    return;
+                }
+                badge.textContent = `+ ${quantite(enPlus)} pour le stock`;
+                const code = tr.querySelector('.champ-article').value.trim()
+                    || tr.querySelector('textarea').value.trim();
+                surplus.push(`${code} : ${quantite(commande)} commandés, dont ${quantite(reste)} pour la demande`
+                    + ` et ${quantite(enPlus)} pour le stock`);
+            });
+            document.getElementById('infoReapproTexte').textContent =
+                'Réapprovisionnement de stock — ' + surplus.join(' ; ') + '.';
+            document.getElementById('infoReappro').classList.toggle('d-none', surplus.length === 0);
+        }
+
         function recalculer() {
             verifierRegroupements();
+            signalerReappro();
             let totalHT = 0;
             corps.querySelectorAll('tr.ligne-bc').forEach(tr => {
                 const montant = nombre(tr.querySelector('.champ-qte')) * nombre(tr.querySelector('.champ-prix'));
