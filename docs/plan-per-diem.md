@@ -222,6 +222,8 @@ montant avec un motif obligatoire, visible du DRH.
   (année de la date de validation S.G.).
 - Décision du 30/11/2026 : la numérotation de l'application **repart à 001** (`001/26`), sans
   reprendre la numérotation papier (ex. 093/26) ; `compteur_ordre_mission` démarre vide.
+- Le prochain numéro de l'année se règle à l'écran « Numérotation des documents » (menu Paramétrage
+  des opérations ; ADMIN, RH + MAKER), sans revenir sur un numéro déjà attribué.
 
 ### 6.4 Paiement
 

@@ -16,6 +16,10 @@ import java.util.List;
 @Repository
 public interface MissionRepo extends JpaRepository<Mission, Integer> {
 
+    /** Plus grand numéro d'ordre de mission attribué dans l'année, 0 s'il n'y en a pas. */
+    @Query("SELECT COALESCE(MAX(m.sequenceOm), 0) FROM Mission m WHERE m.anneeOm = :annee")
+    int plusGrandeSequenceOm(@Param("annee") int annee);
+
     /**
      * Missions du missionnaire, autres que celle donnée ({@code null} pour une création), dont la
      * période [départ aller ; arrivée retour] recoupe [debut ; fin], hors statuts exclus.

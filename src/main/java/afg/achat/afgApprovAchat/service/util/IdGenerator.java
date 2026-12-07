@@ -10,6 +10,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 
 @Service
 @RequiredArgsConstructor
@@ -100,6 +101,11 @@ public class IdGenerator {
 
     public String generateNumeroBC() {
         int numero = getNextNumeroBC();
-        return FormatNumber.formatDate() + "-" + numero;
+        return formaterNumeroBC(numero, LocalDate.now());
+    }
+
+    /** Numéro de bon de commande imprimé : JJMMAAAA-n. */
+    public static String formaterNumeroBC(int numero, LocalDate date) {
+        return date.format(DateTimeFormatter.ofPattern("ddMMyyyy")) + "-" + numero;
     }
 }

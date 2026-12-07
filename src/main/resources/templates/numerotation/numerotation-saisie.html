@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Numérotation des documents</title>
+    <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
+    <th:block th:insert="~{fragment/font :: font}"></th:block>
+    <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
+    <meta name="context-path" th:content="@{/}" />
+</head>
+<body>
+
+<div th:replace="~{fragment/sidebar :: sidebar}"></div>
+
+<div class="main-content">
+    <div class="container-fluid py-4"></div>
+    <div th:replace="~{fragment/load_pop_up :: pop_up}"></div>
+
+    <section class="mb-4">
+        <h1 class="fw-bold text-gradient-blue mb-4">
+            <i class="fas fa-list-ol me-3 icon-gradient-blue"></i> Numérotation des documents
+        </h1>
+
+        <div class="row g-4">
+            <div class="col-lg-6" th:each="n : ${numerotations}">
+                <div class="card shadow h-100">
+                    <div class="card-header btn-gradient-green text-white">
+                        <h5 class="mb-0">
+                            <i class="fas me-2" th:classappend="${n.type.icone}"></i><span th:text="${n.type.libelle + ' ' + n.annee}"></span>
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted" th:text="${n.type.aide}"></p>
+                        <dl class="row mb-3">
+                            <dt class="col-sm-6">Format</dt>
+                            <dd class="col-sm-6"><code th:text="${n.type.format}"></code></dd>
+                            <dt class="col-sm-6">Dernier numéro utilisé</dt>
+                            <dd class="col-sm-6" th:text="${n.dernierUtilise > 0 ? n.dernierUtilise : 'Aucun'}"></dd>
+                            <dt class="col-sm-6">Prochain document</dt>
+                            <dd class="col-sm-6 fw-bold" th:text="${n.apercu}"></dd>
+                        </dl>
+                        <form th:action="@{/numerotation/{type}(type=${n.type.name()})}" method="post"
+                              th:data-confirmer="${'Modifier la numérotation : ' + n.type.libelle + ' ?'}"
+                              data-confirmer-texte="Les prochains documents suivront ce numéro ; les documents existants ne changent pas."
+                              data-confirmer-bouton="Enregistrer" data-confirmer-type="warning">
+                            <label class="form-label required-field" th:for="${'prochain-' + n.type.name()}">Prochain numéro</label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" name="prochain" required step="1" max="999999"
+                                       th:id="${'prochain-' + n.type.name()}"
+                                       th:min="${n.minimum}" th:value="${n.prochain}">
+                                <button type="submit" class="btn btn-gradient-green px-4">
+                                    <i class="fas fa-save me-2"></i>Enregistrer
+                                </button>
+                            </div>
+                            <div class="form-text" th:text="${'Au moins ' + n.minimum + '.'}"></div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <div class="alert alert-info mb-0">
+            <i class="fas fa-info-circle me-2"></i>
+            Pour continuer une numérotation papier, saisissez le numéro qui suit celui du dernier document papier
+            (ex. 94 après 093). La numérotation repart à 1 au 1<sup>er</sup> janvier.
+        </div>
+    </section>
+</div>
+</body>
+</html>
