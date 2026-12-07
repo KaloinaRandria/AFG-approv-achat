@@ -1,6 +1,5 @@
 package afg.achat.afgApprovAchat.service;
 
-import afg.achat.afgApprovAchat.controller.StockController;
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeMere;
 import afg.achat.afgApprovAchat.model.demande.DemandeMere;
 import afg.achat.afgApprovAchat.model.demande.ValidationDemande;
@@ -13,6 +12,7 @@ import afg.achat.afgApprovAchat.repository.demande.DemandeMereRepo;
 import afg.achat.afgApprovAchat.repository.demande.ValidationDemandeRepo;
 import afg.achat.afgApprovAchat.service.bonCommande.BesoinAchatService;
 import afg.achat.afgApprovAchat.service.bonCommande.BonCommandeService;
+import afg.achat.afgApprovAchat.service.securite.DomaineSortie;
 import afg.achat.afgApprovAchat.service.stock.StockAlerteService;
 import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
 import afg.achat.afgApprovAchat.service.workflow.WorkflowService;
@@ -153,7 +153,7 @@ public class TableauDeBordService {
                     "fa-file-alt", brouillons, jours(r[2], maintenant), rejetes > 0, "/bon-commande/list?statut=BROUILLON");
         }
 
-        // ── Moyens Généraux : réception, bons de sortie à faire, paiements directs ──
+        // ── Moyens Généraux : réception des bons de commande ──
         // (pas de compteur de bons de sortie en brouillon : un bon est créé et confirmé
         // dans une seule transaction, un brouillon n'est qu'un reste de création interrompue)
         if (admin || mg) {
@@ -163,12 +163,18 @@ public class TableauDeBordService {
             ajouterSiNonVide(actions, "Bons de commande à réceptionner",
                     retard > 0 ? "Dont " + retard + " en retard de livraison" : "Livraison attendue",
                     "fa-truck-loading", nombre(r[0]), null, retard > 0, "/bon-commande/list?aRecevoir=true");
+        }
 
-            // Demandes de matériel validées dont des articles à sortir sont de nouveau en stock
-            // (après réception des achats, par exemple)
+        // ── Bons de sortie à faire (Moyens Généraux ; IT pour le matériel informatique) ──
+        // Demandes de matériel validées dont des articles à sortir sont de nouveau en stock
+        // (après réception des achats, par exemple)
+        Set<DomaineSortie> domainesSortie = DomaineSortie.visibles(auth);
+        if (!domainesSortie.isEmpty()) {
             ajouterSiNonVide(actions, "Bons de sortie à faire",
-                    "Demandes de matériel validées avec du stock disponible", "fa-dolly",
-                    sortieAFaireService.nombrePretes(), null, false, "/bon-sortie/a-faire");
+                    domainesSortie.equals(Set.of(DomaineSortie.IT))
+                            ? "Matériel informatique de demandes validées, disponible en stock"
+                            : "Demandes de matériel validées avec du stock disponible", "fa-dolly",
+                    sortieAFaireService.nombrePretes(domainesSortie), null, false, "/bon-sortie/a-faire");
         }
 
         // ── Validateur M.G. : paiements directs à transmettre à la finance ──
@@ -193,7 +199,7 @@ public class TableauDeBordService {
         if (admin || mg || role(auth, "IT")) {
             long alertes = (admin || mg)
                     ? stockAlerteService.countAlertes()
-                    : stockAlerteService.getAlertesCountByFamilleId(StockController.FAMILLE_MATERIELS_INFORMATIQUE_ID);
+                    : stockAlerteService.getAlertesCountMaterielInformatique();
             ajouterSiNonVide(actions, "Articles en alerte de stock", "En rupture ou sous le seuil minimum",
                     "fa-exclamation-triangle", alertes, null, true, "/stock/etat-stock?etat=ALERTE");
         }

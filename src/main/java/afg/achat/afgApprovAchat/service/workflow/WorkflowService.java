@@ -54,6 +54,8 @@ public class WorkflowService {
     private final ModeTraitementService modeTraitementService;
     private final CommentaireFinanceService commentaireFinanceService;
     private final EmailSenderService ess;
+    private final afg.achat.afgApprovAchat.service.util.CoursOfficielService coursOfficielService;
+    private final afg.achat.afgApprovAchat.service.demande.DeviseDemandeService deviseDemandeService;
 
     // ── Rôles ────────────────────────────────────────────────────────────────
 
@@ -115,6 +117,18 @@ public class WorkflowService {
         if (demande.estBrouillon()) return demande.estDemandeur(current);
 
         if (estBackoffice(auth)) return true;
+
+        // L'IT sort le matériel informatique : il ouvre les demandes de matériel validées qui en contiennent
+        if (afg.achat.afgApprovAchat.service.securite.Habilitations.aRole(auth,
+                    afg.achat.afgApprovAchat.service.securite.DomaineSortie.IT.getRole())
+                && demande.getStatut() == StatutDemande.VALIDE
+                && demande.getTypeDemandeEffectif().isArticlesEnStock()
+                && demandeFilleService.getDemandeFilleByDemandeMere(demande).stream()
+                    .anyMatch(df -> df.getStatut() != StatutDemande.REFUSE
+                            && afg.achat.afgApprovAchat.service.securite.DomaineSortie.de(df)
+                               == afg.achat.afgApprovAchat.service.securite.DomaineSortie.IT)) {
+            return true;
+        }
 
         // Le validateur M.G. décide au CODEP : il ouvre les demandes qui l'attendent
         if (demande.getStatut() == StatutDemande.DECISION_CODEP
@@ -200,6 +214,11 @@ public class WorkflowService {
             if (suivante == null) {
                 throw new WorkflowException("Cette demande est déjà clôturée.");
             }
+            // Seul contrôle maintenu : après les M.G., le taux est figé et doit venir de la Finance
+            if (etape == EtapeWorkflow.VALIDATION_N1 && demande.isDeviseEtrangere()) {
+                deviseDemandeService.figerCours(demande);
+                demandeMereService.recalculerTotal(demande);
+            }
             demandeMereService.appliquerDecisionGlobale(demande, suivante.getStatut());
             if (suivante == EtapeWorkflow.VALIDE) {
                 demandeMereService.preparerTransmissionFinance(demande);
@@ -212,11 +231,12 @@ public class WorkflowService {
     }
 
     /**
-     * Contrôles MG (prix, OPEX/CAPEX, priorité, mode de traitement).
+     * Contrôles MG (prix, cours de la devise, OPEX/CAPEX, priorité, mode de traitement).
      * Renvoie les modifications à appliquer une fois tous les contrôles passés.
      */
     private Runnable preparerValidationMG(DemandeMere demande, Utilisateur current, DecisionDemande cmd) {
         verifierPrixLignes(demande, "Impossible de valider");
+        coursOfficielService.exiger(demande);
         DemandeMere.NatureDemande nature = parseNature(cmd.natureDemande());
         DemandeMere.PrioriteDemande priorite = parsePriorite(cmd.priorite());
         // Le type de demande impose le mode (matériel → M.G. avec bon de commande, Autre → paiement direct) ;
@@ -231,6 +251,7 @@ public class WorkflowService {
             demande.setModeTraitement(mode);
             validationDemandeService.journaliser(demande, current, demande.getStatut(),
                     "Ajout du mode de traitement : " + mode.getLibelle());
+            deviseDemandeService.figerCours(demande);
             demandeMereService.recalculerTotal(demande);
         };
     }
@@ -324,6 +345,7 @@ public class WorkflowService {
 
         // ── 1. Contrôles ──
         verifierPrixLignes(demande, "Impossible d'envoyer au CODEP");
+        coursOfficielService.exiger(demande);
         pieceJointeService.verifierFormats(piecesJointes);
         DemandeMere.NatureDemande nature = parseNature(natureDemande);
         DemandeMere.PrioriteDemande priorite = parsePriorite(prioriteParam);
@@ -348,6 +370,7 @@ public class WorkflowService {
         List<String> pj = pieceJointeService.enregistrerPourCodep(piecesJointes, demande, "PJ_CODEP");
         validationDemandeService.journaliserPiecesJointes(demande, current, etape, pj, "");
 
+        deviseDemandeService.figerCours(demande);
         demandeMereService.recalculerTotal(demande);
         demandeMereService.appliquerDecisionGlobale(demande, StatutDemande.DECISION_CODEP);
         validationDemandeService.logValidation(demande, current, "Envoi au CODEP", etape);

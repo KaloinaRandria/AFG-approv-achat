@@ -225,16 +225,16 @@
             </div>
         </div>
 
-        <!-- Bons de sortie : historique de toutes les sorties de stock (Moyens Généraux) -->
+        <!-- Bons de sortie : historique des sorties de stock (Moyens Généraux ; IT : matériel informatique) -->
         <!-- Dans l'accordéon : même retrait que les boutons voisins (règle #sidebar .sidebar-link de datatables.css) -->
-        <div class="accordion-item bg-transparent border-0" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')">
+        <div class="accordion-item bg-transparent border-0" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','IT')">
             <a class="nav-link text-white d-flex align-items-center sidebar-link"
                th:href="@{/bon-sortie/list}"
                th:classappend="${currentUri.startsWith('/bon-sortie') and !currentUri.startsWith('/bon-sortie/a-faire') ? 'active' : ''}">
                 <i class="fas fa-file-export me-3"></i> Bons de sortie
             </a>
         </div>
-        <div class="accordion-item bg-transparent border-0" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')">
+        <div class="accordion-item bg-transparent border-0" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','IT')">
             <a class="nav-link text-white d-flex align-items-center sidebar-link"
                th:href="@{/bon-sortie/a-faire}"
                th:classappend="${currentUri.startsWith('/bon-sortie/a-faire') ? 'active' : ''}">
@@ -385,6 +385,8 @@
                th:href="@{/devise/devise-pages}"
                th:classappend="${currentUri == '/devise/devise-pages' ? 'active' : ''}">
                 <i class="fas fa-coins me-3"></i> Devise et cours
+                <span class="badge bg-warning text-dark ms-2" th:if="${menuCoursAValider != null and menuCoursAValider > 0}"
+                      th:text="${menuCoursAValider}" title="Cours à valider"></span>
             </a>
         </div>
         </div>

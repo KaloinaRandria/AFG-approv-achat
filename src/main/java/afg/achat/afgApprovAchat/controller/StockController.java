@@ -49,7 +49,6 @@ public class StockController {
     FamilleService familleService;
     @Autowired
     MouvementStockService mouvementStockService;
-    public static final int FAMILLE_MATERIELS_INFORMATIQUE_ID = 19;
 
 
     @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX')")
@@ -139,14 +138,9 @@ public class StockController {
                 // famille inconnue : pas de filtre
             }
         }
-        // Pas de ternaire Integer/int ici : il déballerait familleFiltre (null = toutes) en int
-        Integer familleVisibleId = familleFiltre;
-        if (!hasFullStockAccess) {
-            familleVisibleId = FAMILLE_MATERIELS_INFORMATIQUE_ID;
-        }
-
+        // Sans accès complet (IT) : seulement les familles cochées « matériel informatique »
         Page<VEtatStock> etatPage = vEtatStockService.searchEtatStockMulti(
-                code, designation, udm, etat, familleVisibleId, pageable);
+                code, designation, udm, etat, familleFiltre, !hasFullStockAccess, pageable);
 
         // codes page courante
         List<String> codes = etatPage.getContent().stream()
@@ -169,10 +163,10 @@ public class StockController {
         // badge + modal alertes : toutes les familles visibles, indépendamment du filtre
         int alertesCount = hasFullStockAccess
                 ? stockAlerteService.getAlertesCount()
-                : stockAlerteService.getAlertesCountByFamilleId(FAMILLE_MATERIELS_INFORMATIQUE_ID);
+                : stockAlerteService.getAlertesCountMaterielInformatique();
         List<StockAlerte> alertes = hasFullStockAccess
                 ? stockAlerteService.getAlertesAll()
-                : stockAlerteService.getAlertesAllByFamilleId(FAMILLE_MATERIELS_INFORMATIQUE_ID);
+                : stockAlerteService.getAlertesMaterielInformatique();
         long ruptureCount = alertes.stream().filter(a -> "RUPTURE".equals(a.getTypeAlerte())).count();
         long seuilCount   = alertes.stream().filter(a -> "SEUIL".equals(a.getTypeAlerte())).count();
 

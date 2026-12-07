@@ -88,6 +88,24 @@ public class FamilleController {
         return "Admin";
     }
 
+    /**
+     * Classe la famille en matériel informatique (sortie de stock par l'IT) ou la rend aux Moyens
+     * Généraux. Les bons de sortie déjà faits ne changent pas.
+     */
+    @PostMapping("/{id}/materiel-informatique")
+    public String materielInformatique(@PathVariable int id,
+                                       @RequestParam(name = "valeur", defaultValue = "false") boolean valeur,
+                                       RedirectAttributes redirectAttributes) {
+        try {
+            Famille f = familleService.definirMaterielInformatique(id, valeur);
+            redirectAttributes.addFlashAttribute("ok", "Famille « " + f.getDescription() + " » : sortie de stock par "
+                    + (f.isMaterielInformatique() ? "l'IT (matériel informatique)." : "les Moyens Généraux."));
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("ko", e.getMessage());
+        }
+        return PAGE;
+    }
+
     @PostMapping("/{id}/supprimer")
     public String supprimer(@PathVariable int id, RedirectAttributes redirectAttributes) {
         try {

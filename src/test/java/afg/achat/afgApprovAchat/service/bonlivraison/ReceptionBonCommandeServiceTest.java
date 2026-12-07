@@ -58,6 +58,7 @@ class ReceptionBonCommandeServiceTest {
     @Mock StockMereService stockMereService;
     @Mock IdGenerator idGenerator;
 
+    @Mock afg.achat.afgApprovAchat.service.util.CoursOfficielService coursOfficielService;
     @InjectMocks ReceptionBonCommandeService service;
 
     private static final String DATE = LocalDateTime.now().minusHours(1).withNano(0).toString();
@@ -295,6 +296,47 @@ class ReceptionBonCommandeServiceTest {
         verify(bonLivraisonFilleRepo, times(1)).save(blf.capture());
         assertSame(cahiers11, blf.getValue().getBonCommandeFille());
         assertEquals(StatutReception.RECU, bc.getStatutReception());
+    }
+
+    // ── Surplus commandé pour le stock : 15 souris pour 10 demandées ──
+
+    private BonCommandeFille sourisDemande;
+    private BonCommandeFille sourisStock;
+
+    private void bonAvecSurplus() {
+        Article souris = new Article();
+        souris.setId(4);
+        souris.setCodeArticle("ART4");
+        souris.setDesignation("Souris");
+        sourisDemande = ligne(20, souris, 10, 100);
+        sourisDemande.setDemandeFille(new afg.achat.afgApprovAchat.model.demande.DemandeFille());
+        sourisStock = ligne(21, souris, 5, 100);
+        when(bonCommandeFilleRepo.findBonCommandeFillesByBonCommandeMere(bc)).thenReturn(List.of(sourisDemande, sourisStock));
+    }
+
+    @Test
+    void leSurplusSeRecoitEnUneSaisieEtEntreEntierementEnStock() {
+        bonAvecSurplus();
+        BonLivraisonMere bl = service.receptionner("BC1", saisie(Map.of(20, new LigneSaisie("15", "100", null))));
+
+        assertEquals(1500, bl.getTotalPrix());
+        assertEquals(StatutReception.RECU, bc.getStatutReception());
+        ArgumentCaptor<Double> entrees = ArgumentCaptor.forClass(Double.class);
+        verify(stockMereService, times(2)).addEntree(any(), eq(sourisDemande.getArticle()), entrees.capture());
+        assertEquals(List.of(10.0, 5.0), entrees.getAllValues());
+        ArgumentCaptor<Double> lots = ArgumentCaptor.forClass(Double.class);
+        verify(lotStockService, times(2)).creerLot(eq(sourisDemande.getArticle()), eq(bl), lots.capture(), eq(100.0));
+        assertEquals(List.of(10.0, 5.0), lots.getAllValues());
+    }
+
+    @Test
+    void uneLivraisonPartielleSertLaDemandeAvantLeStock() {
+        bonAvecSurplus();
+        service.receptionner("BC1", saisie(Map.of(20, new LigneSaisie("12", "100", null))));
+        assertEquals(10, sourisDemande.getQuantiteRecue());
+        assertEquals(2, sourisStock.getQuantiteRecue());
+        assertEquals(3, sourisStock.getResteARecevoir());
+        assertEquals(StatutReception.PARTIELLEMENT_RECU, bc.getStatutReception());
     }
 
     @Test

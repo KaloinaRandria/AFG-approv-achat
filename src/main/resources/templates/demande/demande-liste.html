@@ -97,7 +97,7 @@
                     <div class="col-md-2">
                     <label class="form-label mb-1">Statut</label>
                         <select class="form-select" name="statut">
-                            <option value="0" th:selected="${statut == null || statut == 0}">Tous</option>
+                            <option value="0" th:selected="${statut == null || statut == 0}">Tous, sauf refusées</option>
 
                             <th:block th:if="${statutFiltre != null}">
                                 <option th:each="entry : ${statutFiltre.entrySet()}"

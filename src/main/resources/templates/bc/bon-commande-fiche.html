@@ -229,7 +229,11 @@
                                 </thead>
                                 <tbody>
                                 <tr th:each="l : ${lignes}">
-                                    <td class="fw-semibold" th:text="${l.designationAffichee}"></td>
+                                    <td>
+                                        <div class="fw-semibold" th:text="${l.designationAffichee}"></div>
+                                        <div class="small text-muted"
+                                             th:text="${l.demandeFille != null ? 'Demande ' + l.demandeFille.demandeMere.id : 'Hors demande'}"></div>
+                                    </td>
                                     <td class="text-end" th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(l.quantiteCommandee)}"></td>
                                     <td class="text-end" th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(l.quantiteRecue)}"></td>
                                     <td class="text-end fw-bold" th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(l.resteARecevoir)}"></td>
@@ -364,6 +368,8 @@
                             <span th:if="${ligne.fusionnee}"
                                   th:text="' : ' + ${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteCommandee)}"></span>
                         </div>
+                        <div th:if="${ligne.quantiteReappro > 0}" class="small"
+                             th:text="'Réappro. stock : ' + ${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(ligne.quantiteReappro)}"></div>
                         <div th:if="${ligne.fusionnee}" class="small text-muted"
                              th:text="${ligne.details.size()} + ' lignes regroupées'"></div>
                     </td>
@@ -400,7 +406,10 @@
                         <td class="text-end fw-bold" th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).montant(montantTTC, bonCommandeMere.codeDevise)}"></td>
                     </tr>
                     <!-- Devise étrangère : cours copié sur le bon (sert à valoriser le stock en ariary) -->
-                    <tr th:if="${bonCommandeMere.deviseEtrangere}">
+                    <tr th:if="${bonCommandeMere.deviseEtrangere and !bonCommandeMere.tauxConnu}">
+                        <td class="small text-muted" colspan="2">Cours à définir par la Finance avant la soumission</td>
+                    </tr>
+                    <tr th:if="${bonCommandeMere.deviseEtrangere and bonCommandeMere.tauxConnu}">
                         <td class="small text-muted" colspan="2"
                             th:text="'Cours : 1 ' + ${bonCommandeMere.codeDevise} + ' = '
                                      + ${T(afg.achat.afgApprovAchat.service.util.FormatNumber).montant(bonCommandeMere.tauxEffectif, 'MGA')}

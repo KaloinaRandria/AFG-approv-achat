@@ -89,9 +89,10 @@ public class DemandeMereService {
     }
 
     @Transactional
-    public boolean marquerCommePayee(DemandeMere demande, Utilisateur utilisateur, String commentaire) {
+    public boolean marquerCommePayee(DemandeMere demande, Utilisateur utilisateur, String commentaire,
+                                     PaiementDirectService.Reglement reglement) {
         if (!estPaiementDirect(demande)) return false;
-        return paiementDirectService.marquerCommePayee(demande, utilisateur, commentaire);
+        return paiementDirectService.marquerCommePayee(demande, utilisateur, commentaire, reglement);
     }
 
     public boolean estPaiementDirect(DemandeMere demande) {

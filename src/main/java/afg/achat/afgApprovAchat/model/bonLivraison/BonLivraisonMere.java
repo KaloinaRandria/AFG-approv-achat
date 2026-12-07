@@ -61,8 +61,8 @@ public class BonLivraisonMere {
         } else {
             boolean ariary = devise == null || devise.getAcronyme() == null
                     || Devise.CODE_REFERENCE.equalsIgnoreCase(devise.getAcronyme());
-            double cours = ariary || devise.getCoursAriary() <= 0 ? 1 : devise.getCoursAriary();
-            totalPrixAriary = Math.round(totalPrix * cours * 100) / 100.0;
+            double cours = ariary ? 1 : devise.getCoursAriary();
+            totalPrixAriary = cours > 0 ? Double.valueOf(Math.round(totalPrix * cours * 100) / 100.0) : null;
         }
     }
 

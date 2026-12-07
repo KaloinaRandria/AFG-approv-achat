@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"
-      xmlns:th="http://www.thymeleaf.org">
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <title>Nouveau bon de sortie</title>
     <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
@@ -102,6 +103,11 @@
                             dont <span th:text="${nbSortables}">0</span> avec du stock utilisable.
                             Le stock utilisable tient compte des réservations des autres demandes.
                         </small>
+                        <div class="small text-info mt-1" th:if="${nbLignesAutresServices != null and nbLignesAutresServices > 0}">
+                            <i class="fas fa-info-circle me-1"></i>
+                            <span th:text="${nbLignesAutresServices}">1</span> autre(s) article(s) de la demande
+                            reste(nt) à sortir par <strong th:text="${autresServices}">IT</strong> : ils n'apparaissent pas ici.
+                        </div>
                     </div>
                     <div class="d-flex gap-2">
                         <button type="button" class="btn btn-sm btn-outline-gradient-blue" id="btnToutDisponible"
@@ -166,7 +172,8 @@
                                         <i class="fas fa-check-circle me-1"></i><span th:text="${fmt.quantite(l.stockDisponible)}"></span>
                                     </span>
                                     <!-- Ligne STOCK dont le stock promis manque : la remettre à l'achat -->
-                                    <div th:if="${df.typeApprovisionnement?.name() == 'STOCK' and l.stockDisponible < l.restant}" class="mt-1">
+                                    <div th:if="${df.typeApprovisionnement?.name() == 'STOCK' and l.stockDisponible < l.restant}" class="mt-1"
+                                         sec:authorize="hasRole('MOYENS_GENERAUX')">
                                         <button type="submit" class="btn btn-link btn-sm p-0"
                                                 th:form="'remettreAchat-' + ${df.id}">
                                             <i class="fas fa-shopping-cart me-1"></i>Remettre à l'achat
@@ -221,8 +228,9 @@
             </div>
         </form>
 
-        <!-- Formulaires « Remettre à l'achat » (boutons liés par l'attribut form, hors du formulaire du bon) -->
-        <form th:each="l : ${lignes}"
+        <!-- Formulaires « Remettre à l'achat » (boutons liés par l'attribut form, hors du formulaire du bon) :
+             décision d'achat, réservée aux Moyens Généraux -->
+        <form th:each="l : ${lignes}" sec:authorize="hasRole('MOYENS_GENERAUX')"
               th:if="${l.demandeFille.typeApprovisionnement?.name() == 'STOCK' and l.stockDisponible < l.restant}"
               th:id="'remettreAchat-' + ${l.demandeFille.id}"
               th:action="@{/demande/ligne/{id}/remettre-achat(id=${l.demandeFille.id})}"

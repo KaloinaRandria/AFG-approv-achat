@@ -93,6 +93,10 @@
                                     </th>
                                     <th><i class="fas fa-layer-group me-2 icon-gradient-light-blue"></i>Famille</th>
                                     <th class="text-end largeur-18"><i class="fas fa-box me-2 icon-gradient-light-blue"></i>Articles</th>
+                                    <th class="text-center largeur-18"
+                                        title="Service qui sort les articles du stock (bons de sortie) : l'IT pour le matériel informatique, sinon les Moyens Généraux">
+                                        <i class="fas fa-file-export me-2 icon-gradient-light-blue"></i>Sortie de stock
+                                    </th>
                                     <th class="text-center largeur-16"><i class="fas fa-cog me-2 icon-gradient-light-blue"></i>Actions</th>
                                 </tr>
                                 </thead>
@@ -105,6 +109,24 @@
                                     </td>
                                     <td class="fw-semibold nom-famille" th:text="${f.description}">Consommable</td>
                                     <td class="text-end" th:text="${nb}">0</td>
+                                    <td class="text-center text-nowrap">
+                                        <form th:action="@{/famille/{id}/materiel-informatique(id=${f.id})}" method="post" class="d-inline">
+                                            <input type="hidden" name="valeur" th:value="${!f.materielInformatique}">
+                                            <button type="submit"
+                                                    th:class="${f.materielInformatique} ? 'btn btn-sm btn-info text-white' : 'btn btn-sm btn-outline-secondary'"
+                                                    th:title="${f.materielInformatique} ? 'Matériel informatique : sortie par l\'IT. Cliquer pour la confier aux Moyens Généraux' : 'Sortie par les Moyens Généraux. Cliquer pour la confier à l\'IT (matériel informatique)'"
+                                                    th:data-confirm="${f.materielInformatique}
+                                                        ? 'Confier la sortie de stock de « ' + ${f.description} + ' » aux Moyens Généraux ?'
+                                                        : 'Classer « ' + ${f.description} + ' » en matériel informatique ?'"
+                                                    th:data-confirm-texte="${f.materielInformatique}
+                                                        ? 'Ses articles ne seront plus sortis par l\'IT.'
+                                                        : 'Ses ' + ${nb} + ' article(s) seront sortis du stock par l\'IT, et visibles par l\'IT dans l\'état du stock.'"
+                                                    data-confirm-bouton="Confirmer">
+                                                <i th:class="${f.materielInformatique} ? 'fas fa-laptop me-1' : 'fas fa-building me-1'"></i>
+                                                <span th:text="${f.materielInformatique} ? 'IT' : 'Moyens Généraux'">Moyens Généraux</span>
+                                            </button>
+                                        </form>
+                                    </td>
                                     <td class="text-center text-nowrap">
                                         <button type="button" class="btn btn-sm btn-outline-primary"
                                                 data-bs-toggle="modal" data-bs-target="#editFamilleModal"

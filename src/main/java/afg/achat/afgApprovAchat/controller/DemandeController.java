@@ -19,6 +19,8 @@ import afg.achat.afgApprovAchat.service.demande.*;
 import afg.achat.afgApprovAchat.service.stock.LotStockService;
 import afg.achat.afgApprovAchat.service.util.CommentaireFinanceService;
 import afg.achat.afgApprovAchat.service.util.HistoriqueFinanceDemandeService;
+import afg.achat.afgApprovAchat.service.paiement.PaiementDirectService;
+import afg.achat.afgApprovAchat.model.paiement.PaiementDirect;
 import afg.achat.afgApprovAchat.service.util.ModeTraitementService;
 import afg.achat.afgApprovAchat.service.util.PrixArticleService;
 import afg.achat.afgApprovAchat.service.workflow.DecisionDemande;
@@ -85,6 +87,7 @@ public class DemandeController {
 
     private final  CommentaireFinanceService commentaireFinanceService;
     private final HistoriqueFinanceDemandeService historiqueFinanceDemandeService;
+    private final PaiementDirectService paiementDirectService;
 
     private final EmailSenderService ess;
 
@@ -520,6 +523,7 @@ public class DemandeController {
                 .priorite(priorite)
                 .motif(motif)
                 .statut(statutFilter)
+                .masquerRefusees(statutFilter == null)
                 .brouillonsDe(current.getId())
                 .dateFrom(DemandeMereService.toFrom(dateFrom))
                 .dateTo(DemandeMereService.toTo(dateTo));
@@ -986,6 +990,8 @@ public class DemandeController {
         model.addAttribute("steps", steps);
         model.addAttribute("historiques", historiques);
         model.addAttribute("historiquesFinance", historiquesFinance);
+        // Règlement de la Finance (taux réel du paiement) ; vide hors paiement direct
+        model.addAttribute("paiementDirect", paiementDirectService.getPaiementDirectParDemande(demande).orElse(null));
         model.addAttribute("piecesJointes", piecesJointes);
         model.addAttribute("codepPiecesJointes", codepPiecesJointes);
         model.addAttribute("currentStep", currentStep);
@@ -1040,8 +1046,10 @@ public class DemandeController {
 
         // ── Bon de sortie ────────────────────────────────────────────────────────
         // Seules les demandes de fourniture portent sur des articles en stock
-        // La saisie se fait sur sa propre page (/bon-sortie/nouveau) ; la fiche n'en garde que le lien
-        boolean canCreateBS = isMG && BonSortieService.peutCreerBonSortie(demande);
+        // La saisie se fait sur sa propre page (/bon-sortie/nouveau) ; la fiche n'en garde que le lien.
+        // Chaque service sort ses articles : matériel informatique pour l'IT, le reste pour les M.G.
+        var domainesSortie = afg.achat.afgApprovAchat.service.securite.DomaineSortie.geres(auth);
+        boolean canCreateBS = !domainesSortie.isEmpty() && bonSortieService.resteASortir(demande, domainesSortie);
 
         model.addAttribute("canCreateBS", canCreateBS);
         model.addAttribute("bonsSortie", bonSortieService.getBonSortieByDemande(demande));
@@ -1184,6 +1192,7 @@ public class DemandeController {
         model.addAttribute("prioriteFiltre", prioriteFiltre);
 
         model.addAttribute("demandesMeres", mePage);
+        model.addAttribute("reglements", paiementDirectService.reglementsParDemande(mePage.getContent()));
         model.addAttribute("statutTransmission", statutTransmission == null ? "" : statutTransmission);
         model.addAttribute("priorite",  priorite  == null ? "" : priorite);
         model.addAttribute("motif",     motif     == null ? "" : motif);
@@ -1253,6 +1262,11 @@ public class DemandeController {
     @PostMapping("/fiche/{id}/payer-finance")
     public String payerFinance(@PathVariable String id,
                                @RequestParam(required = false) String commentaire,
+                               @RequestParam(required = false) String montantPaye,
+                               @RequestParam(required = false) String tauxChange,
+                               @RequestParam(required = false)
+                               @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
+                               java.time.LocalDate dateTaux,
                                RedirectAttributes redirectAttributes) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (!hasFinanceAccess(auth)) {
@@ -1263,17 +1277,37 @@ public class DemandeController {
         Utilisateur principal = (Utilisateur) auth.getPrincipal();
         Utilisateur current = utilisateurService.getUtilisateurByMail(principal.getMail());
         DemandeMere demande = demandeMereService.getDemandeById(id);
-        if (demande == null || !demandeMereService.marquerCommePayee(demande, current, commentaire)) {
-            redirectAttributes.addFlashAttribute("ko", "Cette demande ne peut pas être marquée comme payée.");
+        // Le taux en ariary est saisi par la Finance au paiement (celui de la demande est indicatif)
+        PaiementDirectService.Reglement reglement = new PaiementDirectService.Reglement(
+                nombreSaisi(montantPaye), nombreSaisi(tauxChange), dateTaux);
+        try {
+            if (demande == null || !demandeMereService.marquerCommePayee(demande, current, commentaire, reglement)) {
+                redirectAttributes.addFlashAttribute("ko", "Cette demande ne peut pas être marquée comme payée.");
+                return "redirect:/demande/fiche/" + id;
+            }
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("ko", e.getMessage());
             return "redirect:/demande/fiche/" + id;
         }
-        historiqueFinanceDemandeService.logPaiementEffectue(demande, current, commentaire);
+        PaiementDirect paiement = paiementDirectService.getPaiementDirectParDemande(demande).orElse(null);
+        historiqueFinanceDemandeService.logPaiementEffectue(demande, current, commentaire, paiement);
 
         List<Utilisateur> financeUsers = utilisateurService.getUtilisateursByRole("FINANCE");
-        ess.envoyerMailPaiementEffectue(demande, current, commentaire, financeUsers);
+        ess.envoyerMailPaiementEffectue(demande, current, commentaire, paiement, financeUsers);
 
-        redirectAttributes.addFlashAttribute("ok", "Demande marquée comme payée.");
+        redirectAttributes.addFlashAttribute("ok", "Demande marquée comme payée"
+                + (paiement != null && paiement.isReglementSaisi() ? " : " + paiement.getLibelleReglement() : "") + ".");
         return "redirect:/demande/fiche/" + id;
+    }
+
+    /** Nombre saisi (« 5 029,58 » ou « 5029.58 ») ; {@code null} si vide ou illisible. */
+    private static Double nombreSaisi(String valeur) {
+        if (valeur == null || valeur.isBlank()) return null;
+        try {
+            return Double.parseDouble(valeur.replaceAll("[\\s\u00A0\u202F]", "").replace(",", "."));
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     @PostMapping("/fiche/{id}/prix")

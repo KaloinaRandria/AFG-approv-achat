@@ -13,6 +13,7 @@ import afg.achat.afgApprovAchat.repository.stock.StockFilleRepo;
 import afg.achat.afgApprovAchat.repository.stock.StockMereRepo;
 import afg.achat.afgApprovAchat.service.demande.DemandeFilleService;
 import afg.achat.afgApprovAchat.service.demande.DemandeMereService;
+import afg.achat.afgApprovAchat.service.securite.DomaineSortie;
 import afg.achat.afgApprovAchat.service.stock.LotStockService;
 import afg.achat.afgApprovAchat.service.stock.ReservationStockService;
 import afg.achat.afgApprovAchat.model.util.StatutDemande;
@@ -29,6 +30,7 @@ import java.time.LocalTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @Transactional
@@ -51,9 +53,11 @@ public class BonSortieService {
      *
      * @param quantitesParLigne quantité à sortir par identifiant de ligne de demande ;
      *                          les quantités nulles ou négatives sont ignorées
+     * @param domaines          domaines dont l'auteur fait les sorties ({@link DomaineSortie#geres}) :
+     *                          une ligne d'un autre domaine est refusée
      */
     public BonSortieMere creerEtConfirmer(DemandeMere demande, Utilisateur mg, String commentaire,
-                                          Map<Integer, Double> quantitesParLigne) {
+                                          Map<Integer, Double> quantitesParLigne, Set<DomaineSortie> domaines) {
         // ── 1. Contrôles (avant toute écriture) ──
         Map<DemandeFille, Double> aSortir = new LinkedHashMap<>();
         for (Map.Entry<Integer, Double> e : quantitesParLigne.entrySet()) {
@@ -65,6 +69,10 @@ public class BonSortieService {
             if (df == null || df.getDemandeMere() == null
                     || !demande.getId().equals(df.getDemandeMere().getId())) {
                 throw new IllegalArgumentException("Ligne de demande invalide pour cette demande.");
+            }
+            // Chaque service sort ses propres articles : informatique pour l'IT, le reste pour les M.G.
+            if (!DomaineSortie.concerne(df, domaines)) {
+                throw new IllegalArgumentException(refusDomaine(df));
             }
             aSortir.put(df, quantite);
         }
@@ -214,7 +222,7 @@ public class BonSortieService {
      * l'état de livraison de la demande est recalculé ; les quantités redeviennent
      * disponibles pour un nouveau bon de sortie.
      */
-    public BonSortieMere annulerBonSortie(int bsId, Utilisateur auteur, String motif) {
+    public BonSortieMere annulerBonSortie(int bsId, Utilisateur auteur, String motif, Set<DomaineSortie> domaines) {
         String motifNettoye = motif == null ? "" : motif.trim();
         if (motifNettoye.isEmpty()) {
             throw new IllegalArgumentException("Le motif d'annulation est obligatoire.");
@@ -225,12 +233,20 @@ public class BonSortieService {
         if (bs.getStatut() != BonSortieMere.StatutBonSortie.CONFIRME) {
             throw new IllegalStateException("Seul un bon de sortie confirmé peut être annulé.");
         }
+        List<BonSortieFille> lignesBs = bsFilleRepo.findByBonSortieMere(bs);
+        // Mêmes droits que la création : le bon ne contient que des articles des domaines de l'auteur
+        for (BonSortieFille ligne : lignesBs) {
+            if (!domaines.contains(DomaineSortie.de(ligne.getArticle()))) {
+                throw new IllegalStateException("Ce bon de sortie contient des articles sortis par "
+                        + DomaineSortie.de(ligne.getArticle()).getLibelle() + " : vous ne pouvez pas l'annuler.");
+            }
+        }
 
         DemandeMere demande = bs.getDemandeMere();
         StockMere stockMere = stockMereRepo.findByDemandeMere(demande).orElse(null);
         LocalDateTime dateSortie = bs.getDateConfirmation() != null ? bs.getDateConfirmation() : bs.getDateCreation();
 
-        for (BonSortieFille ligne : bsFilleRepo.findByBonSortieMere(bs)) {
+        for (BonSortieFille ligne : lignesBs) {
             double quantite = ligne.getQuantiteSortie();
             if (quantite <= 0) continue;
 
@@ -305,15 +321,20 @@ public class BonSortieService {
      * @param statut statut demandé ; {@code null} ou BROUILLON : confirmés et annulés
      * @param du     début de période inclus ; {@code null} : sans limite
      * @param au     fin de période incluse (toute la journée) ; {@code null} : sans limite
+     * @param domaines domaines consultés ({@link DomaineSortie#visibles}) : bons qui contiennent au
+     *                 moins un article de l'un d'eux
      */
     public Page<BonSortieMere> rechercher(BonSortieMere.StatutBonSortie statut, LocalDate du, LocalDate au,
-                                          String numero, String demandeur, String article, Pageable pageable) {
+                                          String numero, String demandeur, String article,
+                                          Set<DomaineSortie> domaines, Pageable pageable) {
+        if (domaines == null || domaines.isEmpty()) return Page.empty(pageable);
         List<BonSortieMere.StatutBonSortie> statuts =
                 (statut == null || !STATUTS_LISTE.contains(statut)) ? STATUTS_LISTE : List.of(statut);
         return bsMereRepo.rechercher(statuts,
                 du == null ? LocalDateTime.of(1900, 1, 1, 0, 0) : du.atStartOfDay(),
                 au == null ? LocalDateTime.of(2999, 12, 31, 23, 59, 59) : au.atTime(LocalTime.MAX),
-                texte(numero), texte(demandeur), texte(article), pageable);
+                texte(numero), texte(demandeur), texte(article),
+                domaines.containsAll(DomaineSortie.TOUS), domaines.contains(DomaineSortie.IT), pageable);
     }
 
     /** Nombre de lignes et montant total de chaque bon, par identifiant de bon. */
@@ -332,7 +353,7 @@ public class BonSortieService {
 
     /**
      * Un bon de sortie peut être fait sur la demande : demande de matériel validée, pas encore soldée.
-     * (Le rôle Moyens Généraux est vérifié par l'appelant.)
+     * (Les domaines de l'utilisateur sont vérifiés par {@link #resteASortir}.)
      */
     public static boolean peutCreerBonSortie(DemandeMere demande) {
         return demande != null
@@ -346,6 +367,23 @@ public class BonSortieService {
      * lots FIFO moins le stock réservé par les autres demandes, réparti en priorité sur les
      * lignes STOCK (leur réservation) avant les lignes ACHAT — même calcul que la sortie.
      */
+    /**
+     * L'utilisateur peut faire un bon de sortie sur la demande : elle le permet
+     * ({@link #peutCreerBonSortie}) et il reste des articles de ses domaines à sortir.
+     */
+    public boolean resteASortir(DemandeMere demande, Set<DomaineSortie> domaines) {
+        return peutCreerBonSortie(demande) && !lignesASortir(demande, domaines).isEmpty();
+    }
+
+    /** Lignes restant à sortir des seuls domaines indiqués (celles des autres services sont écartées). */
+    public List<afg.achat.afgApprovAchat.DTO.LigneRestanteDTO> lignesASortir(DemandeMere demande,
+                                                                              Set<DomaineSortie> domaines) {
+        return lignesASortir(demande).stream()
+                .filter(l -> DomaineSortie.concerne(l.getDemandeFille(), domaines))
+                .toList();
+    }
+
+    /** Toutes les lignes restant à sortir, quel que soit le service qui les sort. */
     public List<afg.achat.afgApprovAchat.DTO.LigneRestanteDTO> lignesASortir(DemandeMere demande) {
         List<DemandeFille> lignesActives = demandeFilleService.getDemandeFilleByDemandeMere(demande).stream()
                 .filter(df -> df.getStatut() != StatutDemande.REFUSE)
@@ -362,6 +400,14 @@ public class BonSortieService {
                 })
                 .filter(l -> l.getRestant() > 0)
                 .toList();
+    }
+
+    /** Message de refus d'une ligne qui n'est pas du domaine de l'utilisateur. */
+    private static String refusDomaine(DemandeFille df) {
+        DomaineSortie domaine = DomaineSortie.de(df);
+        return "« " + df.getArticle().getDesignation() + " » est "
+                + (domaine == DomaineSortie.IT ? "du matériel informatique" : "un article des Moyens Généraux")
+                + " : sa sortie de stock est faite par " + domaine.getLibelle() + ".";
     }
 
     public double getQuantiteRestante(DemandeFille demandeFille) {

@@ -290,6 +290,7 @@ public class EmailSenderService {
     public void envoyerMailPaiementEffectue(DemandeMere demande,
                                             Utilisateur payeur,
                                             String commentaire,
+                                            afg.achat.afgApprovAchat.model.paiement.PaiementDirect paiement,
                                             List<Utilisateur> financeUsers) {
         if (financeUsers == null || financeUsers.isEmpty()) return;
 
@@ -310,9 +311,12 @@ public class EmailSenderService {
             props.put("payeur",       payeur);
             props.put("destinataire", destinataire);
             props.put("datePaiement", datePaiement);
-            props.put("montant",      afg.achat.afgApprovAchat.service.util.FormatNumber.montant(
-                    demande.getTotalEstime() != null ? demande.getTotalEstime() : demande.getTotalPrix(),
-                    demande.getCodeDevise()));
+            // Montant payé au cours saisi par la Finance ; à défaut, total de la demande
+            props.put("montant",      paiement != null && paiement.isReglementSaisi()
+                    ? paiement.getLibelleReglement()
+                    : afg.achat.afgApprovAchat.service.util.FormatNumber.montant(
+                            demande.getTotalEstime() != null ? demande.getTotalEstime() : demande.getTotalPrix(),
+                            demande.getCodeDevise()));
             props.put("commentaire",  commentaire);
             props.put("lienFiche",    baseUrl + "/demande/fiche/" + demande.getId());
 

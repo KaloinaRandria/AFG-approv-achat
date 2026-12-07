@@ -240,6 +240,8 @@
                                       th:if="${demande.statutTransmissionFinance != null and demande.statutTransmissionFinance.name() == 'PAYEE'}">
                                     <i class="fas fa-check-circle me-1"></i>Payée
                                 </span>
+                                <div class="small text-muted mt-1" th:if="${reglements != null and reglements.containsKey(demande.id)}"
+                                     th:text="${reglements.get(demande.id)}"></div>
                             </td>
 
 <!--                            <td>-->
