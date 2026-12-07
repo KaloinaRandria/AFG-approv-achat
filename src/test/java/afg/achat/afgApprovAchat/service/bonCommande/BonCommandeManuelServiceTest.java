@@ -52,6 +52,7 @@ class BonCommandeManuelServiceTest {
     // Par défaut lireDevise renvoie null : bon en ariary
     @Mock afg.achat.afgApprovAchat.service.util.DeviseService deviseService;
 
+    @Mock afg.achat.afgApprovAchat.service.util.CoursOfficielService coursOfficielService;
     @InjectMocks BonCommandeManuelService service;
 
     private final Authentication createur = auth("ROLE_MOYENS_GENERAUX", "ROLE_MAKER");
@@ -179,6 +180,13 @@ class BonCommandeManuelServiceTest {
 
         service.soumettre("BC9", current, auth("ROLE_MOYENS_GENERAUX"));
         assertEquals(EtapeValidation.MG, bc.getEtapeValidation());
+    }
+
+    @Test
+    void sansCoursOfficielLeBonResteEnBrouillon() {
+        doThrow(new WorkflowException("cours à valider")).when(coursOfficielService).figer(bc);
+        assertThrows(WorkflowException.class, () -> service.soumettre("BC9", current, createur));
+        assertEquals(StatutBonCommande.BROUILLON, bc.getStatut());
     }
 
     @Test

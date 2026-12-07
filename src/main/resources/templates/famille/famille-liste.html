@@ -114,13 +114,13 @@
                                             <input type="hidden" name="valeur" th:value="${!f.materielInformatique}">
                                             <button type="submit"
                                                     th:class="${f.materielInformatique} ? 'btn btn-sm btn-info text-white' : 'btn btn-sm btn-outline-secondary'"
-                                                    th:title="${f.materielInformatique} ? 'Matériel informatique : sortie par l''IT. Cliquer pour la confier aux Moyens Généraux' : 'Sortie par les Moyens Généraux. Cliquer pour la confier à l''IT (matériel informatique)'"
+                                                    th:title="${f.materielInformatique} ? 'Matériel informatique : sortie par l\'IT. Cliquer pour la confier aux Moyens Généraux' : 'Sortie par les Moyens Généraux. Cliquer pour la confier à l\'IT (matériel informatique)'"
                                                     th:data-confirm="${f.materielInformatique}
                                                         ? 'Confier la sortie de stock de « ' + ${f.description} + ' » aux Moyens Généraux ?'
                                                         : 'Classer « ' + ${f.description} + ' » en matériel informatique ?'"
                                                     th:data-confirm-texte="${f.materielInformatique}
-                                                        ? 'Ses articles ne seront plus sortis par l''IT.'
-                                                        : 'Ses ' + ${nb} + ' article(s) seront sortis du stock par l''IT, et visibles par l''IT dans l''état du stock.'"
+                                                        ? 'Ses articles ne seront plus sortis par l\'IT.'
+                                                        : 'Ses ' + ${nb} + ' article(s) seront sortis du stock par l\'IT, et visibles par l\'IT dans l\'état du stock.'"
                                                     data-confirm-bouton="Confirmer">
                                                 <i th:class="${f.materielInformatique} ? 'fas fa-laptop me-1' : 'fas fa-building me-1'"></i>
                                                 <span th:text="${f.materielInformatique} ? 'IT' : 'Moyens Généraux'">Moyens Généraux</span>

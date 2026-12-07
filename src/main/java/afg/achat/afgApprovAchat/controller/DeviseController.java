@@ -2,6 +2,8 @@ package afg.achat.afgApprovAchat.controller;
 
 import afg.achat.afgApprovAchat.model.util.Devise;
 import afg.achat.afgApprovAchat.service.util.CoursIndicatifService;
+import afg.achat.afgApprovAchat.service.util.CoursOfficielService;
+import afg.achat.afgApprovAchat.service.util.PropositionCoursService;
 import afg.achat.afgApprovAchat.service.util.DeviseService;
 import afg.achat.afgApprovAchat.service.util.FormatNumber;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,14 +25,16 @@ import java.util.*;
 @Controller
 @RequestMapping("/devise")
 public class DeviseController {
-    /** Au-delà de ce nombre de jours sans mise à jour, un cours est signalé comme ancien. */
-    static final long JOURS_COURS_ANCIEN = 7;
-
     @Autowired
     DeviseService deviseService;
     @Autowired
     CoursIndicatifService coursIndicatifService;
+    @Autowired
+    CoursOfficielService coursOfficielService;
+    @Autowired
+    PropositionCoursService propositionCoursService;
 
+    @PreAuthorize("hasAnyRole('ADMIN','FINANCE','FINANCE_CONSULT','MOYENS_GENERAUX')")
     @GetMapping("/devise-pages")
     public String goToDevisePage(Model model, HttpServletRequest request) {
 
@@ -48,9 +52,8 @@ public class DeviseController {
                         ChronoUnit.DAYS.between(d.getDateMiseAJour().toLocalDate(), aujourdhui));
             }
         }
-        long coursAnciens = etrangeres.stream()
-                .filter(d -> joursDepuisMaj.getOrDefault(d.getId(), Long.MAX_VALUE) > JOURS_COURS_ANCIEN)
-                .count();
+        Map<Integer, Boolean> coursValides = new HashMap<>();
+        etrangeres.forEach(d -> coursValides.put(d.getId(), coursOfficielService.estValide(d)));
 
         model.addAttribute("peutModifier",
                 request.isUserInRole("ROLE_ADMIN") || request.isUserInRole("ROLE_FINANCE"));
@@ -58,8 +61,9 @@ public class DeviseController {
         model.addAttribute("devisesEtrangeres", etrangeres);
         model.addAttribute("deviseReference", deviseService.getDeviseReference());
         model.addAttribute("joursDepuisMaj", joursDepuisMaj);
-        model.addAttribute("joursCoursAncien", JOURS_COURS_ANCIEN);
-        model.addAttribute("coursAnciens", coursAnciens);
+        model.addAttribute("validiteJoursOuvres", coursOfficielService.getValiditeJoursOuvres());
+        model.addAttribute("coursValides", coursValides);
+        model.addAttribute("coursAnciens", coursValides.values().stream().filter(v -> !v).count());
         model.addAttribute("derniereMaj", etrangeres.stream()
                 .map(Devise::getDateMiseAJour).filter(Objects::nonNull)
                 .max(Comparator.naturalOrder()).orElse(null));
@@ -74,7 +78,7 @@ public class DeviseController {
     @PostMapping("save-devise")
     public String insertDevise(@RequestParam(name = "acronyme") String acronyme,
                                @RequestParam(name = "designation") String designation,
-                               @RequestParam(name = "coursAriary") String coursAriary,
+                               @RequestParam(name = "coursAriary", required = false) String coursAriary,
                                RedirectAttributes redirectAttributes) {
         try {
             String code = acronyme == null ? "" : acronyme.trim().toUpperCase();
@@ -87,17 +91,19 @@ public class DeviseController {
             if (deviseService.existeAcronyme(code)) {
                 throw new IllegalArgumentException("la devise " + code + " existe déjà.");
             }
-            double cours = lireCours(coursAriary);
+            // Cours facultatif : il peut être validé plus tard
+            double cours = coursAriary == null || coursAriary.isBlank() ? 0 : lireCours(coursAriary);
 
             Devise devise = new Devise();
             devise.setAcronyme(code);
             devise.setDesignation(designation.trim());
             devise.setCoursAriary(String.valueOf(cours));
-            devise.setDateMiseAJour(String.valueOf(LocalDateTime.now()));
+            if (cours > 0) devise.setDateMiseAJour(String.valueOf(LocalDateTime.now()));
             deviseService.insertDevise(devise);
             redirectAttributes.addFlashAttribute("ok", "Devise " + devise.getDesignation()
-                    + " (" + devise.getAcronyme() + ") ajoutée : 1 " + code + " = "
-                    + FormatNumber.cours(cours) + " MGA" + ".");
+                    + " (" + devise.getAcronyme() + ") ajoutée"
+                    + (cours > 0 ? " : 1 " + code + " = " + FormatNumber.cours(cours) + " MGA."
+                                 : ", sans cours pour l'instant."));
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("ko", "Erreur lors de l'ajout de la devise : " + e.getMessage());
         }
@@ -120,6 +126,43 @@ public class DeviseController {
                     + FormatNumber.cours(deviseModifier.getCoursAriary()) + " MGA" + ".");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("ko", "Erreur lors de la modification du cours : " + e.getMessage());
+        }
+        return "redirect:/devise/devise-pages";
+    }
+
+    /** La Finance valide le cours proposé automatiquement : il devient officiel. */
+    @PreAuthorize("hasAnyRole('ADMIN','FINANCE')")
+    @PostMapping("/valider-cours")
+    public String validerCours(@RequestParam int idDevise, @RequestParam double coursPropose,
+                               RedirectAttributes redirectAttributes) {
+        try {
+            Devise d = deviseService.validerProposition(idDevise, coursPropose);
+            redirectAttributes.addFlashAttribute("ok", "Cours validé : 1 " + d.getAcronyme() + " = "
+                    + FormatNumber.cours(d.getCoursAriary()) + " MGA.");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("ko", "Cours non validé : " + e.getMessage());
+        }
+        return "redirect:/devise/devise-pages";
+    }
+
+    /** Relance la récupération du matin ; les cours lus restent à valider. */
+    @PreAuthorize("hasAnyRole('ADMIN','FINANCE')")
+    @PostMapping("/proposer-cours")
+    public String proposerCours(RedirectAttributes redirectAttributes) {
+        try {
+            PropositionCoursService.Resultat r = propositionCoursService.proposer();
+            StringBuilder message = new StringBuilder(r.proposees().isEmpty()
+                    ? "Aucun nouveau cours à valider." : "Cours à valider : " + String.join(", ", r.proposees()) + ".");
+            if (!r.dejaValidees().isEmpty()) {
+                message.append(" Déjà validés aujourd'hui : ").append(String.join(", ", r.dejaValidees())).append(".");
+            }
+            if (!r.nonPubliees().isEmpty()) {
+                message.append(" À saisir (non publiés par la source) : ").append(String.join(", ", r.nonPubliees())).append(".");
+            }
+            redirectAttributes.addFlashAttribute("ok", message.toString());
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("ko", "Cours non récupérés : " + e.getMessage()
+                    + " Vous pouvez les saisir.");
         }
         return "redirect:/devise/devise-pages";
     }

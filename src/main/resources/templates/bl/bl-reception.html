@@ -44,7 +44,9 @@
                             <label for="devise" class="form-label fw-bold">Devise</label>
                             <input type="text" id="devise" class="form-control" readonly
                                    th:value="${bonCommandeMere.codeDevise}">
-                            <div class="form-text" th:if="${bonCommandeMere.deviseEtrangere}"
+                            <div class="form-text" th:if="${bonCommandeMere.deviseEtrangere and !bonCommandeMere.tauxConnu}">
+                                Celle du bon de commande. Son cours sera celui validé par la Finance.</div>
+                            <div class="form-text" th:if="${bonCommandeMere.deviseEtrangere and bonCommandeMere.tauxConnu}"
                                  th:text="'Celle du bon de commande. Stock valorisé en MGA au cours du bon : 1 ' + ${bonCommandeMere.codeDevise} + ' = '
                                           + ${T(afg.achat.afgApprovAchat.service.util.FormatNumber).montant(bonCommandeMere.tauxEffectif, 'MGA')} + '.'"></div>
                             <div class="form-text" th:unless="${bonCommandeMere.deviseEtrangere}">Celle du bon de commande.</div>

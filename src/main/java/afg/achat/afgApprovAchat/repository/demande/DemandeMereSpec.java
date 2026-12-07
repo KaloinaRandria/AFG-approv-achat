@@ -66,6 +66,11 @@ public final class DemandeMereSpec {
                 predicates.add(cb.equal(root.get("statut"), c.statut()));
             }
 
+            // ── Refusées : masquées tant qu'on ne les demande pas par le filtre Statut ──
+            if (c.masquerRefusees()) {
+                predicates.add(cb.notEqual(root.get("statut"), StatutDemande.REFUSE));
+            }
+
             // ── Brouillons : visibles uniquement par leur créateur ──────────
             if (c.brouillonsDe() != null) {
                 predicates.add(cb.or(
@@ -139,7 +144,8 @@ public final class DemandeMereSpec {
             Integer         myStatut,
             List<Integer>   myVisibleIds,
             TypeDemande     typeDemande,
-            Integer         brouillonsDe
+            Integer         brouillonsDe,
+            boolean         masquerRefusees
     ) {
         // Builder statique
         public static Builder builder() { return new Builder(); }
@@ -163,6 +169,7 @@ public final class DemandeMereSpec {
             private List<Integer> myVisibleIds  = null;
             private TypeDemande   typeDemande   = null;
             private Integer       brouillonsDe  = null;
+            private boolean       masquerRefusees = false;
 
             public Builder num(String v)              { num = v == null ? "" : v.trim(); return this; }
             public Builder demandeur(String v)        { demandeur = v == null ? "" : v.trim(); return this; }
@@ -191,11 +198,13 @@ public final class DemandeMereSpec {
             public Builder myVisibleIds(List<Integer> v)  { myVisibleIds = v; return this; }
             /** Les brouillons ne sont visibles que par leur créateur (cet utilisateur). */
             public Builder brouillonsDe(Integer v)        { brouillonsDe = v; return this; }
+            /** Écarte les demandes refusées (liste des demandes sans filtre de statut). */
+            public Builder masquerRefusees(boolean v)     { masquerRefusees = v; return this; }
 
             public SearchCriteria build() {
                 return new SearchCriteria(num, demandeur, type, priorite, motif,
                         statut, statuts, paiementDirectOnly, statutTransmissionFinance, statutsTransmissionFinance,
-                        dateFrom, dateTo, demandeurIds, roleStatuts, myStatut, myVisibleIds, typeDemande, brouillonsDe);
+                        dateFrom, dateTo, demandeurIds, roleStatuts, myStatut, myVisibleIds, typeDemande, brouillonsDe, masquerRefusees);
             }
         }
     }

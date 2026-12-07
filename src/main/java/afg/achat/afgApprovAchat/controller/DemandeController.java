@@ -523,6 +523,7 @@ public class DemandeController {
                 .priorite(priorite)
                 .motif(motif)
                 .statut(statutFilter)
+                .masquerRefusees(statutFilter == null)
                 .brouillonsDe(current.getId())
                 .dateFrom(DemandeMereService.toFrom(dateFrom))
                 .dateTo(DemandeMereService.toTo(dateTo));

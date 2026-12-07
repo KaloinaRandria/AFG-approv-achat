@@ -65,6 +65,7 @@ public class BonCommandeManuelService {
     private final BesoinAchatService besoinAchatService;
     private final IdGenerator idGenerator;
     private final DeviseService deviseService;
+    private final afg.achat.afgApprovAchat.service.util.CoursOfficielService coursOfficielService;
 
     // ── Droits ───────────────────────────────────────────────────────────────
 
@@ -252,6 +253,9 @@ public class BonCommandeManuelService {
         if (bc.getFournisseur() == null) {
             throw new WorkflowException("Choisissez le fournisseur avant de soumettre le bon de commande.");
         }
+
+        // Cours officiel du jour, figé à partir d'ici
+        coursOfficielService.figer(bc);
 
         bc.setStatut(StatutBonCommande.EN_ATTENTE_VALIDATION);
         bc.setEtapeValidation(EtapeValidation.MG);

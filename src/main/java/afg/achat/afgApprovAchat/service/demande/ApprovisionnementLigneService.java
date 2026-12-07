@@ -61,6 +61,11 @@ public class ApprovisionnementLigneService {
                     + " disponible(s), une fois déduit le stock réservé par les autres demandes.");
         }
 
+        if (!ligne.getDemandeMere().isTauxConnu()) {
+            throw new IllegalArgumentException("La Finance doit d'abord définir le cours "
+                    + ligne.getDemandeMere().getCodeDevise() + " : le stock est valorisé en ariary.");
+        }
+
         // Prix FIFO en ariary, exprimé dans la devise de la demande
         double prixAriary;
         try {

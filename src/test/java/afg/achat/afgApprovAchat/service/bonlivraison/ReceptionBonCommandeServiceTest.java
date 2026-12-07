@@ -58,6 +58,7 @@ class ReceptionBonCommandeServiceTest {
     @Mock StockMereService stockMereService;
     @Mock IdGenerator idGenerator;
 
+    @Mock afg.achat.afgApprovAchat.service.util.CoursOfficielService coursOfficielService;
     @InjectMocks ReceptionBonCommandeService service;
 
     private static final String DATE = LocalDateTime.now().minusHours(1).withNano(0).toString();

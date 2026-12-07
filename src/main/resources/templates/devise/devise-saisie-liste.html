@@ -24,16 +24,24 @@
                     <i class="fas fa-coins icon-gradient-blue"></i> Devises et cours
                 </h1>
                 <div class="text-muted small">
-                    Cours de chaque devise en Ariary, tenus par la Finance. Ils donnent le taux indicatif des
+                    Cours de chaque devise en Ariary, fixés par la Finance. Un cours est proposé chaque matin ;
+                    il ne devient officiel qu'une fois validé. Les cours officiels donnent le taux indicatif des
                     demandes, bons de commande et bons de livraison saisis en devise ; le taux réel d'un paiement
                     direct est saisi par la Finance au moment du paiement. La comptabilité, le budget et le stock
                     restent en Ariary.
                 </div>
             </div>
-            <button th:if="${peutModifier}" type="button" class="btn btn-gradient-green"
-                    data-bs-toggle="modal" data-bs-target="#ajoutDeviseModal">
-                <i class="fas fa-plus me-1"></i> Nouvelle devise
-            </button>
+            <div th:if="${peutModifier}" class="d-flex gap-2 flex-wrap">
+                <form th:action="@{/devise/proposer-cours}" method="post">
+                    <button type="submit" class="btn btn-outline-primary">
+                        <i class="fas fa-cloud-download-alt me-1"></i> Récupérer les cours du jour
+                    </button>
+                </form>
+                <button type="button" class="btn btn-gradient-green"
+                        data-bs-toggle="modal" data-bs-target="#ajoutDeviseModal">
+                    <i class="fas fa-plus me-1"></i> Nouvelle devise
+                </button>
+            </div>
         </div>
 
         <!-- Indicateurs -->
@@ -79,7 +87,7 @@
                     <div>
                         <div class="fx-kpi-label">À mettre à jour</div>
                         <div class="fx-kpi-value" th:text="${coursAnciens}">0</div>
-                        <div class="small text-muted" th:text="${'cours de plus de ' + joursCoursAncien + ' jours'}"></div>
+                        <div class="small text-muted" th:text="${'sans cours validé depuis ' + validiteJoursOuvres + ' jour(s) ouvré(s)'}"></div>
                     </div>
                 </div>
             </div>
@@ -101,7 +109,7 @@
                     <div class="card-body">
                         <div class="row g-3" id="listeDevises" th:unless="${#lists.isEmpty(devisesEtrangeres)}">
                             <div class="col-md-6 fx-item" th:each="d : ${devisesEtrangeres}"
-                                 th:with="jours=${joursDepuisMaj.get(d.id)}, ancien=${jours == null or jours > joursCoursAncien}"
+                                 th:with="jours=${joursDepuisMaj.get(d.id)}, ancien=${!coursValides.get(d.id)}"
                                  th:attr="data-recherche=${#strings.toLowerCase(d.acronyme + ' ' + d.designation)}">
                                 <div class="fx-card" th:classappend="${ancien ? 'is-stale' : ''}">
                                     <div class="d-flex align-items-center gap-3">
@@ -112,13 +120,36 @@
                                         </div>
                                     </div>
 
-                                    <div class="fx-rate">
+                                    <div class="fx-rate" th:unless="${d.coursAriary > 0}">
+                                        <small>Cours à définir par la Finance</small>
+                                    </div>
+                                    <div class="fx-rate" th:if="${d.coursAriary > 0}">
                                         <span th:text="${FN.cours(d.coursAriary)}">0</span> <small>MGA</small>
                                     </div>
-                                    <div class="fx-inverse">
+                                    <div class="fx-inverse" th:if="${d.coursAriary > 0}">
                                         1 <span th:text="${d.acronyme}"></span> = <span th:text="${FN.cours(d.coursAriary) + ' MGA'}"></span>
                                         <span class="text-muted mx-1">·</span>
                                         1 000 MGA = <span th:text="${FN.montant(1000 / d.coursAriary, d.acronyme)}"></span>
+                                    </div>
+
+                                    <div class="fx-indicatif-box mt-3 mb-3" th:if="${d.coursPropose != null}">
+                                        <div>
+                                            <div>Cours proposé : <span class="valeur" th:text="${FN.cours(d.coursPropose) + ' MGA'}"></span>
+                                                <span th:if="${d.coursAriary > 0}"
+                                                      th:with="pct=${(d.coursPropose - d.coursAriary) / d.coursAriary * 100}"
+                                                      th:text="${'(' + (pct > 0 ? '+' : '') + #numbers.formatDecimal(pct, 1, 2, 'COMMA') + ' %)'}"></span>
+                                            </div>
+                                            <div class="small text-muted"
+                                                 th:text="${d.sourceCoursPropose + (d.dateCoursPropose != null ? ', ' + #temporals.format(d.dateCoursPropose, 'dd/MM/yyyy HH:mm') : '')}"></div>
+                                        </div>
+                                        <form th:if="${peutModifier}" th:action="@{/devise/valider-cours}" method="post">
+                                            <input type="hidden" name="idDevise" th:value="${d.id}">
+                                            <input type="hidden" name="coursPropose" th:value="${d.coursPropose}">
+                                            <button type="submit" class="btn btn-sm btn-gradient-green">
+                                                <i class="fas fa-check me-1"></i>Valider
+                                            </button>
+                                        </form>
+                                        <span th:unless="${peutModifier}" class="fx-pill warn">En attente de la Finance</span>
                                     </div>
 
                                     <div class="fx-foot">
@@ -174,7 +205,7 @@
                             <div class="flex-grow-1">
                                 <label for="convDe" class="form-label mb-1">De</label>
                                 <select class="form-select" id="convDe">
-                                    <option th:each="d : ${devisesEtrangeres}" th:value="${d.coursAriary}"
+                                    <option th:each="d : ${devisesEtrangeres}" th:if="${d.coursAriary > 0}" th:value="${d.coursAriary}"
                                             th:attr="data-code=${d.acronyme}" th:text="${d.acronyme + ' — ' + d.designation}"></option>
                                     <option value="1" data-code="MGA">MGA — Ariary</option>
                                 </select>
@@ -187,7 +218,7 @@
                                 <label for="convVers" class="form-label mb-1">Vers</label>
                                 <select class="form-select" id="convVers">
                                     <option value="1" data-code="MGA" selected>MGA — Ariary</option>
-                                    <option th:each="d : ${devisesEtrangeres}" th:value="${d.coursAriary}"
+                                    <option th:each="d : ${devisesEtrangeres}" th:if="${d.coursAriary > 0}" th:value="${d.coursAriary}"
                                             th:attr="data-code=${d.acronyme}" th:text="${d.acronyme + ' — ' + d.designation}"></option>
                                 </select>
                             </div>
@@ -206,10 +237,14 @@
                         <h6 class="fw-bold text-body"><i class="fas fa-info-circle text-primary me-2"></i>Bon à savoir</h6>
                         <ul class="ps-3 mb-0">
                             <li class="mb-1">Le cours est la valeur de <strong>1 unité</strong> de la devise en Ariary.</li>
-                            <li class="mb-1">Un document saisi en devise garde le cours du jour de sa saisie :
-                                une mise à jour ne modifie pas les documents existants.</li>
+                            <li class="mb-1">Le cours est figé à la validation des Moyens Généraux pour une demande, à la
+                                soumission pour un bon de commande. Sans cours validé récent, le document attend.</li>
+                            <li class="mb-1">Une mise à jour ne modifie pas les documents dont le cours est figé.</li>
                             <li>Chaque changement de cours est tracé (ancien cours, nouveau cours, auteur, date).</li>
                         </ul>
+                        <div class="mt-2">Cours proposés :
+                            <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates By Exchange Rate API</a>
+                            (marché, pas le cours de la Banque centrale).</div>
                     </div>
                 </div>
             </div>
@@ -219,7 +254,7 @@
 
 <!-- Ajout d'une devise -->
 <div class="modal fade" id="ajoutDeviseModal" tabindex="-1" aria-labelledby="ajoutDeviseLabel" aria-hidden="true"
-     sec:authorize="hasAnyRole('ROLE_ADMIN','ROLE_MOYENS_GENERAUX')">
+     sec:authorize="hasAnyRole('ROLE_ADMIN','ROLE_FINANCE')">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <form th:action="@{/devise/save-devise}" method="post" id="deviseForm">
@@ -241,14 +276,14 @@
                                    placeholder="Dollar américain" required>
                         </div>
                         <div class="col-12">
-                            <label for="coursAriary" class="form-label required-field">Cours en Ariary</label>
+                            <label for="coursAriary" class="form-label">Cours en Ariary (facultatif)</label>
                             <div class="input-group">
                                 <span class="input-group-text" id="ajoutPrefixe">1 ??? =</span>
                                 <input type="text" inputmode="decimal" class="form-control" id="coursAriary"
-                                       name="coursAriary" placeholder="4 500,00" required>
+                                       name="coursAriary" placeholder="4 500,00">
                                 <span class="input-group-text">MGA</span>
                             </div>
-                            <div class="form-text">Code ISO 4217 (USD, EUR, CNY…). Le code ne pourra plus être modifié.</div>
+                            <div class="form-text">Sans cours, la devise est utilisable mais ses documents attendront la validation d'un cours. Code ISO 4217 (USD, EUR, CNY…). Le code ne pourra plus être modifié.</div>
                             <div class="fx-indicatif mt-2" data-cible="coursAriary"></div>
                         </div>
                     </div>
@@ -264,7 +299,7 @@
 
 <!-- Mise à jour du cours -->
 <div class="modal fade" id="editCoursModal" tabindex="-1" aria-labelledby="editCoursLabel" aria-hidden="true"
-     sec:authorize="hasAnyRole('ROLE_ADMIN','ROLE_MOYENS_GENERAUX')">
+     sec:authorize="hasAnyRole('ROLE_ADMIN','ROLE_FINANCE')">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <form th:action="@{/devise/modifier-cours}" method="post">
@@ -484,9 +519,9 @@
                 coursActuel = parseFloat(b.dataset.cours);
                 document.getElementById('edit-id').value = b.dataset.id;
                 document.getElementById('edit-prefixe').textContent = '1 ' + b.dataset.acronyme + ' =';
-                document.getElementById('edit-actuel').textContent = '1 ' + b.dataset.acronyme + ' = ' + coursTexte(coursActuel);
+                document.getElementById('edit-actuel').textContent = coursActuel > 0 ? '1 ' + b.dataset.acronyme + ' = ' + coursTexte(coursActuel) : 'À définir';
                 document.getElementById('edit-designation').textContent = b.dataset.designation;
-                editCours.value = saisie(coursActuel);
+                editCours.value = coursActuel > 0 ? saisie(coursActuel) : '';
                 variation();
                 const zone = editModal.querySelector('.fx-indicatif');
                 zone.dataset.code = b.dataset.acronyme;

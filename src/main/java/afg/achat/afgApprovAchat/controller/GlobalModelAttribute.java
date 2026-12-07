@@ -1,12 +1,17 @@
 package afg.achat.afgApprovAchat.controller;
 
+import afg.achat.afgApprovAchat.service.util.DeviseService;
+import lombok.RequiredArgsConstructor;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
 @ControllerAdvice
+@RequiredArgsConstructor
 public class GlobalModelAttribute {
+
+    private final DeviseService deviseService;
 
     @ModelAttribute
     public void addCurrentUri(HttpServletRequest request, Model model) {
@@ -21,5 +26,10 @@ public class GlobalModelAttribute {
         // Type de demande affiché : le menu distingue les demandes de fourniture des autres
         String typeDemande = request.getParameter("typeDemande");
         model.addAttribute("menuTypeDemande", typeDemande == null ? "" : typeDemande.trim().toUpperCase());
+
+        // Pastille du menu : cours proposés qui attendent la Finance
+        if (request.isUserInRole("ROLE_FINANCE") || request.isUserInRole("ROLE_ADMIN")) {
+            model.addAttribute("menuCoursAValider", deviseService.compterPropositions());
+        }
     }
 }

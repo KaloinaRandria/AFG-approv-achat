@@ -50,6 +50,8 @@ class WorkflowServiceTest {
     @Mock CommentaireFinanceService commentaireFinanceService;
     @Mock EmailSenderService ess;
 
+    @Mock afg.achat.afgApprovAchat.service.util.CoursOfficielService coursOfficielService;
+    @Mock afg.achat.afgApprovAchat.service.demande.DeviseDemandeService deviseDemandeService;
     @InjectMocks WorkflowService service;
 
     private Utilisateur demandeur;
@@ -159,6 +161,34 @@ class WorkflowServiceTest {
         assertEquals("Le mode de traitement est obligatoire.", e.getMessage());
         verify(pieceJointeService, never()).enregistrerPourDemande(any(), any(), any());
         verify(validationDemandeService, never()).journaliser(any(), any(), anyInt(), any());
+        verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
+    }
+
+    @Test
+    void mgSansCoursOfficielNEcritRien() {
+        demande.setStatut(StatutDemande.VALIDATION_N1);
+        doThrow(new WorkflowException("cours à valider")).when(coursOfficielService).exiger(demande);
+        Authentication mg = auth("ROLE_MOYENS_GENERAUX");
+        DecisionDemande cmd = new DecisionDemande("ok", null, "OPEX", null, "1", null, null);
+
+        assertThrows(WorkflowException.class, () -> service.approuver(demande, current, mg, cmd));
+        assertThrows(WorkflowException.class,
+                () -> service.envoyerAuCodep(demande, current, mg, "OPEX", null, null, null));
+
+        verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
+    }
+
+    @Test
+    void passageForceParLAdminExigeAussiLeCoursOfficiel() {
+        demande.setStatut(StatutDemande.VALIDATION_N1);
+        afg.achat.afgApprovAchat.model.util.Devise usd = new afg.achat.afgApprovAchat.model.util.Devise();
+        usd.setAcronyme("USD");
+        demande.setDevise(usd);
+        doThrow(new WorkflowException("cours à valider")).when(deviseDemandeService).figerCours(demande);
+
+        assertThrows(WorkflowException.class,
+                () -> service.approuver(demande, current, auth("ROLE_ADMIN"), cmd()));
+
         verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
     }
 

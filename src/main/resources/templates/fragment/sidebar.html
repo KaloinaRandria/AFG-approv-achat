@@ -385,6 +385,8 @@
                th:href="@{/devise/devise-pages}"
                th:classappend="${currentUri == '/devise/devise-pages' ? 'active' : ''}">
                 <i class="fas fa-coins me-3"></i> Devise et cours
+                <span class="badge bg-warning text-dark ms-2" th:if="${menuCoursAValider != null and menuCoursAValider > 0}"
+                      th:text="${menuCoursAValider}" title="Cours à valider"></span>
             </a>
         </div>
         </div>

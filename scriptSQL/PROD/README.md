@@ -36,6 +36,7 @@ copie de la base RH).
 | 18 | `18_referentiel_matricule_photo.sql` | Décision D7 : `referentiel.utilisateur.matricule` (unique quand renseigné), reprise des matricules et des miniatures de photo depuis `rh`, achat en lecture seule sur `referentiel.pdp`. Après 15, **avant** de déployer la version d'afg-rh qui mappe `matricule`. S'arrête si deux collaborateurs ont le même matricule | **non** | **non** |
 | 19 | `19_famille_materiel_informatique.sql` | `famille.materiel_informatique` : familles dont la sortie de stock est faite par l'IT (remplace l'identifiant 19 écrit dans le code) ; reprise : la famille 19 est cochée. **Avant** de déployer la version d'achat qui mappe la colonne | **non** | **non** |
 | 20 | `20_paiement_direct_taux_finance.sql` | `paiement_direct` : devise, montant payé, taux en ariary saisi par la Finance au paiement, date du taux, montant payé en ariary. **Avant** de déployer la version d'achat qui mappe les colonnes | **non** | **non** |
+| 21 | `21_devise_cours_propose.sql` | `devise` : cours proposé chaque jour, en attente de validation par la Finance (valeur, date, source) ; devise possible sans cours. Contrôle : documents en devise sans vrai taux. **Avant** de déployer la version d'achat qui mappe les colonnes | **non** | **non** |
 
 Après ces scripts, en PROD seulement : premiers rôles de l'appli process,
 `AFG-process/scriptSQL/PROD/` (voir son README).

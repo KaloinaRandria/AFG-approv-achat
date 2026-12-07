@@ -173,7 +173,7 @@
                                 <strong>Devise :</strong>
                                 <div>
                                     <span class="badge bg-light text-dark border" th:text="${bs.demandeMere.codeDevise}">MGA</span>
-                                    <small class="text-muted" th:if="${bs.demandeMere.deviseEtrangere}">
+                                    <small class="text-muted" th:if="${bs.demandeMere.deviseEtrangere and bs.demandeMere.tauxConnu}">
                                         1 <span th:text="${bs.demandeMere.codeDevise}"></span> =
                                         <span th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).montant(bs.demandeMere.tauxEffectif, 'MGA')}"></span>
                                     </small>
@@ -279,7 +279,7 @@
                                     </td>
                                 </tr>
                                 <!-- Devise étrangère : contre-valeur en ariary au cours de la demande -->
-                                <tr th:if="${bs.demandeMere.deviseEtrangere and totalBs != null and totalBs > 0}">
+                                <tr th:if="${bs.demandeMere.deviseEtrangere and bs.demandeMere.tauxConnu and totalBs != null and totalBs > 0}">
                                     <td colspan="5" class="text-end text-muted small">Contre-valeur</td>
                                     <td class="text-end text-muted small"
                                         th:text="${'≈ ' + T(afg.achat.afgApprovAchat.service.util.FormatNumber).montant(bs.demandeMere.enAriary(totalBs), 'MGA')}">

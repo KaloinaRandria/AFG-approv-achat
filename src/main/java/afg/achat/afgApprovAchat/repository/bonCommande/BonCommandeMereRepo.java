@@ -139,7 +139,7 @@ public interface BonCommandeMereRepo extends JpaRepository<BonCommandeMere, Stri
 	 */
 	@Query("""
 		SELECT d.acronyme, COUNT(bc), COALESCE(SUM(bc.montantTTC), 0),
-		       COALESCE(SUM(COALESCE(bc.montantTTCAriary, bc.montantTTC * COALESCE(bc.tauxChange, 1))), 0)
+		       COALESCE(SUM(COALESCE(bc.montantTTCAriary, bc.montantTTC * bc.tauxChange, CASE WHEN d.acronyme IS NULL OR UPPER(d.acronyme) = 'MGA' THEN bc.montantTTC ELSE 0.0 END)), 0)
 		FROM BonCommandeMere bc LEFT JOIN bc.devise d
 		WHERE bc.statut = :statut
 		  AND COALESCE(bc.dateValidationSg, bc.dateCreation) BETWEEN :du AND :au
@@ -159,7 +159,7 @@ public interface BonCommandeMereRepo extends JpaRepository<BonCommandeMere, Stri
 		WHERE bc.statut = :statut
 		  AND COALESCE(bc.dateValidationSg, bc.dateCreation) BETWEEN :du AND :au
 		GROUP BY f.nom, d.acronyme
-		ORDER BY SUM(COALESCE(bc.montantTTCAriary, bc.montantTTC * COALESCE(bc.tauxChange, 1))) DESC
+		ORDER BY SUM(COALESCE(bc.montantTTCAriary, bc.montantTTC * bc.tauxChange, CASE WHEN d.acronyme IS NULL OR UPPER(d.acronyme) = 'MGA' THEN bc.montantTTC ELSE 0.0 END)) DESC
 		""")
 	List<Object[]> topFournisseurs(@Param("statut") BonCommandeMere.StatutBonCommande statut,
 	                               @Param("du") LocalDateTime du, @Param("au") LocalDateTime au,

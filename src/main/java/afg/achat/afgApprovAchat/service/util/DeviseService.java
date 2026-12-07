@@ -10,8 +10,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -57,42 +55,55 @@ public class DeviseService {
         }
     }
 
+    /** Nombre de cours proposés qui attendent la validation de la Finance. */
+    public long compterPropositions() {
+        return deviseRepo.countByCoursProposeIsNotNull();
+    }
+
+    /**
+     * La Finance valide le cours proposé : il devient le cours officiel.
+     *
+     * @param coursVu cours affiché à l'utilisateur ; refusé si la proposition a changé depuis
+     */
+    @Transactional
+    public Devise validerProposition(int idDevise, double coursVu) {
+        Devise devise = charger(idDevise);
+        Double propose = devise.getCoursPropose();
+        if (propose == null) {
+            throw new IllegalArgumentException("aucun cours " + devise.getAcronyme() + " n'est à valider.");
+        }
+        if (Double.compare(propose, coursVu) != 0) {
+            throw new IllegalArgumentException("le cours " + devise.getAcronyme()
+                    + " proposé a changé entre-temps : vérifiez-le avant de valider.");
+        }
+        return modifierDevise(idDevise, String.valueOf(propose));
+    }
+
+    /**
+     * Enregistre le cours officiel, avec son auteur dans l'historique. Reconfirmer un cours
+     * inchangé compte aussi : sa date de validation est renouvelée. La proposition en attente
+     * est effacée.
+     */
     @Transactional
     public Devise modifierDevise(int idDevise, String coursAriary) {
-        Devise devise = this.getDeviseById(idDevise)
-                .orElseThrow(() -> new RuntimeException("Devise non trouvée avec l'id: " + idDevise));
-
-        if (devise == null) {
-            throw new RuntimeException("Devise non trouvée avec l'id: " + idDevise);
+        Devise devise = charger(idDevise);
+        if (devise.estReference()) {
+            throw new IllegalArgumentException("le cours de l'ariary ne se modifie pas.");
         }
-
-        // Récupérer l'utilisateur courant
         Utilisateur user = (Utilisateur) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        String utilisateur = user != null ? user.getNom() + " " + user.getPrenom() : "Admin";
+        LocalDateTime maintenant = LocalDateTime.now();
 
-        List<DeviseHistorique> historiques = new ArrayList<>();
+        deviseHistoriqueService.saveDeviseHistorique(new DeviseHistorique(devise,
+                String.valueOf(devise.getCoursAriary()), coursAriary, maintenant,
+                user.getNom() + " " + user.getPrenom()));
+        devise.setCoursAriary(coursAriary);
+        devise.setDateMiseAJour(maintenant.toString());
+        devise.effacerProposition();
+        return deviseRepo.save(devise);
+    }
 
-        if (devise.getCoursAriary() != Double.parseDouble(coursAriary)) {
-            DeviseHistorique historique = new DeviseHistorique(
-                    devise,
-                    String.valueOf(devise.getCoursAriary()),
-                    coursAriary,
-                    LocalDateTime.now(),
-                    utilisateur
-            );
-            historiques.add(historique);
-            devise.setCoursAriary(coursAriary);
-            devise.setDateMiseAJour(String.valueOf(LocalDateTime.now()));
-        }
-
-        Devise deviseModifiee = devise;
-        if (!historiques.isEmpty()) {
-            deviseModifiee = deviseRepo.save(deviseModifiee);
-
-            for (DeviseHistorique historique : historiques) {
-                deviseHistoriqueService.saveDeviseHistorique(historique);
-            }
-        }
-        return deviseModifiee;
+    private Devise charger(int idDevise) {
+        return deviseRepo.findById(idDevise)
+                .orElseThrow(() -> new IllegalArgumentException("devise introuvable."));
     }
 }

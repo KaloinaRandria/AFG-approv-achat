@@ -406,7 +406,10 @@
                         <td class="text-end fw-bold" th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).montant(montantTTC, bonCommandeMere.codeDevise)}"></td>
                     </tr>
                     <!-- Devise étrangère : cours copié sur le bon (sert à valoriser le stock en ariary) -->
-                    <tr th:if="${bonCommandeMere.deviseEtrangere}">
+                    <tr th:if="${bonCommandeMere.deviseEtrangere and !bonCommandeMere.tauxConnu}">
+                        <td class="small text-muted" colspan="2">Cours à définir par la Finance avant la soumission</td>
+                    </tr>
+                    <tr th:if="${bonCommandeMere.deviseEtrangere and bonCommandeMere.tauxConnu}">
                         <td class="small text-muted" colspan="2"
                             th:text="'Cours : 1 ' + ${bonCommandeMere.codeDevise} + ' = '
                                      + ${T(afg.achat.afgApprovAchat.service.util.FormatNumber).montant(bonCommandeMere.tauxEffectif, 'MGA')}
