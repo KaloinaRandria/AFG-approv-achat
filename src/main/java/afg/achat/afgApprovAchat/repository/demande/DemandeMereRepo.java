@@ -24,6 +24,14 @@ public interface DemandeMereRepo
     Optional<DemandeMere> findByCodeProvisoire(String codeProvisoire);
     List<DemandeMere> findByStatutOrderByDateDemandeAsc(int statut);
 
+    /**
+     * Verrouille la ligne de la demande jusqu'à la fin de la transaction, sans la relire : une
+     * requête JPQL rendrait l'objet déjà chargé par la page, avec son ancien statut.
+     */
+    @Query(nativeQuery = true,
+            value = "SELECT id_demande_mere FROM demande_mere WHERE id_demande_mere = :id FOR NO KEY UPDATE")
+    Optional<String> verrouiller(@Param("id") String id);
+
     @Query("""
             SELECT new afg.achat.afgApprovAchat.DTO.ServiceDemandeDTO(
                 s.acronyme,

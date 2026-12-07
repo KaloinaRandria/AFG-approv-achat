@@ -157,10 +157,26 @@ public class WorkflowService {
                 || utilisateurService.getIdsUtilisateursAValider(current.getId()).contains(demandeurId);
     }
 
+    // ── Décisions simultanées ────────────────────────────────────────────────
+
+    /**
+     * Une décision à la fois par demande : verrouille et relit la demande avant tout contrôle, puis
+     * refuse si elle n'est plus à l'étape que le valideur avait sous les yeux. Sans ce dernier
+     * contrôle, un ADMIN (ou un valideur de deux étapes) déciderait d'une étape qu'il n'a pas vue.
+     */
+    private void verrouiller(DemandeMere demande, Integer etapeVue) {
+        demandeMereService.verrouillerEtRelire(demande);
+        if (etapeVue != null && etapeVue != demande.getStatut()) {
+            throw new WorkflowException("Cette demande a déjà été traitée par un autre valideur. "
+                    + "Vérifiez son état avant de décider.");
+        }
+    }
+
     // ── Rejet ────────────────────────────────────────────────────────────────
 
     @Transactional
     public void rejeter(DemandeMere demande, Utilisateur current, Authentication auth, DecisionDemande cmd) {
+        verrouiller(demande, cmd.etapeVue());
         exigerDroitDeDecision(demande, current, auth);
 
         String cmt = cmd.commentaireNettoye();
@@ -182,6 +198,7 @@ public class WorkflowService {
     /** Fait passer la demande à l'étape suivante ; renvoie le message de confirmation. */
     @Transactional
     public String approuver(DemandeMere demande, Utilisateur current, Authentication auth, DecisionDemande cmd) {
+        verrouiller(demande, cmd.etapeVue());
         DroitsDecision droits = exigerDroitDeDecision(demande, current, auth);
         pieceJointeService.verifierFormats(cmd.piecesJointes());
 
@@ -339,6 +356,8 @@ public class WorkflowService {
     public void envoyerAuCodep(DemandeMere demande, Utilisateur current, Authentication auth,
                                String natureDemande, String prioriteParam, String modeTraitement,
                                MultipartFile[] piecesJointes) {
+        // Réservé à une seule étape (M.G.) : le contrôle des droits suffit après la relecture
+        verrouiller(demande, null);
         if (!calculerDroits(demande, current, auth).mg()) {
             throw new WorkflowException("Vous ne pouvez pas envoyer cette demande au CODEP.");
         }

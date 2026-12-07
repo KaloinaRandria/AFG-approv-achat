@@ -902,6 +902,9 @@ public class DemandeController {
             return "redirect:/demande/list";
         }
 
+        // La décision ne vaudra que pour l'étape affichée ici
+        session.setAttribute("decisionEtape_" + id, demande.getStatut());
+
         DroitsDecision droits = workflowService.calculerDroits(demande, current, auth);
         boolean estValidateurAssigne      = droits.estValidateurAssigne();
         boolean isViewerNplus1OfDemandeur = droits.estNPlus1();
@@ -1087,6 +1090,8 @@ public class DemandeController {
             return redirectFiche;
         }
         session.removeAttribute(sessionKey); // consommer immédiatement
+        // Étape affichée sur la fiche : la décision ne vaut que pour elle
+        Integer etapeVue = (Integer) session.getAttribute("decisionEtape_" + id);
 
         DemandeMere demande = demandeMereService.getDemandeMereById(id).orElse(null);
         if (demande == null) {
@@ -1097,7 +1102,7 @@ public class DemandeController {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         Utilisateur current = utilisateurCourant(auth);
         DecisionDemande cmd = new DecisionDemande(commentaire, piecesJointes, natureDemande, priorite,
-                modeTraitement, ligneBudgetaire, commentaireControleur);
+                modeTraitement, ligneBudgetaire, commentaireControleur, etapeVue);
         String action = (decision == null) ? "" : decision.trim().toUpperCase();
 
         try {

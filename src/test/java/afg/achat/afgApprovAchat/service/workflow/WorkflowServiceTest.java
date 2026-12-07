@@ -153,7 +153,7 @@ class WorkflowServiceTest {
     @Test
     void mgSansModeTraitementNEcritRien() {
         demande.setStatut(StatutDemande.VALIDATION_N1);
-        DecisionDemande cmd = new DecisionDemande("ok", fichiers(), "OPEX", null, null, null, null);
+        DecisionDemande cmd = new DecisionDemande("ok", fichiers(), "OPEX", null, null, null, null, null);
 
         WorkflowException e = assertThrows(WorkflowException.class,
                 () -> service.approuver(demande, current, auth("ROLE_MOYENS_GENERAUX"), cmd));
@@ -169,7 +169,7 @@ class WorkflowServiceTest {
         demande.setStatut(StatutDemande.VALIDATION_N1);
         doThrow(new WorkflowException("cours à valider")).when(coursOfficielService).exiger(demande);
         Authentication mg = auth("ROLE_MOYENS_GENERAUX");
-        DecisionDemande cmd = new DecisionDemande("ok", null, "OPEX", null, "1", null, null);
+        DecisionDemande cmd = new DecisionDemande("ok", null, "OPEX", null, "1", null, null, null);
 
         assertThrows(WorkflowException.class, () -> service.approuver(demande, current, mg, cmd));
         assertThrows(WorkflowException.class,
@@ -199,7 +199,7 @@ class WorkflowServiceTest {
         sansPrix.setStatut(StatutDemande.VALIDATION_N1);
         when(demandeFilleService.getDemandeFilleByDemandeMere(demande)).thenReturn(List.of(sansPrix));
 
-        DecisionDemande cmd = new DecisionDemande("ok", null, "OPEX", null, "1", null, null);
+        DecisionDemande cmd = new DecisionDemande("ok", null, "OPEX", null, "1", null, null, null);
         WorkflowException e = assertThrows(WorkflowException.class,
                 () -> service.approuver(demande, current, auth("ROLE_MOYENS_GENERAUX"), cmd));
 
@@ -215,7 +215,7 @@ class WorkflowServiceTest {
         mode.setLibelle("Achat");
         when(modeTraitementService.getModeTraitementById(1)).thenReturn(mode);
 
-        DecisionDemande cmd = new DecisionDemande("ok", null, "capex", "P0", "1", null, null);
+        DecisionDemande cmd = new DecisionDemande("ok", null, "capex", "P0", "1", null, null, null);
         String message = service.approuver(demande, current, auth("ROLE_MOYENS_GENERAUX"), cmd);
 
         assertEquals("Demande validée par les Moyens Généraux (N2).", message);
@@ -229,7 +229,7 @@ class WorkflowServiceTest {
     @Test
     void controleurSansCommentaireNEcritRien() {
         demande.setStatut(StatutDemande.VALIDATION_N2);
-        DecisionDemande cmd = new DecisionDemande("ok", null, null, null, null, "5", "  ");
+        DecisionDemande cmd = new DecisionDemande("ok", null, null, null, null, "5", "  ", null);
 
         WorkflowException e = assertThrows(WorkflowException.class,
                 () -> service.approuver(demande, current, auth("ROLE_CONTROLEUR"), cmd));
@@ -242,7 +242,7 @@ class WorkflowServiceTest {
     @Test
     void controleurSansLigneBudgetaireMessageClair() {
         demande.setStatut(StatutDemande.VALIDATION_N2);
-        DecisionDemande cmd = new DecisionDemande("ok", null, null, null, null, null, "avis");
+        DecisionDemande cmd = new DecisionDemande("ok", null, null, null, null, null, "avis", null);
         WorkflowException e = assertThrows(WorkflowException.class,
                 () -> service.approuver(demande, current, auth("ROLE_CONTROLEUR"), cmd));
         assertEquals("Ligne budgétaire obligatoire pour le contrôleur de gestion.", e.getMessage());
@@ -255,7 +255,7 @@ class WorkflowServiceTest {
         when(centreBudgetaireService.getCentreBudgetaireById(5)).thenReturn(cb);
 
         service.approuver(demande, current, auth("ROLE_CONTROLEUR"),
-                new DecisionDemande("ok", null, null, null, null, "5", "avis"));
+                new DecisionDemande("ok", null, null, null, null, "5", "avis", null));
 
         assertSame(cb, demande.getCentreBudgetaire());
         verify(commentaireFinanceService).insertCommentaireFinance(any());
@@ -327,7 +327,7 @@ class WorkflowServiceTest {
         when(centreBudgetaireService.getCentreBudgetaireById(5)).thenReturn(new CentreBudgetaire());
 
         String message = service.approuver(demande, current, auth("ROLE_CONTROLEUR"),
-                new DecisionDemande("ok", null, null, null, null, "5", "avis"));
+                new DecisionDemande("ok", null, null, null, null, "5", "avis", null));
 
         assertEquals("Demande validée et finalisée par le contrôleur de gestion.", message);
         verify(demandeMereService).appliquerDecisionGlobale(demande, StatutDemande.VALIDE);
@@ -343,7 +343,7 @@ class WorkflowServiceTest {
         demande.setStatut(StatutDemande.VALIDATION_N2);
 
         assertThrows(WorkflowException.class, () -> service.approuver(demande, current,
-                auth("ROLE_CONTROLEUR"), new DecisionDemande("ok", null, null, null, null, null, "avis")));
+                auth("ROLE_CONTROLEUR"), new DecisionDemande("ok", null, null, null, null, null, "avis", null)));
         verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
     }
 
@@ -355,7 +355,7 @@ class WorkflowServiceTest {
         when(modeTraitementService.getModeImpose(TypeDemande.FOURNITURE)).thenReturn(new ModeTraitement());
 
         service.approuver(demande, current, auth("ROLE_MOYENS_GENERAUX"),
-                new DecisionDemande("ok", null, "OPEX", null, "1", null, null));
+                new DecisionDemande("ok", null, "OPEX", null, "1", null, null, null));
 
         verify(demandeMereService).appliquerDecisionGlobale(demande, StatutDemande.VALIDATION_N2);
         assertEquals(TypeDemande.FOURNITURE, demande.getTypeDemande());
@@ -368,7 +368,7 @@ class WorkflowServiceTest {
         when(centreBudgetaireService.getCentreBudgetaireById(5)).thenReturn(new CentreBudgetaire());
 
         service.approuver(demande, current, auth("ROLE_CONTROLEUR"),
-                new DecisionDemande("ok", null, null, null, null, "5", "avis"));
+                new DecisionDemande("ok", null, null, null, null, "5", "avis", null));
 
         verify(demandeMereService).appliquerDecisionGlobale(demande, StatutDemande.VALIDATION_N3);
     }
@@ -399,7 +399,7 @@ class WorkflowServiceTest {
     @Test
     void rejetSansCommentaireRefuse() {
         demande.setStatut(StatutDemande.VALIDATION_N3);
-        DecisionDemande cmd = new DecisionDemande("  ", null, null, null, null, null, null);
+        DecisionDemande cmd = new DecisionDemande("  ", null, null, null, null, null, null, null);
         assertThrows(WorkflowException.class,
                 () -> service.rejeter(demande, current, auth("ROLE_DFC"), cmd));
         verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
@@ -456,6 +456,50 @@ class WorkflowServiceTest {
         assertTrue(demande.getViaCodep());
     }
 
+    // ── Décisions simultanées ────────────────────────────────────────────────
+
+    /** Un autre valideur a décidé entre l'affichage de la fiche et l'envoi : la relecture le révèle. */
+    private void autreValideurPasseA(int statut) {
+        doAnswer(i -> { demande.setStatut(statut); return null; })
+                .when(demandeMereService).verrouillerEtRelire(demande);
+    }
+
+    @Test
+    void secondeDecisionSurLaMemeEtapeRefusee() {
+        demande.setStatut(StatutDemande.VALIDATION_N3);
+        autreValideurPasseA(StatutDemande.VALIDATION_N4);
+
+        assertThrows(WorkflowException.class, () -> service.approuver(demande, current, auth("ROLE_DFC"), cmd()));
+        assertThrows(WorkflowException.class, () -> service.rejeter(demande, current, auth("ROLE_DFC"), cmd()));
+
+        verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
+        verify(validationDemandeService, never()).logRefus(any(), any(), any(), anyInt());
+    }
+
+    @Test
+    void adminNeDecidePasDUneEtapeQuIlNAPasVue() {
+        demande.setStatut(StatutDemande.VALIDATION_N3);
+        autreValideurPasseA(StatutDemande.VALIDATION_N4);
+        DecisionDemande cmd = new DecisionDemande("ok", null, null, null, null, null, null,
+                StatutDemande.VALIDATION_N3);
+
+        WorkflowException e = assertThrows(WorkflowException.class,
+                () -> service.approuver(demande, current, auth("ROLE_ADMIN"), cmd));
+
+        assertTrue(e.getMessage().startsWith("Cette demande a déjà été traitée"));
+        verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
+    }
+
+    @Test
+    void envoiAuCodepRefuseSiUnAutreMgADejaValide() {
+        demande.setStatut(StatutDemande.VALIDATION_N1);
+        autreValideurPasseA(StatutDemande.VALIDATION_N2);
+
+        assertThrows(WorkflowException.class, () -> service.envoyerAuCodep(
+                demande, current, auth("ROLE_MOYENS_GENERAUX"), "OPEX", null, null, null));
+        verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     private static Utilisateur utilisateur(int id) {
@@ -471,7 +515,7 @@ class WorkflowServiceTest {
     }
 
     private static DecisionDemande cmd() {
-        return new DecisionDemande("ok", null, null, null, null, null, null);
+        return new DecisionDemande("ok", null, null, null, null, null, null, null);
     }
 
     private static MultipartFile[] fichiers() {
