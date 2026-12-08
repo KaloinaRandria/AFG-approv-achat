@@ -37,6 +37,8 @@ import java.util.List;
  *       signataire.</li>
  *   <li>Quatre yeux : personne ne décide sur sa propre mission ; le DRH ne valide pas une mission
  *       qu'il a saisie (administrateur excepté).</li>
+ *   <li>Décisions simultanées : mission verrouillée et relue avant tout contrôle, décision refusée si
+ *       elle n'est plus à l'étape vue par le valideur ({@link VerrouMission}).</li>
  * </ul>
  */
 @Service
@@ -49,6 +51,7 @@ public class MissionWorkflowService {
     private final CentreBudgetaireRepo centreBudgetaireRepo;
     private final MissionNotificationService notificationService;
     private final MissionReglementService reglementService;
+    private final VerrouMission verrouMission;
 
     // ── Droits ───────────────────────────────────────────────────────────────
 
@@ -119,8 +122,8 @@ public class MissionWorkflowService {
      * S.G. : émission de l'ordre de mission (numéro, date, signataire).
      */
     @Transactional
-    public Mission approuver(int id, Utilisateur u, Authentication auth, String commentaire, Integer idCentreBudgetaire) {
-        Mission m = mission(id);
+    public Mission approuver(int id, EtapeMission etapeVue, Utilisateur u, Authentication auth, String commentaire, Integer idCentreBudgetaire) {
+        Mission m = verrouMission.verrouiller(id, etapeVue);
         verifierDroit(m, u, auth);
         EtapeMission etape = m.getStatut();
 
@@ -154,8 +157,8 @@ public class MissionWorkflowService {
 
     /** Refuse la mission à l'étape en cours, avec un commentaire obligatoire. */
     @Transactional
-    public Mission refuser(int id, Utilisateur u, Authentication auth, String commentaire) {
-        Mission m = mission(id);
+    public Mission refuser(int id, EtapeMission etapeVue, Utilisateur u, Authentication auth, String commentaire) {
+        Mission m = verrouMission.verrouiller(id, etapeVue);
         verifierDroit(m, u, auth);
         String motif = motifObligatoire(commentaire, "Le motif du refus est obligatoire.");
         EtapeMission etape = m.getStatut();
@@ -168,8 +171,8 @@ public class MissionWorkflowService {
 
     /** Le DRH renvoie la mission au RH MAKER pour correction : retour en brouillon, commentaire obligatoire. */
     @Transactional
-    public Mission renvoyer(int id, Utilisateur u, Authentication auth, String commentaire) {
-        Mission m = mission(id);
+    public Mission renvoyer(int id, EtapeMission etapeVue, Utilisateur u, Authentication auth, String commentaire) {
+        Mission m = verrouMission.verrouiller(id, etapeVue);
         if (m.getStatut() != EtapeMission.VALIDATION_DRH) {
             throw new IllegalArgumentException("Seul le DRH renvoie une mission au RH pour correction.");
         }
@@ -205,10 +208,6 @@ public class MissionWorkflowService {
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
-
-    private Mission mission(int id) {
-        return missionRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("Mission introuvable."));
-    }
 
     private static void verifierDroit(Mission m, Utilisateur u, Authentication auth) {
         if (!m.getStatut().estUneValidation()) {
