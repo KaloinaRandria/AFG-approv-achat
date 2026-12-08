@@ -1,30 +1,20 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8" /></head>
-<body style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; color: #0f1b3d;">
-<div class="container">
-    <p>Bonjour <span th:text="${destinataire.prenom != null ? destinataire.prenom + ' ' + destinataire.nom : destinataire.nom}"></span>,</p>
-    <p th:text="${message}">Une mission attend votre validation.</p>
-    <p>
-        <strong th:text="'Mission n° ' + ${mission.id}"></strong>
-        <span th:if="${mission.numeroOm != null}" th:text="' — ordre de mission n° ' + ${mission.numeroOm}"></span><br/>
-        Missionnaire : <span th:text="${mission.missionnaire.nom + ' ' + (mission.missionnaire.prenom != null ? mission.missionnaire.prenom : '')}"></span><br/>
-        Destination : <span th:text="${mission.destination}"></span>,
-        du <span th:text="${#temporals.format(mission.dateDepartAller, 'dd/MM/yyyy')}"></span>
-        au <span th:text="${#temporals.format(mission.dateArriveeRetour, 'dd/MM/yyyy')}"></span><br/>
-        Objet : <span th:text="${mission.objet}"></span>
-        <th:block th:if="${mission.estCalculee()}"><br/>
-            Per diem : <span th:text="${#numbers.formatDecimal(mission.montantPerDiem, 1, 'WHITESPACE', 2, 'COMMA')} + ' ' + ${mission.devise.acronyme}"></span>
-        </th:block>
-    </p>
-    <p th:if="${commentaire != null}">
-        Commentaire de <span th:text="${acteur.prenom != null ? acteur.prenom + ' ' + acteur.nom : acteur.nom}"></span> :
-        <em th:text="${commentaire}"></em>
-    </p>
-    <p><a th:href="${lien}">Ouvrir la mission</a></p>
-    <br/>
-    <p>Cordialement,</p>
-    <p><img src="cid:signature-image" /></p>
-</div>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragment/email :: page(${'Mission n° ' + mission.id}, 'info', 'Ordre de mission', ~{::contenu})}">
+<body>
+<th:block th:fragment="contenu">
+    <th:block th:replace="~{fragment/email :: bonjour(${destinataire})}"></th:block>
+    <p style="margin: 0 0 16px;" th:text="${message}">Une mission attend votre validation.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px; border-top: 1px solid #e6e9f0;">
+        <th:block th:if="${mission.numeroOm != null}"><tr th:replace="~{fragment/email :: ligne('Ordre de mission', ${mission.numeroOm})}"></tr></th:block>
+        <tr th:replace="~{fragment/email :: lignePersonne('Missionnaire', ${mission.missionnaire})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Destination', ${mission.destination})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Dates', ${'du ' + #temporals.format(mission.dateDepartAller, 'dd/MM/yyyy') + ' au ' + #temporals.format(mission.dateArriveeRetour, 'dd/MM/yyyy')})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Objet', ${mission.objet})}"></tr>
+        <th:block th:if="${mission.estCalculee()}"><tr th:replace="~{fragment/email :: ligne('Per diem', ${#numbers.formatDecimal(mission.montantPerDiem, 1, 'WHITESPACE', 2, 'COMMA') + ' ' + mission.devise.acronyme})}"></tr></th:block>
+    </table>
+    <th:block th:replace="~{fragment/email :: encadre(${acteur == null ? 'Commentaire' : 'Commentaire de ' + (acteur.prenom != null ? acteur.prenom + ' ' + acteur.nom : acteur.nom)}, ${commentaire}, 'info')}"></th:block>
+    <th:block th:replace="~{fragment/email :: bouton(${lien}, 'Ouvrir la mission')}"></th:block>
+</th:block>
 </body>
 </html>

@@ -1,40 +1,19 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8" />
-</head>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragment/email :: page('Une demande d\'achat attend votre validation', 'attente', 'Action requise', ~{::contenu})}">
 <body>
-<div class="container">
-
-    <p>Bonjour <span th:text="${destinataire.prenom + ' ' + destinataire.nom}"></span>,</p>
-
-    <p>
+<th:block th:fragment="contenu">
+    <th:block th:replace="~{fragment/email :: bonjour(${destinataire})}"></th:block>
+    <p style="margin: 0 0 16px;">
         Une demande d'achat nécessite votre validation.
     </p>
-
-    <p>
-        <strong>Référence :</strong> <span th:text="${id}"></span><br/>
-        <strong>Demandeur :</strong> <span th:text="${demandeur.prenom + ' ' + demandeur.nom}"></span><br/>
-        <strong>Date de la demande :</strong> <span th:text="${dateDemande}"></span>
-    </p>
-
-    <p>
-        Cette demande a été soumise et validée à l'étape
-        <strong th:text="${etape}"></strong>.
-    </p>
-
-    <br/>
-
-    <p>
-        <a th:href="${lienValidation}">
-            Ouvrir la demande à valider
-        </a>
-    </p>
-
-    <p>Cordialement,</p>
-
-    <p><img src="cid:signature-image" /></p>
-
-</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px; border-top: 1px solid #e6e9f0;">
+        <tr th:replace="~{fragment/email :: ligne('Référence', ${id})}"></tr>
+        <tr th:replace="~{fragment/email :: lignePersonne('Demandeur', ${demandeur})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Date de la demande', ${dateDemande})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Dernière étape', ${etape})}"></tr>
+    </table>
+    <th:block th:replace="~{fragment/email :: bouton(${lienValidation}, 'Ouvrir la demande à valider')}"></th:block>
+</th:block>
 </body>
 </html>
