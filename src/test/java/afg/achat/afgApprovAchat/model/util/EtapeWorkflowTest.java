@@ -109,12 +109,11 @@ class EtapeWorkflowTest {
     }
 
     @Test
-    void chaqueStatutALibelleBadgeEtIcone() {
+    void chaqueStatutALibelleEtBadge() {
         for (EtapeWorkflow e : EtapeWorkflow.values()) {
             assertNotNull(EtapeWorkflow.libellesAttente().get(e.getStatut()), e.name());
             assertNotNull(EtapeWorkflow.badgesListe().get(e.getStatut()), e.name());
             assertNotNull(EtapeWorkflow.badgesFiche().get(e.getStatut()), e.name());
-            assertNotNull(EtapeWorkflow.icones().get(e.getStatut()), e.name());
             assertEquals(e, EtapeWorkflow.fromStatut(e.getStatut()));
         }
     }

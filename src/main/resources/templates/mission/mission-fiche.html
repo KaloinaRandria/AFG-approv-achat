@@ -27,7 +27,7 @@
                     <span th:text="'Mission n° ' + ${m.id}"></span>
                 </h1>
                 <span class="badge fs-6" th:classappend="${m.statut.badge}">
-                    <i class="fas me-1" th:classappend="${m.statut.icone}"></i><span th:text="${m.statut.libelle}"></span>
+                    <span th:text="${m.statut.libelle}"></span>
                 </span>
             </div>
             <div class="d-flex gap-2">

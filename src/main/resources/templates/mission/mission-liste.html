@@ -97,7 +97,7 @@
                         </td>
                         <td class="text-center">
                             <span class="badge" th:classappend="${m.statut.badge}">
-                                <i class="fas me-1" th:classappend="${m.statut.icone}"></i><span th:text="${m.statut.libelle}"></span>
+                                <span th:text="${m.statut.libelle}"></span>
                             </span>
                             <div class="small text-primary mt-1" th:if="${vueATraiter and m.statut.actionAttendue != null}" th:text="${m.statut.actionAttendue}"></div>
                             <div class="small text-primary mt-1" th:if="${vueATraiter and m.statut.name() == 'ANNULEE'}">Reversement à enregistrer</div>

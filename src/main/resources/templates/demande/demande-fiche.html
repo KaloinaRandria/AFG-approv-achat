@@ -111,7 +111,6 @@
                             <div class="mt-2 text-center">
 
                                 <span class="badge bg-success" th:if="${isValidated}">
-                                    <i class="fas fa-check-circle me-1"></i>
                                     <!-- Dernier validateur selon le type : contrôleur de gestion pour le matériel,
                                          S.G. pour les anciennes demandes (circuit standard) -->
                                     <span th:text="${isCodepWorkflow ?
@@ -123,11 +122,11 @@
                                 </span>
 
                                 <span class="badge bg-danger" th:if="${isRefused}">
-                                    <i class="fas fa-times-circle me-1"></i> Demande refusée
+                                    Demande refusée
                                 </span>
 
                                 <span class="badge bg-secondary" th:if="${estBrouillon}">
-                                    <i class="fas fa-pencil-alt me-1"></i> Brouillon — pas encore soumise
+                                    Brouillon — pas encore soumise
                                 </span>
 
                                 <!-- Étape en cours : on n'affiche que si currentStep est dans les bornes -->
@@ -170,7 +169,6 @@
                                     <span class="dm-label">Statut</span>
                                     <span class="badge-status"
                                           th:classappend="${badgeClasses[demande.statut] ?: 'badge-info'}">
-                                        <i class="fas" th:classappend="${badgeIcons[demande.statut] ?: 'fa-info-circle'}"></i>
                                         <span th:text="${statutLabels[demande.statut] ?: 'INCONNU'}"></span>
                                     </span>
                                     <div class="dm-status-hint" th:if="${statutHint != null}">

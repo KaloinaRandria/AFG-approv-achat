@@ -636,7 +636,6 @@ public class DemandeController {
         model.addAttribute("statutLabels", EtapeWorkflow.libellesAttente());
         model.addAttribute("statutFiltre", EtapeWorkflow.libellesAttente());
         model.addAttribute("badgeClasses", EtapeWorkflow.badgesListe());
-        model.addAttribute("badgeIcons",   EtapeWorkflow.icones());
 
         // Priorité filtre
         Map<String, String> prioriteFiltre = new LinkedHashMap<>();
@@ -968,7 +967,6 @@ public class DemandeController {
         Map<Integer, String> stepLabels   = EtapeWorkflow.libellesEtapeFranchie(isCodepWorkflow, typeCircuit);
         Map<Integer, String> histoLabels  = EtapeWorkflow.libellesValidateur();
         Map<Integer, String> badgeClasses = EtapeWorkflow.badgesFiche();
-        Map<Integer, String> badgeIcons   = EtapeWorkflow.icones();
         List<String> steps = EtapeWorkflow.libellesCircuit(isCodepWorkflow, typeCircuit);
         int currentStep    = EtapeWorkflow.numeroDansCircuit(demande.getStatut(), isCodepWorkflow, typeCircuit);
 
@@ -1021,7 +1019,6 @@ public class DemandeController {
         model.addAttribute("statutHint", statutHint);
         model.addAttribute("stepLabels", stepLabels);
         model.addAttribute("badgeClasses", badgeClasses);
-        model.addAttribute("badgeIcons", badgeIcons);
 
         model.addAttribute("natures", DemandeMere.NatureDemande.values());
         model.addAttribute("typesDemande", TypeDemande.values());
