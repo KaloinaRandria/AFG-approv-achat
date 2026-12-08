@@ -27,7 +27,7 @@
                     <span th:text="'Mission n° ' + ${m.id}"></span>
                 </h1>
                 <span class="badge fs-6" th:classappend="${m.statut.badge}">
-                    <i class="fas me-1" th:classappend="${m.statut.icone}"></i><span th:text="${m.statut.libelle}"></span>
+                    <span th:text="${m.statut.libelle}"></span>
                 </span>
             </div>
             <div class="d-flex gap-2">
@@ -102,6 +102,7 @@
             <div class="card-body">
                 <form id="formDecision" method="post" th:action="@{/mission/{id}/approuver(id=${m.id})}"
                       data-chargement="Enregistrement…">
+                    <input type="hidden" name="etapeVue" th:value="${m.statut.name()}">
                     <div class="mb-3" th:if="${centres != null}">
                         <label for="idCentreBudgetaire" class="form-label required-field">Imputation budgétaire</label>
                         <select id="idCentreBudgetaire" name="idCentreBudgetaire" class="form-select">
@@ -167,6 +168,7 @@
                    th:text="${#numbers.formatDecimal(paiementEnAttente.montant, 1, 'WHITESPACE', 2, 'COMMA')} + ' ' + ${paiementEnAttente.devise.acronyme}
                             + (${paiementEnAttente.type.estUnVersement()} ? ' à verser au missionnaire' : ' à recevoir du missionnaire')"></p>
                 <form method="post" th:action="@{/mission/{id}/regler(id=${m.id})}" class="row g-3" data-chargement="Enregistrement…">
+                    <input type="hidden" name="etapeVue" th:value="${m.statut.name()}">
                     <div class="col-md-3">
                         <label for="modeReglement" class="form-label required-field">Mode de règlement</label>
                         <select id="modeReglement" name="modeReglement" class="form-select" required>
@@ -213,6 +215,7 @@
                     le complément ou enregistre le reversement.
                 </p>
                 <form method="post" th:action="@{/mission/{id}/decompte(id=${m.id})}" class="row g-3" data-chargement="Enregistrement…">
+                    <input type="hidden" name="etapeVue" th:value="${m.statut.name()}">
                     <div class="col-md-3">
                         <label for="dateDepartReelle" class="form-label required-field">Départ réel</label>
                         <input type="date" id="dateDepartReelle" name="dateDepartReelle" class="form-control" required
@@ -252,6 +255,7 @@
                                      + (${ecart.signum() > 0} ? ' de complément à verser' : ' de trop-perçu à reverser')"></strong>
                 </p>
                 <form method="post" th:action="@{/mission/{id}/decompte/valider(id=${m.id})}" data-chargement="Enregistrement…">
+                    <input type="hidden" name="etapeVue" th:value="${m.statut.name()}">
                     <div class="mb-3">
                         <label for="commentaireDrh" class="form-label">Commentaire</label>
                         <textarea id="commentaireDrh" name="commentaire" class="form-control" rows="2"
@@ -430,6 +434,7 @@
                 </div>
                 <div class="card-body small">
                     <form method="post" th:action="@{/mission/{id}/annuler(id=${m.id})}" data-chargement="Annulation…">
+                        <input type="hidden" name="etapeVue" th:value="${m.statut.name()}">
                         <textarea name="motif" class="form-control form-control-sm mb-2" rows="2" required
                                   placeholder="Motif de l'annulation (obligatoire)"></textarea>
                         <button type="submit" class="btn btn-sm btn-outline-danger"

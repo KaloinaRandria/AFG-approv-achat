@@ -51,6 +51,7 @@ class MissionServiceTest {
     @Mock UtilisateurService utilisateurService;
     @Mock afg.achat.afgApprovAchat.repository.perdiem.ValidationMissionRepo validationRepo;
     @Mock MissionNotificationService notificationService;
+    @Mock VerrouMission verrouMission;
 
     @InjectMocks MissionService service;
 
@@ -101,6 +102,7 @@ class MissionServiceTest {
         when(baremeService.tauxApplicable(eq(6), eq(1), any())).thenReturn(Optional.of(taux150000));
         when(missionRepo.findChevauchements(anyInt(), any(), any(), any(), any())).thenReturn(List.of());
         when(missionRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(verrouMission.verrouiller(anyInt(), any())).thenAnswer(i -> missionRepo.findById(i.getArgument(0)).orElseThrow());
     }
 
     // ── Droit de saisie : RH MAKER seulement ─────────────────────────────────

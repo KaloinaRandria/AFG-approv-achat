@@ -20,6 +20,9 @@ import java.time.LocalDateTime;
 @Setter
 @AllArgsConstructor
 @NoArgsConstructor
+// Seules les colonnes modifiées sont écrites : une saisie (prix, priorité…) enregistrée en même temps
+// qu'une décision ne remet pas l'ancien statut.
+@org.hibernate.annotations.DynamicUpdate
 @Entity
 @Table(name = "demande_mere")
 @SequenceGenerator(

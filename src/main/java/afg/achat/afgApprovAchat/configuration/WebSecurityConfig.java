@@ -9,8 +9,10 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 import java.util.List;
 
@@ -73,7 +75,8 @@ public class WebSecurityConfig {
             )
             .sessionManagement(session -> session
                 .maximumSessions(1)
-                .expiredUrl("/login")
+                .sessionRegistry(sessionRegistry())
+                .expiredUrl("/login?expired")
             )
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
@@ -82,6 +85,19 @@ public class WebSecurityConfig {
 
         return http.build();
     }
+
+    /** Une seule session par utilisateur : une nouvelle connexion ferme la précédente. */
+    @Bean
+    public SessionRegistry sessionRegistry() {
+        return new RegistreSessionsUtilisateur();
+    }
+
+    /** Signale au registre les sessions fermées ou expirées, pour qu'il les oublie. */
+    @Bean
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
+    }
+
     @Bean
     public AuthenticationManager authenticationManager() {
         return new ProviderManager(List.of(authProvider));

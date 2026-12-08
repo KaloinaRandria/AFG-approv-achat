@@ -19,33 +19,31 @@ import java.util.Set;
  */
 public enum EtapeMission {
 
-    //                  libellé                             badge (Bootstrap)       icône                  acteur                   rôle requis    action attendue
-    BROUILLON          ("Brouillon (RH)",                   "bg-secondary",         "fa-pencil-alt",       null,                    null,          null),
-    VALIDATION_DRH     ("En attente DRH",                   "bg-primary",           "fa-user-check",       "DRH",                   "RH+CHECKER",  "Mission à valider"),
-    VALIDATION_CG      ("En attente Contrôle de gestion",   "bg-info text-dark",    "fa-coins",            "Contrôleur de gestion", "CONTROLEUR",  "Mission à valider"),
-    VALIDATION_SG      ("En attente S.G.",                  "bg-warning text-dark", "fa-stamp",            "S.G.",                  "SG",          "Mission à valider"),
-    EMISE              ("OM émis — avance à payer",         "bg-success",           "fa-check-circle",     "Finance",               "FINANCE",     "Avance du per diem à payer"),
-    PAYEE              ("Avance payée",                     "bg-success",           "fa-money-bill-wave",  "RH",                    "RH+MAKER",    "Décompte de retour à saisir"),
-    REGULARISATION_DRH ("Décompte en attente DRH",          "bg-primary",           "fa-balance-scale",    "DRH",                   "RH+CHECKER",  "Décompte de retour à valider"),
-    SOLDE_A_REGLER     ("Solde à régler (Finance)",         "bg-warning text-dark", "fa-hand-holding-usd", "Finance",               "FINANCE",     "Solde du per diem à régler"),
-    CLOTUREE           ("Clôturée",                         "bg-dark",              "fa-archive",          null,                    null,          null),
-    REFUSEE            ("Refusée",                          "bg-danger",            "fa-times-circle",     null,                    null,          null),
-    ANNULEE            ("Annulée",                          "bg-danger",            "fa-ban",              null,                    null,          null);
+    //                  libellé                             badge (Bootstrap)       acteur                   rôle requis    action attendue
+    BROUILLON          ("Brouillon (RH)",                   "bg-secondary",         null,                    null,          null),
+    VALIDATION_DRH     ("En attente DRH",                   "bg-primary",           "DRH",                   "RH+CHECKER",  "Mission à valider"),
+    VALIDATION_CG      ("En attente Contrôle de gestion",   "bg-info text-dark",    "Contrôleur de gestion", "CONTROLEUR",  "Mission à valider"),
+    VALIDATION_SG      ("En attente S.G.",                  "bg-warning text-dark", "S.G.",                  "SG",          "Mission à valider"),
+    EMISE              ("OM émis — avance à payer",         "bg-success",           "Finance",               "FINANCE",     "Avance du per diem à payer"),
+    PAYEE              ("Avance payée",                     "bg-success",           "RH",                    "RH+MAKER",    "Décompte de retour à saisir"),
+    REGULARISATION_DRH ("Décompte en attente DRH",          "bg-primary",           "DRH",                   "RH+CHECKER",  "Décompte de retour à valider"),
+    SOLDE_A_REGLER     ("Solde à régler (Finance)",         "bg-warning text-dark", "Finance",               "FINANCE",     "Solde du per diem à régler"),
+    CLOTUREE           ("Clôturée",                         "bg-dark",              null,                    null,          null),
+    REFUSEE            ("Refusée",                          "bg-danger",            null,                    null,          null),
+    ANNULEE            ("Annulée",                          "bg-danger",            null,                    null,          null);
 
     /** Étapes de validation de l'ordre de mission (approuver, refuser) : MissionWorkflowService. */
     private static final Set<EtapeMission> VALIDATIONS = EnumSet.of(VALIDATION_DRH, VALIDATION_CG, VALIDATION_SG);
 
     private final String libelle;
     private final String badge;
-    private final String icone;
     private final String valideur;
     private final String roleRequis;
     private final String actionAttendue;
 
-    EtapeMission(String libelle, String badge, String icone, String valideur, String roleRequis, String actionAttendue) {
+    EtapeMission(String libelle, String badge, String valideur, String roleRequis, String actionAttendue) {
         this.libelle = libelle;
         this.badge = badge;
-        this.icone = icone;
         this.valideur = valideur;
         this.roleRequis = roleRequis;
         this.actionAttendue = actionAttendue;
@@ -54,8 +52,6 @@ public enum EtapeMission {
     public String getLibelle() { return libelle; }
 
     public String getBadge() { return badge; }
-
-    public String getIcone() { return icone; }
 
     /** Qui agit à cette étape (libellé), {@code null} si la mission n'attend personne. */
     public String getValideur() { return valideur; }

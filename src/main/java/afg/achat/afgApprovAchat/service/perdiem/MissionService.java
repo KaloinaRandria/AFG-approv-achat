@@ -73,6 +73,7 @@ public class MissionService {
     private final UtilisateurService utilisateurService;
     private final ValidationMissionRepo validationRepo;
     private final MissionNotificationService notificationService;
+    private final VerrouMission verrouMission;
 
     /** Données saisies dans le formulaire ; les identifiants facultatifs peuvent être {@code null}. */
     public record Saisie(Integer idMissionnaire, Civilite civilite, Integer idCategorie,
@@ -255,7 +256,7 @@ public class MissionService {
             m.setStatut(EtapeMission.BROUILLON);
             m.setDateCreation(LocalDateTime.now());
         } else {
-            m = mission(id);
+            m = verrouMission.verrouiller(id, null);   // brouillon exigé ci-dessous
             verifierModifiable(m, u);
         }
 
@@ -309,7 +310,7 @@ public class MissionService {
     @Transactional
     public Mission soumettre(int id, Utilisateur u, Authentication auth) {
         verifierDroitDeSaisie(auth);
-        Mission m = mission(id);
+        Mission m = verrouMission.verrouiller(id, null);   // brouillon exigé ci-dessous
         verifierModifiable(m, u);
         verifierSaisie(m);
         verifierChevauchement(m);
@@ -335,7 +336,7 @@ public class MissionService {
     @Transactional
     public void supprimer(int id, Utilisateur u, Authentication auth) {
         verifierDroitDeSaisie(auth);
-        Mission m = mission(id);
+        Mission m = verrouMission.verrouiller(id, null);   // brouillon exigé ci-dessous
         verifierModifiable(m, u);
         missionRepo.delete(m);
     }

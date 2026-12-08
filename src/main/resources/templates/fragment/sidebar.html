@@ -482,11 +482,11 @@
 
         <!-- ═══════════════════ ADMINISTRATION ═══════════════════ -->
         <div class="sidebar-groupe-menu groupe-administration"
-             sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','CONTROLEUR','DFC','IT')">
+             sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','CONTROLEUR','DFC','IT') or (hasRole('RH') and hasRole('MAKER'))">
         <div class="sidebar-categorie"><span>Administration</span></div>
         <!-- OPERATION UTILISATEUR -->
         <div class="accordion-item bg-transparent border-0"
-             sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','CONTROLEUR','DFC')">
+             sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','CONTROLEUR','DFC') or (hasRole('RH') and hasRole('MAKER'))">
 
             <h2 class="accordion-header">
                 <button class="accordion-button bg-transparent text-start text-white sidebar-button collapsed"
@@ -495,7 +495,7 @@
                         data-bs-target="#collapseOperation"
                         aria-expanded="false"
                         aria-controls="collapseOperation"
-                        th:classappend="${currentUri.contains('/udm') or currentUri.contains('/ligne-budgetaire') or currentUri.startsWith('/categorie-depense') or currentUri.startsWith('/organisation') ? '' : 'collapsed'}">
+                        th:classappend="${currentUri.contains('/udm') or currentUri.contains('/ligne-budgetaire') or currentUri.startsWith('/categorie-depense') or currentUri.startsWith('/organisation') or currentUri.startsWith('/numerotation') ? '' : 'collapsed'}">
                     <i class="fas fa-cogs me-3"></i> Paramétrage des opérations
                 </button>
             </h2>
@@ -504,7 +504,7 @@
                  class="accordion-collapse collapse"
                  aria-labelledby="headingOperation"
                  data-bs-parent="#sidebarAccordion"
-                 th:classappend="${currentUri.contains('/udm') or currentUri.contains('/ligne-budgetaire') or currentUri.startsWith('/categorie-depense') or currentUri.startsWith('/organisation') ? 'show' : ''}">
+                 th:classappend="${currentUri.contains('/udm') or currentUri.contains('/ligne-budgetaire') or currentUri.startsWith('/categorie-depense') or currentUri.startsWith('/organisation') or currentUri.startsWith('/numerotation') ? 'show' : ''}">
                 <div class="accordion-body p-0">
                     <ul class="nav flex-column px-3">
 
@@ -532,6 +532,15 @@
                                th:href="@{/organisation}"
                                th:classappend="${currentUri.startsWith('/organisation') ? 'active' : ''}">
                                 Directions et postes
+                            </a>
+                        </li>
+
+                        <!-- Numéro de départ : bons de commande (MOYENS GENERAUX), ordres de mission (RH + MAKER) -->
+                        <li sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX') or (hasRole('RH') and hasRole('MAKER'))">
+                            <a class="nav-link text-white sidebar-sub"
+                               th:href="@{/numerotation}"
+                               th:classappend="${currentUri.startsWith('/numerotation') ? 'active' : ''}">
+                                Numérotation des documents
                             </a>
                         </li>
 

@@ -43,6 +43,7 @@ class MissionWorkflowServiceTest {
     @Mock CompteurOrdreMissionRepo compteurRepo;
     @Mock CentreBudgetaireRepo centreBudgetaireRepo;
     @Mock MissionNotificationService notificationService;
+    @Mock VerrouMission verrouMission;
     @Mock MissionReglementService reglementService;
 
     @InjectMocks MissionWorkflowService service;
@@ -81,6 +82,7 @@ class MissionWorkflowServiceTest {
 
         when(missionRepo.findById(7)).thenReturn(Optional.of(mission));
         when(missionRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(verrouMission.verrouiller(anyInt(), any())).thenAnswer(i -> missionRepo.findById(i.getArgument(0)).orElseThrow());
         when(validationRepo.save(any())).thenAnswer(i -> i.getArgument(0));
         when(centreBudgetaireRepo.findById(51)).thenReturn(Optional.of(centre));
     }
@@ -91,15 +93,15 @@ class MissionWorkflowServiceTest {
     void circuitDrhPuisControleurPuisSgEmetLOrdreDeMission() {
         when(compteurRepo.verrouiller(anyInt())).thenReturn(Optional.of(new CompteurOrdreMission(LocalDate.now().getYear(), 93)));
 
-        service.approuver(7, drh, drhAuth, null, null);
+        service.approuver(7, null, drh, drhAuth, null, null);
         assertEquals(EtapeMission.VALIDATION_CG, mission.getStatut());
         verify(notificationService).aValider(mission);
 
-        service.approuver(7, controleur, controleurAuth, "Budget disponible", 51);
+        service.approuver(7, null, controleur, controleurAuth, "Budget disponible", 51);
         assertEquals(EtapeMission.VALIDATION_SG, mission.getStatut());
         assertSame(centre, mission.getCentreBudgetaire());
 
-        service.approuver(7, sg, sgAuth, null, null);
+        service.approuver(7, null, sg, sgAuth, null, null);
         int annee = LocalDate.now().getYear();
         assertEquals(EtapeMission.EMISE, mission.getStatut());
         assertEquals(Mission.formaterNumero(94, annee), mission.getNumeroOm());   // suite de la numérotation papier
@@ -132,7 +134,7 @@ class MissionWorkflowServiceTest {
         assertFalse(MissionWorkflowService.peutDecider(mission, drh, rhMakerAuth));
         assertFalse(MissionWorkflowService.peutDecider(mission, drh, collaborateurAuth));
         assertFalse(MissionWorkflowService.peutDecider(mission, controleur, controleurAuth));
-        assertThrows(AccessDeniedException.class, () -> service.approuver(7, controleur, controleurAuth, null, null));
+        assertThrows(AccessDeniedException.class, () -> service.approuver(7, null, controleur, controleurAuth, null, null));
         assertEquals(EtapeMission.VALIDATION_DRH, mission.getStatut());
     }
 
@@ -140,7 +142,7 @@ class MissionWorkflowServiceTest {
     void leDrhNeValidePasUneMissionQuIlASaisieNiLaSienne() {
         mission.setSaisiPar(drh);
         assertFalse(MissionWorkflowService.peutDecider(mission, drh, drhAuth));
-        assertThrows(AccessDeniedException.class, () -> service.approuver(7, drh, drhAuth, null, null));
+        assertThrows(AccessDeniedException.class, () -> service.approuver(7, null, drh, drhAuth, null, null));
 
         mission.setSaisiPar(gestionnaireRh);
         mission.setMissionnaire(drh);
@@ -176,7 +178,7 @@ class MissionWorkflowServiceTest {
     void leControleurNApprouvePasSansImputation() {
         mission.setStatut(EtapeMission.VALIDATION_CG);
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> service.approuver(7, controleur, controleurAuth, null, null));
+                () -> service.approuver(7, null, controleur, controleurAuth, null, null));
         assertTrue(e.getMessage().contains("imputation"));
         assertEquals(EtapeMission.VALIDATION_CG, mission.getStatut());
     }
@@ -185,7 +187,7 @@ class MissionWorkflowServiceTest {
     void lImputationSaisieParLeRhSuffitAuControleur() {
         mission.setStatut(EtapeMission.VALIDATION_CG);
         mission.setCentreBudgetaire(centre);
-        service.approuver(7, controleur, controleurAuth, null, null);
+        service.approuver(7, null, controleur, controleurAuth, null, null);
         assertEquals(EtapeMission.VALIDATION_SG, mission.getStatut());
     }
 
@@ -193,10 +195,10 @@ class MissionWorkflowServiceTest {
 
     @Test
     void refusAvecMotifObligatoire() {
-        assertThrows(IllegalArgumentException.class, () -> service.refuser(7, drh, drhAuth, "  "));
+        assertThrows(IllegalArgumentException.class, () -> service.refuser(7, null, drh, drhAuth, "  "));
         assertEquals(EtapeMission.VALIDATION_DRH, mission.getStatut());
 
-        service.refuser(7, drh, drhAuth, "Mission non prioritaire");
+        service.refuser(7, null, drh, drhAuth, "Mission non prioritaire");
         assertEquals(EtapeMission.REFUSEE, mission.getStatut());
         verify(notificationService).decision(eq(mission), argThat(v -> v.getDecision() == Decision.REFUS
                 && "Mission non prioritaire".equals(v.getCommentaire())));
@@ -205,9 +207,9 @@ class MissionWorkflowServiceTest {
     @Test
     void leDrhRenvoieAuRhMakerQuiRetrouveSonBrouillon() {
         mission.setDateSoumission(java.time.LocalDateTime.now());
-        assertThrows(IllegalArgumentException.class, () -> service.renvoyer(7, drh, drhAuth, null));
+        assertThrows(IllegalArgumentException.class, () -> service.renvoyer(7, null, drh, drhAuth, null));
 
-        service.renvoyer(7, drh, drhAuth, "Corriger la date de retour");
+        service.renvoyer(7, null, drh, drhAuth, "Corriger la date de retour");
         assertEquals(EtapeMission.BROUILLON, mission.getStatut());
         assertNull(mission.getDateSoumission());
         assertTrue(MissionService.peutModifier(mission, gestionnaireRh, rhMakerAuth));
@@ -217,15 +219,32 @@ class MissionWorkflowServiceTest {
     @Test
     void seulLeDrhRenvoie() {
         mission.setStatut(EtapeMission.VALIDATION_CG);
-        assertThrows(IllegalArgumentException.class, () -> service.renvoyer(7, controleur, controleurAuth, "À revoir"));
+        assertThrows(IllegalArgumentException.class, () -> service.renvoyer(7, null, controleur, controleurAuth, "À revoir"));
     }
 
     @Test
     void uneMissionHorsValidationNeSeDecidePas() {
         mission.setStatut(EtapeMission.BROUILLON);
-        assertThrows(IllegalArgumentException.class, () -> service.approuver(7, drh, drhAuth, null, null));
+        assertThrows(IllegalArgumentException.class, () -> service.approuver(7, null, drh, drhAuth, null, null));
         mission.setStatut(EtapeMission.EMISE);
-        assertThrows(IllegalArgumentException.class, () -> service.refuser(7, sg, sgAuth, "non"));
+        assertThrows(IllegalArgumentException.class, () -> service.refuser(7, null, sg, sgAuth, "non"));
+    }
+
+    // ── Décisions simultanées ────────────────────────────────────────────────
+
+    @Test
+    void chaqueDecisionVerrouilleLaMissionALEtapeVue() {
+        EtapeMission vue = EtapeMission.VALIDATION_DRH;
+        when(verrouMission.verrouiller(7, vue)).thenThrow(new IllegalArgumentException("déjà traitée"));
+
+        assertThrows(IllegalArgumentException.class, () -> service.approuver(7, vue, drh, drhAuth, null, null));
+        assertThrows(IllegalArgumentException.class, () -> service.refuser(7, vue, drh, drhAuth, "Non"));
+        assertThrows(IllegalArgumentException.class, () -> service.renvoyer(7, vue, drh, drhAuth, "À revoir"));
+
+        verify(verrouMission, times(3)).verrouiller(7, vue);
+        assertEquals(EtapeMission.VALIDATION_DRH, mission.getStatut());
+        verify(missionRepo, never()).save(any());
+        verifyNoInteractions(validationRepo, notificationService);
     }
 
     // ── Ordre de mission ─────────────────────────────────────────────────────

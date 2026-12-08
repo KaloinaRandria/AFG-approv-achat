@@ -31,6 +31,9 @@
             <div th:if="${errorMessage}" class="alert alert-danger" role="alert">
                 <i class="fas fa-exclamation-circle me-1"></i><span th:text="${errorMessage}"></span>
             </div>
+            <div th:if="${param.expired}" class="alert alert-info" role="alert">
+                <i class="fas fa-info-circle me-1"></i>Votre session a été fermée : votre compte s'est connecté depuis un autre navigateur ou un autre poste.
+            </div>
 
             <!-- data-chargement : roue sur le bouton et bouton bloqué pendant la connexion (load_script) -->
             <form th:action="@{/login}" method="post" data-chargement="Connexion…">

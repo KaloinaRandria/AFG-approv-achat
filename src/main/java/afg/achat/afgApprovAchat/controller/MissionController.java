@@ -300,6 +300,7 @@ public class MissionController {
 
     @PostMapping("/{id}/regler")
     public String regler(@PathVariable int id,
+                         @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                          @RequestParam(name = "modeReglement", required = false) PaiementMission.ModeReglement mode,
                          @RequestParam(name = "reference", required = false) String reference,
                          @RequestParam(name = "dateReglement", required = false)
@@ -307,13 +308,14 @@ public class MissionController {
                          @RequestParam(name = "commentaire", required = false) String commentaire,
                          RedirectAttributes ra) {
         return action(id, ra, () -> {
-            Mission m = reglementService.regler(id, connecte(), auth(), mode, reference, dateReglement, commentaire);
+            Mission m = reglementService.regler(id, etapeVue, connecte(), auth(), mode, reference, dateReglement, commentaire);
             return "Paiement enregistré. Mission : " + m.getStatut().getLibelle().toLowerCase() + ".";
         });
     }
 
     @PostMapping("/{id}/decompte")
     public String saisirDecompte(@PathVariable int id,
+                                 @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                                  @RequestParam(name = "dateDepartReelle", required = false)
                                  @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate depart,
                                  @RequestParam(name = "dateRetourReelle", required = false)
@@ -321,7 +323,7 @@ public class MissionController {
                                  @RequestParam(name = "commentaire", required = false) String commentaire,
                                  RedirectAttributes ra) {
         return action(id, ra, () -> {
-            Mission m = reglementService.saisirDecompte(id, connecte(), auth(), depart, retour, commentaire);
+            Mission m = reglementService.saisirDecompte(id, etapeVue, connecte(), auth(), depart, retour, commentaire);
             return m.getStatut() == EtapeMission.CLOTUREE
                     ? "Décompte conforme : mission clôturée."
                     : "Décompte enregistré : en attente de validation par le DRH.";
@@ -330,30 +332,33 @@ public class MissionController {
 
     @PostMapping("/{id}/decompte/valider")
     public String validerDecompte(@PathVariable int id,
+                                  @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                                   @RequestParam(name = "commentaire", required = false) String commentaire,
                                   RedirectAttributes ra) {
         return action(id, ra, () -> {
-            reglementService.validerDecompte(id, connecte(), auth(), commentaire);
+            reglementService.validerDecompte(id, etapeVue, connecte(), auth(), commentaire);
             return "Décompte validé : solde à régler par la Finance.";
         });
     }
 
     @PostMapping("/{id}/decompte/renvoyer")
     public String renvoyerDecompte(@PathVariable int id,
+                                   @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                                    @RequestParam(name = "commentaire", required = false) String commentaire,
                                    RedirectAttributes ra) {
         return action(id, ra, () -> {
-            reglementService.renvoyerDecompte(id, connecte(), auth(), commentaire);
+            reglementService.renvoyerDecompte(id, etapeVue, connecte(), auth(), commentaire);
             return "Décompte renvoyé au RH pour correction.";
         });
     }
 
     @PostMapping("/{id}/annuler")
     public String annuler(@PathVariable int id,
+                          @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                           @RequestParam(name = "motif", required = false) String motif,
                           RedirectAttributes ra) {
         return action(id, ra, () -> {
-            reglementService.annuler(id, connecte(), auth(), motif);
+            reglementService.annuler(id, etapeVue, connecte(), auth(), motif);
             return "Mission annulée.";
         });
     }
@@ -370,11 +375,12 @@ public class MissionController {
 
     @PostMapping("/{id}/approuver")
     public String approuver(@PathVariable int id,
+                            @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                             @RequestParam(name = "commentaire", required = false) String commentaire,
                             @RequestParam(name = "idCentreBudgetaire", required = false) Integer idCentreBudgetaire,
                             RedirectAttributes ra) {
         try {
-            Mission m = workflowService.approuver(id, connecte(), auth(), commentaire, idCentreBudgetaire);
+            Mission m = workflowService.approuver(id, etapeVue, connecte(), auth(), commentaire, idCentreBudgetaire);
             ra.addFlashAttribute("ok", m.estEmise()
                     ? "Mission validée : ordre de mission n° " + m.getNumeroOm() + " émis."
                     : "Mission approuvée : " + m.getStatut().getLibelle().toLowerCase() + ".");
@@ -386,10 +392,11 @@ public class MissionController {
 
     @PostMapping("/{id}/refuser")
     public String refuser(@PathVariable int id,
+                          @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                           @RequestParam(name = "commentaire", required = false) String commentaire,
                           RedirectAttributes ra) {
         try {
-            workflowService.refuser(id, connecte(), auth(), commentaire);
+            workflowService.refuser(id, etapeVue, connecte(), auth(), commentaire);
             ra.addFlashAttribute("ok", "Mission refusée.");
         } catch (IllegalArgumentException | AccessDeniedException e) {
             ra.addFlashAttribute("ko", e.getMessage());
@@ -399,10 +406,11 @@ public class MissionController {
 
     @PostMapping("/{id}/renvoyer")
     public String renvoyer(@PathVariable int id,
+                           @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                            @RequestParam(name = "commentaire", required = false) String commentaire,
                            RedirectAttributes ra) {
         try {
-            workflowService.renvoyer(id, connecte(), auth(), commentaire);
+            workflowService.renvoyer(id, etapeVue, connecte(), auth(), commentaire);
             ra.addFlashAttribute("ok", "Mission renvoyée au RH pour correction.");
         } catch (IllegalArgumentException | AccessDeniedException e) {
             ra.addFlashAttribute("ko", e.getMessage());
