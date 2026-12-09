@@ -114,6 +114,41 @@ class WorkflowServiceTest {
     }
 
     @Test
+    void leDemandeurNeDecidePasDeSaPropreDemandeAvecSonRole() {
+        demande.setStatut(StatutDemande.VALIDATION_N1);
+        assertFalse(service.calculerDroits(demande, demandeur, auth("ROLE_MOYENS_GENERAUX")).mg());
+        demande.setStatut(StatutDemande.DECISION_CODEP);
+        assertFalse(service.calculerDroits(demande, demandeur, auth("ROLE_MOYENS_GENERAUX", "ROLE_CHECKER")).codep());
+        demande.setStatut(StatutDemande.VALIDATION_N2);
+        assertFalse(service.calculerDroits(demande, demandeur, auth("ROLE_CONTROLEUR")).controleur());
+        demande.setStatut(StatutDemande.VALIDATION_N3);
+        assertFalse(service.calculerDroits(demande, demandeur, auth("ROLE_DFC")).dfc());
+        demande.setStatut(StatutDemande.VALIDATION_N4);
+        assertFalse(service.calculerDroits(demande, demandeur, auth("ROLE_SG")).sg());
+    }
+
+    @Test
+    void leDemandeurValidateurAssigneDeLuiMemeNeDecidePas() {
+        when(utilisateurService.getIdsUtilisateursAValider(10)).thenReturn(List.of(10));
+        assertFalse(service.calculerDroits(demande, demandeur, auth()).n1());
+    }
+
+    @Test
+    void lAdminDecideDeSaPropreDemandeASonEtape() {
+        demande.setStatut(StatutDemande.VALIDATION_N4);
+        assertTrue(service.calculerDroits(demande, demandeur, auth("ROLE_SG", "ROLE_ADMIN")).sg());
+    }
+
+    @Test
+    void leDemandeurSeVoitRefuserSaPropreValidation() {
+        demande.setStatut(StatutDemande.VALIDATION_N3);
+        WorkflowException e = assertThrows(WorkflowException.class,
+                () -> service.approuver(demande, demandeur, auth("ROLE_DFC"), cmd()));
+        assertTrue(e.getMessage().startsWith("Vous ne pouvez pas décider de votre propre demande"));
+        verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
+    }
+
+    @Test
     void financeAccedeAuxPaiementsDirectsTransmisSeulement() {
         Authentication finance = auth("ROLE_FINANCE_CONSULT");
         demande.setStatutTransmissionFinance(DemandeMere.StatutTransmissionFinance.A_TRANSMETTRE);

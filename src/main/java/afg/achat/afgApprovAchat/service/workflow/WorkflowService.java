@@ -14,6 +14,7 @@ import afg.achat.afgApprovAchat.service.CentreBudgetaireService;
 import afg.achat.afgApprovAchat.service.demande.DemandeFilleService;
 import afg.achat.afgApprovAchat.service.demande.DemandeMereService;
 import afg.achat.afgApprovAchat.service.demande.ValidationDemandeService;
+import afg.achat.afgApprovAchat.service.securite.Habilitations;
 import afg.achat.afgApprovAchat.service.util.CommentaireFinanceService;
 import afg.achat.afgApprovAchat.service.util.ModeTraitementService;
 import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
@@ -89,26 +90,30 @@ public class WorkflowService {
         Integer demandeurId = demande.getDemandeur() != null ? demande.getDemandeur().getId() : null;
         int statut = demande.getStatut();
 
-        boolean estNPlus1 = demandeurId != null
-                && !afg.achat.afgApprovAchat.service.securite.Habilitations.estAuteur(current, demande.getDemandeur())
+        // Quatre yeux à toutes les étapes : le demandeur ne décide jamais de sa propre demande
+        // (sauf l'administrateur aux étapes par rôle, comme partout dans l'application)
+        boolean estDemandeur = Habilitations.estAuteur(current, demande.getDemandeur());
+        boolean quatreYeux = Habilitations.respecteQuatreYeux(auth, current, demande.getDemandeur());
+
+        boolean estNPlus1 = demandeurId != null && !estDemandeur
                 && utilisateurService.getIdsUtilisateurVisible(current.getId()).contains(demandeurId);
-        boolean estValidateurAssigne = demandeurId != null
+        boolean estValidateurAssigne = demandeurId != null && !estDemandeur
                 && utilisateurService.getIdsUtilisateursAValider(current.getId()).contains(demandeurId);
 
         return new DroitsDecision(
                 estNPlus1,
                 estValidateurAssigne,
                 statut == StatutDemande.CREE && (estNPlus1 || estValidateurAssigne),
-                peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N1),
-                peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N2),
-                peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N3),
-                peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N4),
-                peutDeciderAvecRole(auth, statut, EtapeWorkflow.DECISION_CODEP)
+                quatreYeux && peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N1),
+                quatreYeux && peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N2),
+                quatreYeux && peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N3),
+                quatreYeux && peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N4),
+                quatreYeux && peutDeciderAvecRole(auth, statut, EtapeWorkflow.DECISION_CODEP)
         );
     }
 
     private static boolean peutDeciderAvecRole(Authentication auth, int statut, EtapeWorkflow etape) {
-        return statut == etape.getStatut() && afg.achat.afgApprovAchat.service.securite.Habilitations.aRole(auth, etape.getRoleValidateur());
+        return statut == etape.getStatut() && Habilitations.aRole(auth, etape.getRoleValidateur());
     }
 
     /** Droit de consulter une demande (fiche et pièces jointes). */
@@ -404,6 +409,10 @@ public class WorkflowService {
         }
         DroitsDecision droits = calculerDroits(demande, current, auth);
         if (!droits.auMoinsUn() && !hasRole(auth, "ROLE_ADMIN")) {
+            if (Habilitations.estAuteur(current, demande.getDemandeur())) {
+                throw new WorkflowException("Vous ne pouvez pas décider de votre propre demande : "
+                        + "un autre valideur doit la traiter.");
+            }
             throw new WorkflowException("Cette demande ne peut pas être traitée par vous.");
         }
         return droits;
