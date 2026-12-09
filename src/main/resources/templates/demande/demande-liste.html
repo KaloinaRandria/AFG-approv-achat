@@ -300,6 +300,20 @@
                                       th:classappend="${badgeClasses[demande.statut] ?: 'badge-info'}">
                                     <span th:text="${statutLabels[demande.statut] ?: 'INCONNU'}"></span>
                                 </span>
+
+                                <!-- Passage par le CODEP (l'attente CODEP a déjà son propre statut) -->
+                                <div th:if="${demande.valideeParCodep}" class="mt-1">
+                                    <span class="badge-status badge-orange"
+                                          title="Demande validée par le Comité de dépense">
+                                        <i class="fas fa-gavel me-1"></i>Validée CODEP
+                                    </span>
+                                </div>
+                                <div th:if="${demande.refuseeApresCodep}" class="mt-1">
+                                    <span class="badge-status badge-orange"
+                                          title="Demande passée par le Comité de dépense">
+                                        <i class="fas fa-gavel me-1"></i>Passée en CODEP
+                                    </span>
+                                </div>
                             </td>
 
                         <tr th:if="${demandesMeres.totalElements == 0}">

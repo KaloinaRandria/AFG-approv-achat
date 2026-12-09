@@ -183,6 +183,23 @@ public class DemandeMere implements DocumentEnDevise {
         return utilisateur != null && demandeur != null && demandeur.getId() == utilisateur.getId();
     }
 
+    /**
+     * Demande envoyée au CODEP et dont le comité a déjà décidé favorablement : elle a repris
+     * le circuit après la décision CODEP (Contrôleur, DFC, SG) ou elle est validée.
+     */
+    public boolean isValideeParCodep() {
+        return Boolean.TRUE.equals(viaCodep)
+                && (statut == StatutDemande.VALIDATION_N2
+                    || statut == StatutDemande.VALIDATION_N3
+                    || statut == StatutDemande.VALIDATION_N4
+                    || statut == StatutDemande.VALIDE);
+    }
+
+    /** Demande envoyée au CODEP puis refusée (par le comité ou à une étape suivante). */
+    public boolean isRefuseeApresCodep() {
+        return Boolean.TRUE.equals(viaCodep) && statut == StatutDemande.REFUSE;
+    }
+
     public boolean getDecisionViaCodep(Boolean isCodepWorkflow) {
         // Si la demande est validée et qu'elle est dans le workflow CODEP
         if (this.statut == StatutDemande.VALIDE && isCodepWorkflow) {

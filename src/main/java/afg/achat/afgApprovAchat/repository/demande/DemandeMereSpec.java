@@ -4,6 +4,7 @@ import afg.achat.afgApprovAchat.model.demande.DemandeMere;
 import afg.achat.afgApprovAchat.model.util.ModeTraitementEnum;
 import afg.achat.afgApprovAchat.model.util.StatutDemande;
 import afg.achat.afgApprovAchat.model.util.TypeDemande;
+import afg.achat.afgApprovAchat.repository.util.RechercheTexte;
 import jakarta.persistence.criteria.*;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -56,8 +57,9 @@ public final class DemandeMereSpec {
                 predicates.add(cb.equal(cb.lower(root.get("priorite").as(String.class)),
                         c.priorite().toLowerCase()));
 
+            // Motif : sans casse ni accents, mots dans n'importe quel ordre, une faute de frappe admise
             if (hasText(c.motif()))
-                predicates.add(likeCI(cb, root.get("motifEvoque"), c.motif()));
+                predicates.add(RechercheTexte.contientTolerant(cb, root.get("motifEvoque"), c.motif()));
 
             // ── Statut(s) ────────────────────────────────────────────────────
             if (c.statuts() != null && !c.statuts().isEmpty()) {
@@ -208,4 +210,4 @@ public final class DemandeMereSpec {
             }
         }
     }
-}
+}
