@@ -495,7 +495,7 @@
                         data-bs-target="#collapseOperation"
                         aria-expanded="false"
                         aria-controls="collapseOperation"
-                        th:classappend="${currentUri.contains('/udm') or currentUri.contains('/ligne-budgetaire') or currentUri.startsWith('/categorie-depense') or currentUri.startsWith('/organisation') or currentUri.startsWith('/numerotation') ? '' : 'collapsed'}">
+                        th:classappend="${currentUri.contains('/udm') or currentUri.contains('/ligne-budgetaire') or currentUri.startsWith('/categorie-depense') or currentUri.startsWith('/organisation') or currentUri.startsWith('/numerotation') or currentUri.startsWith('/admin/parametres') ? '' : 'collapsed'}">
                     <i class="fas fa-cogs me-3"></i> Paramétrage des opérations
                 </button>
             </h2>
@@ -504,7 +504,7 @@
                  class="accordion-collapse collapse"
                  aria-labelledby="headingOperation"
                  data-bs-parent="#sidebarAccordion"
-                 th:classappend="${currentUri.contains('/udm') or currentUri.contains('/ligne-budgetaire') or currentUri.startsWith('/categorie-depense') or currentUri.startsWith('/organisation') or currentUri.startsWith('/numerotation') ? 'show' : ''}">
+                 th:classappend="${currentUri.contains('/udm') or currentUri.contains('/ligne-budgetaire') or currentUri.startsWith('/categorie-depense') or currentUri.startsWith('/organisation') or currentUri.startsWith('/numerotation') or currentUri.startsWith('/admin/parametres') ? 'show' : ''}">
                 <div class="accordion-body p-0">
                     <ul class="nav flex-column px-3">
 
@@ -541,6 +541,15 @@
                                th:href="@{/numerotation}"
                                th:classappend="${currentUri.startsWith('/numerotation') ? 'active' : ''}">
                                 Numérotation des documents
+                            </a>
+                        </li>
+
+                        <!-- ADMIN : pied de page des documents imprimés -->
+                        <li sec:authorize="hasRole('ADMIN')">
+                            <a class="nav-link text-white sidebar-sub"
+                               th:href="@{/admin/parametres}"
+                               th:classappend="${currentUri.startsWith('/admin/parametres') ? 'active' : ''}">
+                                Paramètres des documents
                             </a>
                         </li>
 
