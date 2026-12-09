@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragment/email :: page('Le paiement direct a été effectué', 'ok', 'Payée', ~{::contenu})}">
+<body>
+<th:block th:fragment="contenu">
+    <th:block th:replace="~{fragment/email :: bonjour(${destinataire})}"></th:block>
+    <p style="margin: 0 0 16px;">
+        Le paiement direct de la demande <strong th:text="${id}"></strong> a été effectué.
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px; border-top: 1px solid #e6e9f0;">
+        <tr th:replace="~{fragment/email :: ligne('Référence', ${id})}"></tr>
+        <tr th:replace="~{fragment/email :: lignePersonne('Demandeur', ${demandeur})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Montant', ${montant})}"></tr>
+        <tr th:replace="~{fragment/email :: lignePersonne('Payée par', ${payeur})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Le', ${datePaiement})}"></tr>
+    </table>
+    <th:block th:replace="~{fragment/email :: encadre('Commentaire', ${commentaire}, 'info')}"></th:block>
+    <th:block th:replace="~{fragment/email :: bouton(${lienFiche}, 'Ouvrir la demande')}"></th:block>
+</th:block>
+</body>
+</html>

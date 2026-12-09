@@ -1,6 +1,7 @@
 package afg.achat.afgApprovAchat.service.util;
 
 import afg.achat.afgApprovAchat.model.demande.DemandeMere;
+import afg.achat.afgApprovAchat.model.paiement.PaiementDirect;
 import afg.achat.afgApprovAchat.model.util.HistoriqueFinanceDemande;
 import afg.achat.afgApprovAchat.model.utilisateur.Utilisateur;
 import afg.achat.afgApprovAchat.repository.util.HistoriqueFinanceDemandeRepo;
@@ -19,8 +20,13 @@ public class HistoriqueFinanceDemandeService {
         logAction(demande, utilisateur, HistoriqueFinanceDemande.ActionFinance.TRANSMISSION_FINANCE, commentaire);
     }
 
-    public void logPaiementEffectue(DemandeMere demande, Utilisateur utilisateur, String commentaire) {
-        logAction(demande, utilisateur, HistoriqueFinanceDemande.ActionFinance.PAIEMENT_EFFECTUE, commentaire);
+    /** Paiement, avec le règlement saisi par la Finance (montant, cours, contre-valeur en ariary). */
+    public void logPaiementEffectue(DemandeMere demande, Utilisateur utilisateur, String commentaire,
+                                    PaiementDirect paiement) {
+        String reglement = paiement != null ? paiement.getLibelleReglement() : "";
+        String texte = reglement.isEmpty() ? commentaire
+                : "Payé : " + reglement + (commentaire == null || commentaire.isBlank() ? "" : " — " + commentaire.trim());
+        logAction(demande, utilisateur, HistoriqueFinanceDemande.ActionFinance.PAIEMENT_EFFECTUE, texte);
     }
 
     public List<HistoriqueFinanceDemande> getHistoriqueByDemande(DemandeMere demande) {

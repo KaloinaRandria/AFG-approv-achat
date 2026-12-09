@@ -14,7 +14,8 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface ArticleRepo extends JpaRepository<Article,Integer> {
+public interface ArticleRepo extends JpaRepository<Article,Integer>,
+        org.springframework.data.jpa.repository.JpaSpecificationExecutor<Article> {
     @Query("SELECT a FROM Article a WHERE a.codeArticle = :codeArticle")
     Optional<Article> findArticleByCodeArticle(String codeArticle);
 
@@ -42,6 +43,23 @@ public interface ArticleRepo extends JpaRepository<Article,Integer> {
             @Param("udm") String udm,
             Pageable pageable
     );
+
+    List<Article> findByFamille(afg.achat.afgApprovAchat.model.Famille famille);
+
+    /** Articles actifs, tous ou d'une famille ({@code familleId} {@code null} : tous), par code. */
+    @Query("""
+        SELECT a FROM Article a LEFT JOIN a.famille f
+        WHERE (a.actif IS NULL OR a.actif = true)
+          AND (:familleId IS NULL OR f.id = :familleId)
+        ORDER BY a.codeArticle
+    """)
+    List<Article> findActifsParFamille(@Param("familleId") Integer familleId);
+
+    long countByFamille(afg.achat.afgApprovAchat.model.Famille famille);
+
+    /** Nombre d'articles par famille : [id famille, nombre]. */
+    @Query("SELECT a.famille.id, COUNT(a) FROM Article a WHERE a.famille IS NOT NULL GROUP BY a.famille.id")
+    List<Object[]> compterParFamille();
 
     @Query("SELECT a FROM Article a WHERE a.codeProvisoire = :codeProvisoire")
     Article findArticlesByCodeProvisoire(String codeProvisoire);

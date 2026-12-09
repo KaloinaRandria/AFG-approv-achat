@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragment/email :: page(${'Cours ' + devise + ' à valider'}, 'attente', 'Action requise', ~{::contenu})}">
+<body>
+<th:block th:fragment="contenu">
+    <th:block th:replace="~{fragment/email :: bonjour(${destinataire})}"></th:block>
+    <p style="margin: 0 0 16px;">
+        Un document en <strong th:text="${devise}">USD</strong> (<span th:text="${designation}">Dollar</span>) est bloqué :
+        cette devise n'a pas de cours récent validé par la Finance.
+    </p>
+    <th:block th:replace="~{fragment/email :: bouton(${lien}, 'Valider ou saisir le cours')}"></th:block>
+</th:block>
+</body>
+</html>

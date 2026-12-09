@@ -1,28 +1,21 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8" /></head>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragment/email :: page('Une demande attend votre validation', 'attente', 'Action requise', ~{::contenu})}">
 <body>
-<div class="container">
-    <p>Bonjour <span th:text="${demandeur.prenom + ' ' + demandeur.nom}"></span>,</p>
-    <p>
-        Votre demande <strong th:text="${id}"></strong> a été validée
-        lors de l'étape <strong th:text="${etape}"></strong> par
-        <span th:text="${validateur.prenom + ' ' + validateur.nom}"></span>
-        le <span th:text="${dateDecision}"></span>.
-        <br/>
-        Elle passe désormais à l'étape : <strong th:text="${prochaineEtape}"></strong>.
+<th:block th:fragment="contenu">
+    <th:block th:replace="~{fragment/email :: bonjour(${destinataire})}"></th:block>
+    <p style="margin: 0 0 16px;">
+        La demande <strong th:text="${id}"></strong> a été validée à l'étape précédente et attend maintenant votre validation.
     </p>
-    <p th:if="${commentaire != null and !#strings.isEmpty(commentaire)}">
-        Commentaire : <em th:text="${commentaire}"></em>
-    </p>
-    <br/>
-    <p>
-        <a th:href="${lienValidation}">
-            Ouvrir la demande à valider
-        </a>
-    </p>
-    <p>Cordialement,</p>
-    <p><img src="cid:signature-image" /></p>
-</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px; border-top: 1px solid #e6e9f0;">
+        <tr th:replace="~{fragment/email :: ligne('Référence', ${id})}"></tr>
+        <tr th:replace="~{fragment/email :: lignePersonne('Demandeur', ${demandeur})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Étape validée', ${etape})}"></tr>
+        <tr th:replace="~{fragment/email :: lignePersonne('Validée par', ${validateur})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Le', ${dateDecision})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Étape en cours', ${prochaineEtape})}"></tr>
+    </table>
+    <th:block th:replace="~{fragment/email :: bouton(${lienValidation}, 'Ouvrir la demande à valider')}"></th:block>
+</th:block>
 </body>
 </html>

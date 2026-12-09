@@ -52,6 +52,11 @@ public class ActiveDirectory {
     }
 
     public boolean authentify(String userName, String password) throws NamingException {
+        if (userName == null || userName.isBlank() || password == null || password.isEmpty()) {
+            // Un bind avec mot de passe vide est accepté par l'AD (bind anonyme, « unauthenticated
+            // bind ») : sans ce refus, un identifiant connu suffirait pour se connecter.
+            return false;
+        }
         boolean isAuthenticated = false;
         LdapContext context = null;
 
@@ -70,12 +75,7 @@ public class ActiveDirectory {
             // 🔍 Recherche utilisateur comme dans getUsers()
             String searchBase = "DC=afgbank,DC=com";
 
-            // sécurisation basique
-            String safeUser = userName.replace("\\", "\\\\")
-                                      .replace("*", "\\*")
-                                      .replace("(", "\\(")
-                                      .replace(")", "\\)")
-                                      .replace("\0", "");
+            String safeUser = escapeFilter(userName);
 
             String filter = "(|(userPrincipalName=" + safeUser + ")(sAMAccountName=" + safeUser + "))";
 
@@ -133,7 +133,7 @@ public class ActiveDirectory {
             context = new InitialLdapContext(env, null);
             System.out.println("Connexion LDAP établie.");
             String baseDN = "DC=afgbank,DC=com";
-            String filter = "(userPrincipalName=" + username + ")";
+            String filter = "(userPrincipalName=" + escapeFilter(username) + ")";
             SearchControls controls = new SearchControls();
             controls.setSearchScope(SearchControls.SUBTREE_SCOPE);
             NamingEnumeration<SearchResult> results = context.search(baseDN, filter, controls);
@@ -224,6 +224,25 @@ public class ActiveDirectory {
         return users.toArray(new User[0]);
     }
 
+
+    /**
+     * Échappe une valeur placée dans un filtre LDAP (RFC 4515), contre l'injection LDAP :
+     * barre oblique inverse, *, (, ) et NUL deviennent \5c, \2a, \28, \29 et \00.
+     */
+    static String escapeFilter(String value) {
+        StringBuilder sb = new StringBuilder(value.length());
+        for (char c : value.toCharArray()) {
+            switch (c) {
+                case '\\' -> sb.append("\\5c");
+                case '*' -> sb.append("\\2a");
+                case '(' -> sb.append("\\28");
+                case ')' -> sb.append("\\29");
+                case '\0' -> sb.append("\\00");
+                default -> sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
 
     private static String toDC(String domainName) {
         StringBuilder buf = new StringBuilder();

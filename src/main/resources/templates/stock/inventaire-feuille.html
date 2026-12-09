@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${'Feuille de comptage ' + inv.reference}">Feuille de comptage</title>
+    <link rel="stylesheet" th:href="@{/css/stock/inventaire-feuille.css}"/>
+</head>
+<body>
+<div class="imprimer">
+    <button type="button" onclick="window.print()">Imprimer</button>
+</div>
+<div class="entete">
+    <div>
+        <h1>Feuille de comptage — <span th:text="${inv.reference}"></span></h1>
+        <div class="meta">
+            <span th:text="${inv.libellePerimetre}"></span> ·
+            ouvert le <span th:text="${#temporals.format(inv.dateOuverture, 'dd/MM/yyyy')}"></span>
+            par <span th:text="${inv.creePar.prenom + ' ' + inv.creePar.nom}"></span>
+        </div>
+    </div>
+    <div class="meta">Date du comptage : ____ / ____ / ________</div>
+</div>
+<!-- Comptage à l'aveugle : pas de stock théorique sur la feuille -->
+<table>
+    <thead>
+    <tr>
+        <th class="col-numero">#</th>
+        <th>Code</th>
+        <th>Désignation</th>
+        <th>UdM</th>
+        <th>Quantité comptée</th>
+        <th>Observation</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="l, it : ${inv.lignes}">
+        <td th:text="${it.count}"></td>
+        <td th:text="${l.article.codeArticle}"></td>
+        <td th:text="${l.article.designation}"></td>
+        <td th:text="${l.article.udm != null ? l.article.udm.acronyme : ''}"></td>
+        <td class="saisie"></td>
+        <td class="obs"></td>
+    </tr>
+    </tbody>
+</table>
+<div class="signatures">
+    <div>Compté par (nom et signature)</div>
+    <div>Recompté / contrôlé par (nom et signature)</div>
+</div>
+</body>
+</html>

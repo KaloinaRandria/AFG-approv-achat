@@ -1,0 +1,4 @@
+.reception-table td, .reception-table th { vertical-align: middle; }
+.reception-table .num { text-align: end; white-space: nowrap; }
+.reception-table input.form-control { min-width: 110px; }
+.ligne-soldee { opacity: .55; }

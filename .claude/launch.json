@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "afg-dev",
+      "runtimeExecutable": "C:/Users/STG00067/IdeaProjects/AFG-approv-achat/.claude/run-dev.cmd",
+      "runtimeArgs": [],
+      "port": 8081
+    },
+    {
+      "name": "afg-dev-mac",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": [
+        "/Users/kaloinarandria/Documents/WORKING-DIR/AFG-PROJECT/AFG-approv-achat/.claude/run-dev.sh"
+      ],
+      "port": 8081
+    }
+  ]
+}

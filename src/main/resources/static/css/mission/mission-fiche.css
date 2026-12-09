@@ -1,0 +1,8 @@
+/* Frise du circuit : compléments de .approval-stepper (datatables.css) */
+.frise-mission .step { min-width: 96px; max-width: 130px; }
+.frise-mission .qui { font-size: .72rem; color: #6c757d; text-align: center; line-height: 1.15; margin-top: 2px; }
+.frise-mission .step.is-refused { opacity: 1; }
+.frise-mission .step.is-refused .dot { border-color: #dc3545; background: #dc3545; color: #fff; }
+.frise-mission .step.is-refused .label { color: #dc3545; font-weight: 600; }
+.frise-mission .step.is-current .label { font-weight: 600; }
+@media (max-width: 992px) { .frise-mission { overflow-x: auto; } }

@@ -1,5 +1,6 @@
 package afg.achat.afgApprovAchat.model.bonLivraison;
 
+import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeMere;
 import afg.achat.afgApprovAchat.model.fournisseur.Fournisseur;
 import afg.achat.afgApprovAchat.model.util.Devise;
 import afg.achat.afgApprovAchat.service.util.IdGenerator;
@@ -38,6 +39,32 @@ public class BonLivraisonMere {
     Double totalPrix;
     @Column(name = "id_facture")
     String idFacture;
+
+    /** Bon de commande réceptionné par ce BL ; {@code null} pour un BL saisi sans bon de commande. */
+    @ManyToOne @JoinColumn(name = "id_bc_mere", referencedColumnName = "id_bc_mere")
+    BonCommandeMere bonCommandeMere;
+
+    /**
+     * {@link #totalPrix} en ariary, recalculé à chaque enregistrement : au cours figé du bon de
+     * commande réceptionné (comme la valorisation du stock), sinon au cours de la devise du BL.
+     */
+    @Column(name = "total_prix_ariary")
+    Double totalPrixAriary;
+
+    @PrePersist
+    @PreUpdate
+    void calculerContreValeurAriary() {
+        if (totalPrix == null) {
+            totalPrixAriary = null;
+        } else if (bonCommandeMere != null) {
+            totalPrixAriary = bonCommandeMere.contreValeurAriary(totalPrix);
+        } else {
+            boolean ariary = devise == null || devise.getAcronyme() == null
+                    || Devise.CODE_REFERENCE.equalsIgnoreCase(devise.getAcronyme());
+            double cours = ariary ? 1 : devise.getCoursAriary();
+            totalPrixAriary = cours > 0 ? Double.valueOf(Math.round(totalPrix * cours * 100) / 100.0) : null;
+        }
+    }
 
     public void setId(IdGenerator idGenerator) {
         this.id = idGenerator.generateId("BL","bon_livraison_mere_id_bl_mere_seq");

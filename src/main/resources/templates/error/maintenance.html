@@ -1,70 +1,53 @@
-<!-- maintenance.html (Thymeleaf) - place this file in src/main/resources/templates/ -->
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <title>Maintenance</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" th:href="@{/img/favicon.png}">
+    <title>AFG Procure - Maintenance</title>
     <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
     <th:block th:insert="~{fragment/font :: font}"></th:block>
-    <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
-    <style>
-        html, body {
-            height: 100%;
-        }
-
-        .centered {
-            min-height: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-direction: column;
-            padding: 2rem;
-        }
-
-        .card {
-            max-width: 720px;
-            width: 100%;
-            border-radius: 1rem;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
-        }
-
-        .headline {
-            font-weight: 700;
-            letter-spacing: 0.02em;
-        }
-
-        .sub {
-            color: #555;
-        }
-    </style>
+    <!-- Même mise en page que la connexion : panneau du bâtiment à gauche, message à droite -->
+    <link rel="stylesheet" th:href="@{/css/login.css}"/>
+    <link rel="stylesheet" th:href="@{/css/error/erreur.css}"/>
 </head>
 <body>
-<div th:replace="~{fragment/sidebar :: sidebar}"></div>
-<div class="main-content">
-    <div class="centered">
-        <div class="card p-4 text-center">
-            <div class="mb-3">
-                <!-- simple SVG icon -->
-                <svg width="80" height="80" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"
-                     aria-hidden="true">
-                    <path d="M12 2v4" stroke="#f39c12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    <path d="M12 18v4" stroke="#f39c12" stroke-width="2" stroke-linecap="round"
-                          stroke-linejoin="round"/>
-                    <circle cx="12" cy="12" r="7" stroke="#f39c12" stroke-width="2"/>
-                    <path d="M9 12h6" stroke="#f39c12" stroke-width="2" stroke-linecap="round"/>
-                </svg>
-            </div>
-            <h1 class="headline">Site en maintenance</h1>
-            <p class="sub mb-3">Nous effectuons actuellement des opérations de maintenance pour améliorer le
-                service.</p>
-            <p class="mb-0">Merci de revenir dans <strong>24 heures</strong>.</p>
-            <hr/>
-            <!--            <small class="text-muted">Si le problème persiste, contactez <a href="mailto:support@example.com">support@example.com</a></small>-->
-        </div>
-    </div>
-</div>
+<main class="login">
 
+    <!-- Moitié gauche : bâtiment AFG sur le bleu de la charte -->
+    <section class="login-visuel" aria-hidden="true">
+        <img th:src="@{/img/afg_affichage_login.png}" alt="">
+        <div class="legende">AFG Bank Madagascar · Atlantic Group</div>
+    </section>
+
+    <!-- Moitié droite : le message ; « Réessayer » renvoie vers l'accueil de l'application -->
+    <section class="login-formulaire">
+        <div class="login-carte">
+            <img class="login-logo" th:src="@{/img/logo_afg.png}" alt="AFG Bank">
+
+            <p class="erreur-code">Maintenance</p>
+            <h1 class="login-titre">Application en maintenance</h1>
+            <p class="erreur-texte">
+                Nous effectuons actuellement des opérations de maintenance pour améliorer le service.
+            </p>
+
+            <!-- Retour prévu : l'information qui compte pour l'utilisateur -->
+            <div class="erreur-info">
+                <span class="erreur-info-pastille attente" aria-hidden="true"></span>
+                <div class="erreur-info-texte">
+                    <span class="erreur-info-libelle">Retour prévu</span>
+                    <span class="erreur-info-nom">Dans 24 heures</span>
+                </div>
+            </div>
+
+            <div class="erreur-actions">
+                <a th:href="@{/}" class="btn btn-connexion erreur-bouton">
+                    <i class="fas fa-redo" aria-hidden="true"></i>Réessayer
+                </a>
+            </div>
+        </div>
+    </section>
+
+</main>
 </body>
 </html>
-

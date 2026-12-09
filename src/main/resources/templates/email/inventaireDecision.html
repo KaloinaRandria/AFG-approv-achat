@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragment/email :: page(${valide ? 'L''inventaire a été validé' : 'L''inventaire est renvoyé en comptage'}, ${valide ? 'ok' : 'ko'}, ${valide ? 'Validé' : 'Renvoyé en comptage'}, ~{::contenu})}">
+<body>
+<th:block th:fragment="contenu">
+    <th:block th:replace="~{fragment/email :: bonjour(${destinataire})}"></th:block>
+    <p th:if="${valide}" style="margin: 0 0 16px;">
+        L'inventaire <strong th:text="${reference}"></strong> a été validé : les écarts sont passés en stock.
+    </p>
+    <p th:unless="${valide}" style="margin: 0 0 16px;">
+        L'inventaire <strong th:text="${reference}"></strong> a été renvoyé en comptage.
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px; border-top: 1px solid #e6e9f0;">
+        <tr th:replace="~{fragment/email :: ligne('Référence', ${reference})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Périmètre', ${perimetre})}"></tr>
+        <th:block th:if="${checker != null}"><tr th:replace="~{fragment/email :: lignePersonne('Décision de', ${checker})}"></tr></th:block>
+        <tr th:replace="~{fragment/email :: ligne('Le', ${dateDecision})}"></tr>
+    </table>
+    <th:block th:replace="~{fragment/email :: encadre('Motif', ${motif}, 'ko')}"></th:block>
+    <th:block th:replace="~{fragment/email :: bouton(${lien}, 'Ouvrir l\'inventaire')}"></th:block>
+</th:block>
+</body>
+</html>

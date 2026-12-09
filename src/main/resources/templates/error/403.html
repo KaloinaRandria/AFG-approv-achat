@@ -1,62 +1,64 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>401 - Accès refusé</title>
-    <style>
-        body {
-            margin: 0;
-            padding: 0;
-            background: #1a1a1a;
-            color: #f0f0f0;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            flex-direction: column;
-        }
-
-        h1 {
-            font-size: 8rem;
-            color: #ff4b5c;
-            margin: 0;
-        }
-
-        h2 {
-            font-size: 2rem;
-            margin: 10px 0;
-        }
-
-        p {
-            font-size: 1.2rem;
-            color: #ccc;
-            margin-bottom: 30px;
-        }
-
-        a {
-            text-decoration: none;
-            background: #ff4b5c;
-            color: #fff;
-            padding: 12px 25px;
-            border-radius: 25px;
-            transition: background 0.3s;
-        }
-
-        a:hover {
-            background: #e63b4a;
-        }
-
-        .glow {
-            text-shadow: 0 0 10px #ff4b5c, 0 0 20px #ff4b5c, 0 0 30px #ff4b5c;
-        }
-    </style>
+    <link rel="icon" th:href="@{/img/favicon.png}">
+    <title>AFG Procure - Accès refusé</title>
+    <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
+    <th:block th:insert="~{fragment/font :: font}"></th:block>
+    <!-- Même mise en page que la connexion : panneau du bâtiment à gauche, message à droite -->
+    <link rel="stylesheet" th:href="@{/css/login.css}"/>
+    <link rel="stylesheet" th:href="@{/css/error/erreur.css}"/>
 </head>
 <body>
-<h1 class="glow">403</h1>
-<h2>Accès interdit</h2>
-<p>Vous êtes connecté, mais vous n’avez pas les droits nécessaires.</p>
+<main class="login">
 
+    <!-- Moitié gauche : bâtiment AFG sur le bleu de la charte -->
+    <section class="login-visuel" aria-hidden="true">
+        <img th:src="@{/img/afg_affichage_login.png}" alt="">
+        <div class="legende">AFG Bank Madagascar · Atlantic Group</div>
+    </section>
+
+    <!-- Moitié droite : le message et les moyens de repartir -->
+    <section class="login-formulaire">
+        <div class="login-carte">
+            <img class="login-logo" th:src="@{/img/logo_afg.png}" alt="AFG Bank">
+
+            <p class="erreur-code">Erreur 403</p>
+            <h1 class="login-titre">Accès refusé</h1>
+            <p class="erreur-texte">
+                Votre compte n’a pas l’habilitation nécessaire pour ouvrir cette page.
+                Si elle fait partie de votre travail, demandez l’accès à un administrateur de l’application.
+            </p>
+
+            <!-- Compte connecté : on voit tout de suite si l'on s'est trompé de compte -->
+            <div class="erreur-info" sec:authorize="isAuthenticated()">
+                <span class="erreur-info-pastille" aria-hidden="true"></span>
+                <div class="erreur-info-texte">
+                    <span class="erreur-info-libelle">Connecté en tant que</span>
+                    <span class="erreur-info-nom"
+                          th:text="${#authentication.principal.prenom + ' ' + #authentication.principal.nom}">Prénom Nom</span>
+                </div>
+                <!-- Déconnexion en POST (exigé par la protection CSRF) -->
+                <form th:action="@{/logout}" method="post" class="m-0">
+                    <button type="submit" class="erreur-lien">Changer de compte</button>
+                </form>
+            </div>
+
+            <div class="erreur-actions">
+                <a th:href="@{/}" class="btn btn-connexion erreur-bouton">
+                    <i class="fas fa-home" aria-hidden="true"></i>Retour à l’accueil
+                </a>
+                <button type="button" class="btn erreur-bouton erreur-bouton-secondaire" onclick="history.back()">
+                    <i class="fas fa-arrow-left" aria-hidden="true"></i>Page précédente
+                </button>
+            </div>
+        </div>
+    </section>
+
+</main>
 </body>
 </html>

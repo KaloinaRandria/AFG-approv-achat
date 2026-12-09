@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragment/email :: page(${'Mission n° ' + mission.id}, 'info', 'Ordre de mission', ~{::contenu})}">
+<body>
+<th:block th:fragment="contenu">
+    <th:block th:replace="~{fragment/email :: bonjour(${destinataire})}"></th:block>
+    <p style="margin: 0 0 16px;" th:text="${message}">Une mission attend votre validation.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px; border-top: 1px solid #e6e9f0;">
+        <th:block th:if="${mission.numeroOm != null}"><tr th:replace="~{fragment/email :: ligne('Ordre de mission', ${mission.numeroOm})}"></tr></th:block>
+        <tr th:replace="~{fragment/email :: lignePersonne('Missionnaire', ${mission.missionnaire})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Destination', ${mission.destination})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Dates', ${'du ' + #temporals.format(mission.dateDepartAller, 'dd/MM/yyyy') + ' au ' + #temporals.format(mission.dateArriveeRetour, 'dd/MM/yyyy')})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Objet', ${mission.objet})}"></tr>
+        <th:block th:if="${mission.estCalculee()}"><tr th:replace="~{fragment/email :: ligne('Per diem', ${#numbers.formatDecimal(mission.montantPerDiem, 1, 'WHITESPACE', 2, 'COMMA') + ' ' + mission.devise.acronyme})}"></tr></th:block>
+    </table>
+    <th:block th:replace="~{fragment/email :: encadre(${acteur == null ? 'Commentaire' : 'Commentaire de ' + (acteur.prenom != null ? acteur.prenom + ' ' + acteur.nom : acteur.nom)}, ${commentaire}, 'info')}"></th:block>
+    <th:block th:replace="~{fragment/email :: bouton(${lien}, 'Ouvrir la mission')}"></th:block>
+</th:block>
+</body>
+</html>

@@ -19,13 +19,13 @@ public class PasswordCryptoUtil {
     private final SecretKeySpec secretKey;
 
     // La clé est désormais lue depuis application-secret.properties (fichier gitignoré,
-    // packagé dans le WAR au build). Voir application-secret.properties.example pour le modèle.
+    // packagé dans le WAR au build). Voir application-secret.properties pour le modèle.
     public PasswordCryptoUtil(@Value("${mail.encryption.key}") String cle) {
         if (cle == null || cle.length() != 32) {
             throw new IllegalStateException(
                     "La propriété 'mail.encryption.key' doit faire exactement 32 caractères. " +
                             "Vérifiez que application-secret.properties existe bien dans src/main/resources " +
-                            "(copiez-le depuis application-secret.properties.example) et contient une clé valide.");
+                            "(copiez-le depuis application-secret.properties) et contient une clé valide.");
         }
         this.secretKey = new SecretKeySpec(cle.getBytes(), "AES");
     }

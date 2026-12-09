@@ -1,0 +1,14 @@
+/* Barre de résumé collée en bas de l'écran pendant la saisie */
+.bs-barre {
+    position: sticky; bottom: 0; z-index: 10;
+    background: var(--bs-body-bg, #fff);
+    border-top: 1px solid rgba(0, 0, 0, .08);
+    box-shadow: 0 -6px 16px rgba(0, 0, 0, .06);
+}
+.bs-qte { max-width: 130px; margin-left: auto; }
+tr.bs-ligne-active > td { background: rgba(25, 135, 84, .06); }
+tr.bs-ligne-erreur > td { background: rgba(220, 53, 69, .07); }
+
+.col-qte-sortie { width: 160px; }
+/* Récapitulatif dans la fenêtre de confirmation */
+.recap-sortie { max-height: 40vh; }

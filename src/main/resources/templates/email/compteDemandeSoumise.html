@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragment/email :: page('Une demande de compte attend votre validation', 'attente', 'Action requise', ~{::contenu})}">
+<body>
+<th:block th:fragment="contenu">
+    <th:block th:replace="~{fragment/email :: bonjour(${destinataire})}"></th:block>
+    <p style="margin: 0 0 16px;">
+        <th:block th:replace="~{fragment/email :: nom(${maker})}"></th:block> a soumis une demande de compte. Rien n'est appliqué au compte tant qu'elle n'est pas validée.
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px; border-top: 1px solid #e6e9f0;">
+        <tr th:replace="~{fragment/email :: ligne('Type', ${type})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Compte', ${compte})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Soumise le', ${dateDemande})}"></tr>
+    </table>
+    <table th:if="${changements != null and !changements.isEmpty()}"
+           width="100%" cellpadding="0" cellspacing="0" border="0"
+           style="margin: 0 0 20px; border: 1px solid #e6e9f0; border-bottom: 0; font-size: 14px; line-height: 21px;">
+        <tr bgcolor="#f4f6fa" style="background-color: #f4f6fa;">
+            <th align="left" style="padding: 9px 12px; border-bottom: 1px solid #e6e9f0; font-weight: 600; color: #535d75;">Champ</th>
+            <th align="left" style="padding: 9px 12px; border-bottom: 1px solid #e6e9f0; font-weight: 600; color: #535d75;" th:if="${!creation}">Actuel</th>
+            <th align="left" style="padding: 9px 12px; border-bottom: 1px solid #e6e9f0; font-weight: 600; color: #535d75;" th:text="${creation ? 'Valeur' : 'Demandé'}">Demandé</th>
+        </tr>
+        <tr th:each="c : ${changements}">
+            <td valign="top" style="padding: 9px 12px; border-bottom: 1px solid #e6e9f0; color: #535d75;" th:text="${c.libelle}"></td>
+            <td valign="top" style="padding: 9px 12px; border-bottom: 1px solid #e6e9f0; color: #b42318;" th:if="${!creation}" th:text="${c.avant != null ? c.avant : '—'}"></td>
+            <td valign="top" style="padding: 9px 12px; border-bottom: 1px solid #e6e9f0; font-weight: 600;" th:text="${c.apres != null ? c.apres : '—'}"></td>
+        </tr>
+    </table>
+    <th:block th:replace="~{fragment/email :: bouton(${lienDemandes}, 'Ouvrir les demandes de compte')}"></th:block>
+</th:block>
+</body>
+</html>

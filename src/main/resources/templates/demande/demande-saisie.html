@@ -16,11 +16,12 @@
         <!-- En-tête avec le même style que la liste -->
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h1 class="fw-bold text-gradient-blue">
-                <i class="fas fa-plus-circle me-3 icon-gradient-blue"></i> Nouvelle demande
+                <i class="fas fa-plus-circle me-3 icon-gradient-blue"></i>
+                <span th:text="${demande != null ? 'Modifier le brouillon n° ' + demande.id : 'Nouvelle demande de matériel'}">Nouvelle demande de matériel</span>
             </h1>
             <div>
-                <a class="btn btn-gradient-blue me-2" th:href="@{/demande/list}">
-                    <i class="fas fa-list-ul me-2"></i> Liste des demandes
+                <a class="btn btn-gradient-blue me-2" th:href="@{/demande/list(typeDemande=${typeDemande.name()})}">
+                    <i class="fas fa-list-ul me-2"></i> <span th:text="${typeDemande.libelleListe}">Liste des demandes</span>
                 </a>
             </div>
         </div>
@@ -45,6 +46,7 @@
                             <i class="fas fa-info-circle me-2 icon-gradient-blue"></i> Informations générales
                         </h6>
                         <input type="hidden" name="submissionToken" th:value="${submissionToken}" />
+                        <th:block th:replace="~{fragment/demande_brouillon :: champsBrouillon}"></th:block>
 
                         <div class="row">
 
@@ -61,6 +63,7 @@
                                            class="form-control"
                                            id="dateSortie"
                                            name="dateSortie"
+                                           th:value="${demande != null and demande.dateSortie != null ? #temporals.format(demande.dateSortie, 'yyyy-MM-dd') : ''}"
                                            required>
                                 </div>
                                 <div class="form-text text-muted mt-1">
@@ -78,6 +81,7 @@
                                         <option value="">-- Choisir --</option>
                                         <option th:each="p : ${priorites}"
                                                 th:value="${p.name()}"
+                                                th:selected="${demande != null and demande.priorite == p}"
                                                 th:text="${p.name()}">
                                         </option>
                                     </select>
@@ -85,6 +89,26 @@
 
                                 <div class="form-text text-muted mt-1">
                                     <i class="fas fa-info-circle me-1"></i> Sélectionnez la priorité de la demande
+                                </div>
+                            </div>
+
+                            <!-- Type de demande : détermine le circuit de validation -->
+                            <div class="col-md-6 mb-3">
+                                <label for="typeDemande" class="form-label fw-bold required-field">Type de demande</label>
+
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light">
+                                        <i class="fas fa-route icon-gradient-blue"></i>
+                                    </span>
+                                    <!-- Le type est fixé par le formulaire choisi dans le menu -->
+                                    <input type="hidden" name="typeDemande" th:value="${typeDemande.name()}">
+                                    <input type="text" id="typeDemande" class="form-control" readonly
+                                           th:value="${typeDemande.libelle}">
+                                </div>
+
+                                <div class="form-text text-muted mt-1">
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    Seuls les articles actifs sont proposés. Validation du N+1 jusqu'au contrôleur de gestion.
                                 </div>
                             </div>
 
@@ -101,6 +125,7 @@
                                            class="form-control"
                                            id="motif"
                                            name="motif"
+                                           th:value="${demande != null ? demande.motifEvoque : ''}"
                                            required
                                     >
                                 </div>
@@ -119,7 +144,8 @@
                                               id="description"
                                               name="description"
                                               rows="3"
-                                              placeholder="Ajoutez une description ou des informations complémentaires"></textarea>
+                                              placeholder="Ajoutez une description ou des informations complémentaires"
+                                              th:text="${demande != null ? demande.description : ''}"></textarea>
                                 </div>
                                 <div class="form-text text-muted mt-1">
                                     <i class="fas fa-info-circle me-1"></i> Informations complémentaires sur la demande de materiel
@@ -170,6 +196,9 @@
                                 <!-- Liste des fichiers sélectionnés -->
                                 <ul id="fileList" class="list-group list-group-flush mt-3"></ul>
 
+                                <!-- Brouillon : pièces déjà enregistrées -->
+                                <div th:replace="~{fragment/demande_brouillon :: piecesExistantes}"></div>
+
                             </div>
 
                             <div class="modal fade" id="previewFileModal" tabindex="-1" aria-hidden="true">
@@ -204,15 +233,51 @@
                             <table class="table table-bordered align-middle">
                                 <thead class="table-light">
                                 <tr>
-                                    <th style="width: 45%">Article</th>
-                                    <th style="width: 45%">Quantité</th>
-                                    <th style="width: 10%" class="text-center">UDM</th>
-                                    <th style="width: 10%" class="text-center">Action</th>
+                                    <th class="largeur-45">Article</th>
+                                    <th class="largeur-45">Quantité</th>
+                                    <th class="text-center largeur-10">UDM</th>
+                                    <th class="text-center largeur-10">Action</th>
                                 </tr>
                                 </thead>
                                 <tbody id="demandeFilleBody">
-                                <tr>
-                                    <td style="position: relative;">
+                                <!-- Brouillon : lignes déjà enregistrées -->
+                                <tr th:each="l : ${lignesBrouillon}">
+                                    <td class="position-relative">
+                                        <input type="text"
+                                               class="form-control article-input"
+                                               placeholder="Code ou désignation"
+                                               autocomplete="off"
+                                               th:value="${l.article.codeArticle + ' - ' + l.article.designation}"
+                                               th:attr="data-libelle-choisi=${l.article.codeArticle + ' - ' + l.article.designation}"
+                                               required>
+                                        <input type="hidden"
+                                               name="articleCodes[]"
+                                               th:value="${l.article.codeArticle}">
+                                        <div class="autocomplete-list list-group position-absolute w-100"></div>
+                                    </td>
+                                    <td>
+                                        <input type="text"
+                                               class="form-control quantite-input text-end"
+                                               inputmode="decimal"
+                                               autocomplete="off"
+                                               th:value="${l.quantite % 1 == 0 ? #numbers.formatInteger(l.quantite, 1, 'WHITESPACE') : #strings.replace('' + l.quantite, '.', ',')}"
+                                               required>
+                                        <input type="hidden"
+                                               name="quantite[]"
+                                               th:value="${l.quantite}">
+                                    </td>
+                                    <td class="text-center align-middle">
+                                        <span class="udm-label"
+                                              th:text="${l.article.udm != null ? l.article.udm.acronyme : '—'}">—</span>
+                                    </td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-outline-danger btn-sm btn-remove">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr th:if="${lignesBrouillon == null or lignesBrouillon.isEmpty()}">
+                                    <td class="position-relative">
                                         <input type="text"
                                                class="form-control article-input"
                                                placeholder="Code ou désignation"
@@ -264,9 +329,18 @@
     <!--        </button>-->
     <!--    </div>-->
 
-    <div class="d-flex justify-content-end gap-2 mt-4 px-4">
+    <div class="d-flex justify-content-end align-items-center flex-wrap gap-2 mt-4 px-4">
+        <span class="text-muted small me-auto">
+            <i class="fas fa-info-circle me-1"></i>
+            En brouillon, la demande reste modifiable et n'est visible que par vous. Elle part en validation une fois soumise.
+        </span>
+        <a th:if="${demande != null}" class="btn btn-outline-secondary"
+           th:href="@{/demande/fiche/{id}(id=${demande.id})}">Annuler</a>
+        <button type="button" id="btnBrouillonDemande" class="btn btn-outline-gradient-blue px-4">
+            <i class="fas fa-save me-2"></i> Enregistrer le brouillon
+        </button>
         <button type="button" id="btnPreviewDemande" class="btn btn-gradient-green px-4">
-            <i class="fas fa-eye me-2"></i> Aperçu & confirmer
+            <i class="fas fa-eye me-2"></i> Aperçu & soumettre
         </button>
     </div>
 
@@ -285,15 +359,21 @@
 
             <div class="modal-header btn-gradient-blue">
                 <h5 class="modal-title" id="previewDemandeModalLabel">
-                    <i class="fas fa-eye me-2 icon-gradient-blue"></i>Aperçu avant soumission
+                    <i class="fas fa-clipboard-check me-2"></i>Récapitulatif avant soumission
                 </h5>
             </div>
 
             <div class="modal-body">
 
+                <!-- Demandeur, destinataire et circuit -->
+                <div th:replace="~{fragment/demande_brouillon :: recapCircuit}"></div>
+
                 <!-- Infos générales -->
+                <h6 class="fw-bold text-gradient-blue mb-2">
+                    <i class="fas fa-info-circle me-2 icon-gradient-blue"></i> Informations générales
+                </h6>
                 <div class="table-responsive mb-3">
-                    <table class="table table-borderless align-middle mb-0">
+                    <table class="table table-sm table-borderless align-middle mb-0">
                         <tbody>
                         <tr>
                             <th class="text-muted w-25">
@@ -301,51 +381,64 @@
                             </th>
                             <td id="pvDateDemande" class="fw-semibold"></td>
                         </tr>
-
                         <tr>
                             <th class="text-muted">
                                 <i class="fas fa-bolt me-2 icon-gradient-blue"></i>Priorité
                             </th>
-                            <td id="pvPriorite"></td>
+                            <td><span id="pvPriorite" class="badge"></span></td>
                         </tr>
-
+                        <tr>
+                            <th class="text-muted">
+                                <i class="fas fa-route me-2 icon-gradient-blue"></i>Type de demande
+                            </th>
+                            <td id="pvTypeDemande"></td>
+                        </tr>
                         <tr>
                             <th class="text-muted">
                                 <i class="fas fa-tag me-2 icon-gradient-blue"></i>Motif évoqué
                             </th>
-                            <td id="pvMotif"></td>
+                            <td id="pvMotif" class="fw-semibold"></td>
                         </tr>
-
                         <tr>
                             <th class="text-muted">
                                 <i class="fas fa-align-left me-2 icon-gradient-blue"></i>Description
                             </th>
-                            <td id="pvDescription"></td>
+                            <td id="pvDescription" class="texte-pre-wrap"></td>
                         </tr>
                         </tbody>
                     </table>
                 </div>
 
                 <!-- Détails -->
-                <h6 class="fw-bold text-gradient-blue mt-3 mb-2">
-                    <i class="fas fa-list me-2 icon-gradient-blue"></i> Détails de la demande
+                <h6 class="fw-bold text-gradient-blue mt-3 mb-2 d-flex align-items-center">
+                    <i class="fas fa-list me-2 icon-gradient-blue"></i> Articles demandés
+                    <span class="badge bg-primary ms-2" id="pvNbArticles">0</span>
                 </h6>
-
                 <div class="table-responsive">
-                    <table class="table table-bordered align-middle">
+                    <table class="table table-sm table-bordered align-middle">
                         <thead class="table-light">
                         <tr>
-                            <th style="width: 70%">Article</th>
-                            <th style="width: 30%" class="text-end">Quantité</th>
+                            <th class="text-center largeur-5">#</th>
+                            <th class="largeur-20">Code</th>
+                            <th class="largeur-45">Désignation</th>
+                            <th class="text-end largeur-18">Quantité</th>
+                            <th class="text-center largeur-12">UDM</th>
                         </tr>
                         </thead>
                         <tbody id="pvDemandeDetailsBody"></tbody>
                     </table>
                 </div>
 
+                <!-- Pièces jointes -->
+                <h6 class="fw-bold text-gradient-blue mt-3 mb-2">
+                    <i class="fas fa-paperclip me-2 icon-gradient-blue"></i> Pièces jointes
+                </h6>
+                <th:block th:replace="~{fragment/demande_brouillon :: recapPiecesJointes}"></th:block>
+
                 <div class="alert alert-info mt-3 mb-0">
                     <i class="fas fa-info-circle me-2"></i>
-                    Vérifiez les informations avant l’envoi de la demande.
+                    Une fois soumise, la demande part en validation chez votre N+1 et n'est plus modifiable.
+                    Pour la garder modifiable, choisissez plutôt « Enregistrer le brouillon ».
                 </div>
             </div>
 
@@ -358,7 +451,7 @@
                         class="btn btn-gradient-green"
                         form="demandeForm"
                         id="btnSubmitDemande">
-                    <i class="fas fa-save me-1"></i>Confirmer et soumettre
+                    <i class="fas fa-paper-plane me-1"></i>Confirmer et soumettre
                 </button>
             </div>
 
@@ -382,6 +475,9 @@
             return;
         }
 
+        // Enregistrement puis soumission (lancement du circuit de validation)
+        document.getElementById('actionDemande').value = 'soumettre';
+
         // Désactiver le bouton immédiatement
         btn.disabled = true;
         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Envoi en cours...';
@@ -390,7 +486,7 @@
         // (évite de bloquer l'utilisateur en cas de timeout réseau)
         setTimeout(() => {
             btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-save me-1"></i>Confirmer et soumettre';
+            btn.innerHTML = '<i class="fas fa-paper-plane me-1"></i>Confirmer et soumettre';
         }, 15000);
 
         form.submit();
@@ -423,8 +519,17 @@
             return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
         }
 
+        // Champ article : valide seulement si un article a été choisi dans la liste
+        // et que le texte n'a pas été retouché depuis (le texte seul ne suffit pas)
+        function syncArticleValidity(input) {
+            const hidden = input.closest("td")?.querySelector('input[name="articleCodes[]"]');
+            const choisi = !!hidden?.value && input.value === input.dataset.libelleChoisi;
+            input.setCustomValidity(choisi ? "" : "Choisissez un article dans la liste proposée.");
+        }
+
         function mark(el) {
             if (!el) return;
+            if (el.classList.contains("article-input")) syncArticleValidity(el);
             if (el.checkValidity()) {
                 el.classList.remove("is-invalid");
                 el.classList.add("is-valid");
@@ -483,7 +588,7 @@
         function buildRow() {
             const tr = document.createElement("tr");
             tr.innerHTML = `
-      <td style="position: relative;">
+      <td class="position-relative">
         <input type="text"
                class="form-control article-input"
 
@@ -610,11 +715,13 @@
                             e.preventDefault();
 
                             input.value = `${article.code} - ${article.designation}`;
+                            input.dataset.libelleChoisi = input.value;
 
                             //Dans ta ligne demande: hidden est input[name="articleCodes[]"] dans le même td
                             const td = input.closest("td");
                             const hidden = td?.querySelector('input[name="articleCodes[]"]');
                             if (hidden) hidden.value = article.code;
+                            mark(input); // article choisi : contour vert
 
                             const row = input.closest("tr");
                             const udmLabel = row?.querySelector(".udm-label");
@@ -653,6 +760,8 @@
                 const td = input.closest("td");
                 const hidden = td?.querySelector('input[name="articleCodes[]"]');
                 if (hidden) hidden.value = "";
+                delete input.dataset.libelleChoisi;
+                mark(input); // texte libre : contour rouge tant qu'aucun article n'est choisi
 
                 const row = input.closest("tr");
                 const udmLabel = row?.querySelector(".udm-label");
@@ -775,7 +884,12 @@
                 }
 
                 // Infos générales
-                $("#pvPriorite").textContent = $("#priorite option:checked")?.textContent || "---";
+                const prio = $("#priorite")?.value || "";
+                const pvPrio = $("#pvPriorite");
+                pvPrio.textContent = prio || "---";
+                // P0 = la plus urgente
+                pvPrio.className = "badge " + ({ P0: "bg-danger", P1: "bg-warning text-dark", P2: "bg-secondary" }[prio] || "bg-light text-dark");
+                $("#pvTypeDemande").textContent = $("#typeDemande")?.value || "---";
                 $("#pvMotif").textContent = $("#motif")?.value || "-";
 
                 const rawDate = $("#dateSortie")?.value;
@@ -786,21 +900,54 @@
                 // Détails
                 if (pvBody) {
                     pvBody.innerHTML = "";
-                    $$("tr", body).forEach(row => {
-                        const articleVisible = $(".article-input", row)?.value || "-";
+                    const lignes = $$("tr", body);
+                    lignes.forEach((row, idx) => {
+                        const code = $('input[name="articleCodes[]"]', row)?.value || "-";
+                        const libelle = $(".article-input", row)?.value || "";
+                        // Libellé affiché : « CODE - Désignation »
+                        const designation = libelle.startsWith(code + " - ") ? libelle.slice(code.length + 3) : libelle;
                         const qtyVisible = $(".quantite-input", row)?.value || "-";
+                        const udm = $(".udm-label", row)?.textContent?.trim() || "—";
 
                         const tr = document.createElement("tr");
                         tr.innerHTML = `
-            <td>${escapeHtml(articleVisible)}</td>
+            <td class="text-center text-muted">${idx + 1}</td>
+            <td class="fw-semibold">${escapeHtml(code)}</td>
+            <td>${escapeHtml(designation || "-")}</td>
             <td class="text-end fw-semibold">${escapeHtml(qtyVisible)}</td>
+            <td class="text-center">${escapeHtml(udm)}</td>
           `;
                         pvBody.appendChild(tr);
                     });
+                    const nb = $("#pvNbArticles");
+                    if (nb) nb.textContent = lignes.length;
                 }
+
+                // Pièces jointes : nouvelles, déjà jointes, retirées
+                if (window.recapPiecesJointes) window.recapPiecesJointes();
 
                 // Ouvrir modal
                 window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            });
+        }
+
+        // =========================
+        // 6 bis) Enregistrer en brouillon (sans soumettre)
+        // =========================
+        const btnBrouillon = $("#btnBrouillonDemande");
+        if (btnBrouillon) {
+            btnBrouillon.addEventListener("click", () => {
+                const generalOk = form.checkValidity();
+                const detailsOk = validateDetailsRows();
+                if (!generalOk || !detailsOk) {
+                    form.classList.add("was-validated");
+                    form.reportValidity();
+                    return;
+                }
+                $("#actionDemande").value = "brouillon";
+                btnBrouillon.disabled = true;
+                btnBrouillon.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Enregistrement...';
+                form.submit();
             });
         }
 
@@ -964,8 +1111,7 @@
                         reader.onload = (ev) => {
                             previewFileBody.innerHTML = `
                                 <img src="${ev.target.result}"
-                                     class="img-fluid rounded-3"
-                                     style="max-height: 80vh; width: 100%; object-fit: contain;"
+                                     class="img-fluid rounded-3 apercu-image"
                                      alt="${escapeHtml(file.name)}">
                             `;
                         };
@@ -976,8 +1122,7 @@
                             previewFileBody.innerHTML = `
                                 <iframe src="${ev.target.result}"
                                         width="100%"
-                                        height="750px"
-                                        style="border: none; border-radius: 8px; min-height: 75vh;">
+                                        height="750px" class="apercu-pdf">
                                 </iframe>
                             `;
                         };

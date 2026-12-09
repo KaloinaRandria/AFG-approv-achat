@@ -2,6 +2,8 @@ package afg.achat.afgApprovAchat.repository.demande;
 
 import afg.achat.afgApprovAchat.model.demande.DemandeMere;
 import afg.achat.afgApprovAchat.model.util.ModeTraitementEnum;
+import afg.achat.afgApprovAchat.model.util.StatutDemande;
+import afg.achat.afgApprovAchat.model.util.TypeDemande;
 import jakarta.persistence.criteria.*;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -42,6 +44,14 @@ public final class DemandeMereSpec {
                 predicates.add(cb.equal(cb.lower(root.get("natureDemande").as(String.class)),
                         c.type().toLowerCase()));
 
+            // Type de demande : les demandes sans type (antérieures) sont des demandes standard
+            if (c.typeDemande() != null) {
+                Predicate egal = cb.equal(root.get("typeDemande"), c.typeDemande());
+                predicates.add(c.typeDemande() == TypeDemande.STANDARD
+                        ? cb.or(egal, cb.isNull(root.get("typeDemande")))
+                        : egal);
+            }
+
             if (hasText(c.priorite()))
                 predicates.add(cb.equal(cb.lower(root.get("priorite").as(String.class)),
                         c.priorite().toLowerCase()));
@@ -54,6 +64,19 @@ public final class DemandeMereSpec {
                 predicates.add(root.get("statut").in(c.statuts()));
             } else if (c.statut() != null) {
                 predicates.add(cb.equal(root.get("statut"), c.statut()));
+            }
+
+            // ── Refusées : masquées tant qu'on ne les demande pas par le filtre Statut ──
+            if (c.masquerRefusees()) {
+                predicates.add(cb.notEqual(root.get("statut"), StatutDemande.REFUSE));
+            }
+
+            // ── Brouillons : visibles uniquement par leur créateur ──────────
+            if (c.brouillonsDe() != null) {
+                predicates.add(cb.or(
+                        cb.notEqual(root.get("statut"), StatutDemande.BROUILLON),
+                        cb.equal(dmd.get("id"), c.brouillonsDe())
+                ));
             }
 
             // ── Mode Traitement : Paiement direct ───────────────────────────
@@ -119,7 +142,10 @@ public final class DemandeMereSpec {
             List<Integer>   demandeurIds,
             List<Integer>   roleStatuts,
             Integer         myStatut,
-            List<Integer>   myVisibleIds
+            List<Integer>   myVisibleIds,
+            TypeDemande     typeDemande,
+            Integer         brouillonsDe,
+            boolean         masquerRefusees
     ) {
         // Builder statique
         public static Builder builder() { return new Builder(); }
@@ -141,11 +167,23 @@ public final class DemandeMereSpec {
             private List<Integer> roleStatuts   = null;
             private Integer       myStatut      = null;
             private List<Integer> myVisibleIds  = null;
+            private TypeDemande   typeDemande   = null;
+            private Integer       brouillonsDe  = null;
+            private boolean       masquerRefusees = false;
 
             public Builder num(String v)              { num = v == null ? "" : v.trim(); return this; }
             public Builder demandeur(String v)        { demandeur = v == null ? "" : v.trim(); return this; }
             public Builder type(String v)             { type = v == null ? "" : v.trim(); return this; }
-            public Builder priorite(String v)         { priorite = v == null ? "" : v.trim(); return this; }
+            /** Valeur de filtre ; vide ou inconnue = pas de filtre. */
+            public Builder typeDemande(String v) {
+                try {
+                    typeDemande = TypeDemande.parse(v);
+                } catch (IllegalArgumentException e) {
+                    typeDemande = null;
+                }
+                return this;
+            }
+            public Builder priorite(String v)        { priorite = v == null ? "" : v.trim(); return this; }
             public Builder motif(String v)            { motif = v == null ? "" : v.trim(); return this; }
             public Builder statut(Integer v)          { statut = (v == null || v == 0) ? null : v; return this; }
             public Builder statuts(List<Integer> v)   { statuts = (v == null || v.isEmpty()) ? null : v; return this; }
@@ -158,11 +196,15 @@ public final class DemandeMereSpec {
             public Builder roleStatuts(List<Integer> v)   { roleStatuts = v; return this; }
             public Builder myStatut(Integer v)            { myStatut = v; return this; }
             public Builder myVisibleIds(List<Integer> v)  { myVisibleIds = v; return this; }
+            /** Les brouillons ne sont visibles que par leur créateur (cet utilisateur). */
+            public Builder brouillonsDe(Integer v)        { brouillonsDe = v; return this; }
+            /** Écarte les demandes refusées (liste des demandes sans filtre de statut). */
+            public Builder masquerRefusees(boolean v)     { masquerRefusees = v; return this; }
 
             public SearchCriteria build() {
                 return new SearchCriteria(num, demandeur, type, priorite, motif,
                         statut, statuts, paiementDirectOnly, statutTransmissionFinance, statutsTransmissionFinance,
-                        dateFrom, dateTo, demandeurIds, roleStatuts, myStatut, myVisibleIds);
+                        dateFrom, dateTo, demandeurIds, roleStatuts, myStatut, myVisibleIds, typeDemande, brouillonsDe, masquerRefusees);
             }
         }
     }
