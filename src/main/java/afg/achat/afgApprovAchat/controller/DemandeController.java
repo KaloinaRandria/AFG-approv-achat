@@ -1581,6 +1581,53 @@ public class DemandeController {
     }
 
     /**
+     * Proposition de répartition stock / achat de toutes les lignes ACHAT de la demande
+     * (bouton « Répartir depuis le stock »). Moyens Généraux, à leur étape. Aucune écriture.
+     */
+    @GetMapping("/{id}/proposition-stock")
+    @ResponseBody
+    public ResponseEntity<?> propositionStock(@PathVariable String id) {
+        DemandeMere demande = demandeMereService.getDemandeMereById(id).orElse(null);
+        if (demande == null)
+            return ResponseEntity.badRequest().body(Map.of("error", "Demande introuvable."));
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (!workflowService.calculerDroits(demande, utilisateurCourant(auth), auth).mg())
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Accès refusé."));
+        return ResponseEntity.ok(approvisionnementLigneService.proposer(demande));
+    }
+
+    /** Une ligne de la scission groupée : quantité à servir depuis le stock. */
+    public record ScissionLigneDTO(Integer ligneId, Double qteStock) {}
+
+    /**
+     * Scission groupée : sert plusieurs lignes depuis le stock en une transaction (tout ou rien).
+     * Moyens Généraux, à leur étape ; stock libre et prix recalculés côté serveur.
+     */
+    @PostMapping("/{id}/scinder-lignes")
+    @ResponseBody
+    public ResponseEntity<?> scinderLignes(@PathVariable String id,
+                                           @RequestBody List<ScissionLigneDTO> lignes) {
+        DemandeMere demande = demandeMereService.getDemandeMereById(id).orElse(null);
+        if (demande == null)
+            return ResponseEntity.badRequest().body(Map.of("error", "Demande introuvable."));
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (!workflowService.calculerDroits(demande, utilisateurCourant(auth), auth).mg())
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Accès refusé."));
+
+        Map<Integer, Double> quantites = new LinkedHashMap<>();
+        if (lignes != null) {
+            lignes.stream().filter(l -> l != null && l.ligneId() != null)
+                    .forEach(l -> quantites.merge(l.ligneId(), l.qteStock() == null ? 0 : l.qteStock(), Double::sum));
+        }
+        try {
+            int nb = approvisionnementLigneService.scinderLignes(demande, quantites).size();
+            return ResponseEntity.ok(Map.of("ok", true, "nbLignes", nb));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /**
      * Remet une ligne servie depuis le stock à l'achat (stock promis disparu, par exemple).
      * Moyens Généraux : à leur étape de validation, ou sur une demande validée.
      */

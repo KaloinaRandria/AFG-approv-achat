@@ -765,6 +765,14 @@
                             <div class="ui-lines-head">
                                 <span class="ui-lines-title"><i class="fas fa-box-open"></i>Articles demandés</span>
                                 <span class="ui-lines-count" th:text="${lignes != null ? #lists.size(lignes) : 0}">0</span>
+                                <!-- Scission groupée : sert depuis le stock toutes les lignes ACHAT qui peuvent l'être -->
+                                <button type="button" class="btn btn-sm btn-outline-success ms-auto"
+                                        id="btnRepartirStock"
+                                        th:if="${lignes != null and #lists.size(lignes.?[statut != T(afg.achat.afgApprovAchat.model.util.StatutDemande).REFUSE and (typeApprovisionnement == null or typeApprovisionnement.name() == 'ACHAT')]) > 0}"
+                                        data-bs-toggle="modal" data-bs-target="#repartirStockModal"
+                                        title="Proposer la part de chaque ligne servie depuis le stock">
+                                    <i class="fas fa-warehouse me-1"></i>Répartir depuis le stock
+                                </button>
                             </div>
                             <table class="bl-table ui-lines table table-hover align-middle">
                                 <thead class="table-light">
@@ -2139,6 +2147,55 @@
     </div>
 </div>
 
+<!-- Scission groupée : répartition stock / achat de toutes les lignes ACHAT -->
+<div class="modal fade" id="repartirStockModal" tabindex="-1" aria-hidden="true"
+     data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header btn-gradient-blue">
+                <h5 class="modal-title"><i class="fas fa-warehouse me-2"></i>Répartir depuis le stock</h5>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">
+                    Quantités proposées d'après le stock libre (lots moins le stock réservé par les autres demandes).
+                    Décochez ou ajustez avant de confirmer : le stock est recontrôlé à la confirmation, et rien n'est
+                    enregistré si une ligne ne passe plus.
+                </p>
+                <div id="rsChargement" class="text-center py-4">
+                    <span class="spinner-border spinner-border-sm me-2"></span>Calcul de la proposition…
+                </div>
+                <div id="rsTaux" class="alert alert-warning small py-2" style="display:none"></div>
+                <table class="table table-sm align-middle mb-2" id="rsTable" style="display:none">
+                    <thead class="table-light">
+                    <tr>
+                        <th class="text-center" style="width:2.5rem">
+                            <input type="checkbox" class="form-check-input" id="rsToutCocher" title="Tout cocher">
+                        </th>
+                        <th>Article</th>
+                        <th class="text-end">Demandé</th>
+                        <th class="text-end">Stock libre</th>
+                        <th class="text-end" style="width:8.5rem">Depuis le stock</th>
+                        <th class="text-end">À l'achat</th>
+                        <th class="text-end">PU stock (<span id="rsDevise"></span>)</th>
+                    </tr>
+                    </thead>
+                    <tbody id="rsLignes"></tbody>
+                </table>
+                <div id="rsResume" class="small fw-semibold" style="display:none"></div>
+                <div id="rsErreur" class="alert alert-danger small py-2 mt-2 mb-0" style="display:none"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-arrow-left me-1"></i> Annuler
+                </button>
+                <button type="button" class="btn btn-gradient-green" id="btnConfirmRepartir" disabled>
+                    <i class="fas fa-layer-group me-1"></i> Confirmer la répartition
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script th:inline="javascript">
     /*<![CDATA[*/
 
@@ -2370,6 +2427,155 @@
                     });
             });
 
+    })();
+
+    // ===================== RÉPARTIR DEPUIS LE STOCK (scission groupée) =====================
+    (function () {
+        const modalEl = document.getElementById('repartirStockModal');
+        if (!modalEl) return;
+
+        const $ = id => document.getElementById(id);
+        const qte = n => new Intl.NumberFormat('fr-FR', {maximumFractionDigits: 2}).format(n);
+        const prix = n => new Intl.NumberFormat('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(n);
+        const esc = v => String(v ?? '').replace(/[&<>"']/g, c =>
+            ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+        const btnLibelle = '<i class="fas fa-layer-group me-1"></i> Confirmer la répartition';
+        let tauxConnu = true;
+        let erreurServeur = '';   // motif du dernier refus, affiché jusqu'à la prochaine modification
+
+        function afficherErreur(msg) {
+            $('rsErreur').textContent = msg;
+            $('rsErreur').style.display = msg ? 'block' : 'none';
+        }
+
+        function charger(erreur) {
+            $('rsChargement').style.display = '';
+            $('rsTable').style.display = 'none';
+            $('rsResume').style.display = 'none';
+            $('rsTaux').style.display = 'none';
+            $('btnConfirmRepartir').disabled = true;
+            erreurServeur = erreur ?? '';
+            afficherErreur(erreurServeur);
+
+            fetch(`${CONTEXT_PATH}demande/${encodeURIComponent(demandeId)}/proposition-stock`)
+                .then(r => r.json().then(d => ({ok: r.ok, d})))
+                .then(({ok, d}) => {
+                    $('rsChargement').style.display = 'none';
+                    if (!ok) { afficherErreur(d.error ?? 'Proposition indisponible.'); return; }
+                    tauxConnu = d.tauxConnu;
+                    $('rsDevise').textContent = d.codeDevise ?? '';
+                    if (!tauxConnu) {
+                        $('rsTaux').textContent = `La Finance doit d'abord définir le cours ${d.codeDevise} : le stock est valorisé en ariary.`;
+                        $('rsTaux').style.display = 'block';
+                    }
+                    $('rsLignes').innerHTML = d.lignes.map(l => {
+                        const possible = l.stockLibre > 0;
+                        const coche = l.qteProposee > 0 && tauxConnu;
+                        const max = Math.min(l.stockLibre, l.quantite);
+                        return `<tr data-id="${l.ligneId}" data-qte="${l.quantite}" data-code="${esc(l.codeArticle)}"
+                                    class="${possible ? '' : 'text-muted'}">
+                            <td class="text-center"><input type="checkbox" class="form-check-input rs-coche"
+                                ${coche ? 'checked' : ''} ${possible && tauxConnu ? '' : 'disabled'}></td>
+                            <td><span class="d-block small fw-bold text-muted">${esc(l.codeArticle)}</span>${esc(l.designation)}</td>
+                            <td class="text-end">${qte(l.quantite)}</td>
+                            <td class="text-end">${possible ? qte(l.stockLibre)
+                                : '<span class="badge bg-danger">0</span>'}</td>
+                            <td class="text-end"><input type="number" class="form-control form-control-sm text-end rs-qte"
+                                min="0" max="${max}" step="any" value="${l.qteProposee}" ${coche ? '' : 'disabled'}></td>
+                            <td class="text-end rs-achat"></td>
+                            <td class="text-end">${l.prixUnitaireStock != null ? prix(l.prixUnitaireStock) : '—'}</td>
+                        </tr>`;
+                    }).join('') || '<tr><td colspan="7" class="text-center text-muted">Aucune ligne à l\'achat.</td></tr>';
+                    $('rsTable').style.display = '';
+                    $('rsResume').style.display = '';
+                    recalculer();
+                })
+                .catch(() => {
+                    $('rsChargement').style.display = 'none';
+                    afficherErreur('Erreur réseau, veuillez réessayer.');
+                });
+        }
+
+        function lignesCochees() {
+            return [...document.querySelectorAll('#rsLignes tr[data-id]')]
+                .filter(tr => tr.querySelector('.rs-coche')?.checked);
+        }
+
+        // Contrôle local (le serveur recontrôle tout) : quantité par ligne et stock libre partagé par article
+        function recalculer() {
+            const parArticle = {};
+            let nb = 0, erreur = '';
+            document.querySelectorAll('#rsLignes tr[data-id]').forEach(tr => {
+                const coche = tr.querySelector('.rs-coche').checked;
+                const input = tr.querySelector('.rs-qte');
+                input.disabled = !coche;
+                const total = parseFloat(tr.dataset.qte);
+                const v = coche ? (parseFloat(input.value) || 0) : 0;
+                tr.querySelector('.rs-achat').textContent = qte(Math.max(0, total - v));
+                input.classList.toggle('is-invalid', coche && (v <= 0 || v > total));
+                if (coche && (v <= 0 || v > total)) erreur = 'Quantité stock invalide : entre 0 et la quantité demandée.';
+                if (coche && v > 0) {
+                    nb++;
+                    const code = tr.dataset.code;
+                    parArticle[code] = parArticle[code] ?? {demande: 0, max: parseFloat(input.max)};
+                    parArticle[code].demande += v;
+                }
+            });
+            const total = $('rsToutCocher');
+            const coches = [...document.querySelectorAll('#rsLignes .rs-coche:not(:disabled)')];
+            total.checked = coches.length > 0 && coches.every(c => c.checked);
+            total.disabled = coches.length === 0;
+
+            $('rsResume').textContent = nb === 0
+                ? 'Aucune ligne cochée : rien ne sera servi depuis le stock.'
+                : `${nb} ligne(s) servie(s) depuis le stock.`;
+            afficherErreur(erreur || erreurServeur);
+            $('btnConfirmRepartir').disabled = !tauxConnu || nb === 0 || !!erreur;
+        }
+
+        modalEl.addEventListener('show.bs.modal', () => charger());
+        const modifie = () => { erreurServeur = ''; recalculer(); };
+        $('rsLignes').addEventListener('input', modifie);
+        $('rsLignes').addEventListener('change', modifie);
+        $('rsToutCocher').addEventListener('change', function () {
+            document.querySelectorAll('#rsLignes .rs-coche:not(:disabled)').forEach(c => c.checked = this.checked);
+            recalculer();
+        });
+
+        $('btnConfirmRepartir').addEventListener('click', function () {
+            const corps = lignesCochees().map(tr => ({
+                ligneId: parseInt(tr.dataset.id, 10),
+                qteStock: parseFloat(tr.querySelector('.rs-qte').value) || 0
+            })).filter(l => l.qteStock > 0);
+            if (corps.length === 0) return;
+
+            const btn = this;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Répartition...';
+            fetch(`${CONTEXT_PATH}demande/${encodeURIComponent(demandeId)}/scinder-lignes`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="_csrf"]')?.content ?? ''
+                },
+                body: JSON.stringify(corps)
+            })
+                .then(r => r.json())
+                .then(data => {
+                    btn.innerHTML = btnLibelle;
+                    if (data.ok) {
+                        window.location.reload();
+                    } else {
+                        // Le stock a pu bouger : proposition rechargée, avec le motif du refus
+                        charger(data.error ?? 'Erreur lors de la répartition.');
+                    }
+                })
+                .catch(() => {
+                    btn.innerHTML = btnLibelle;
+                    btn.disabled = false;
+                    afficherErreur('Erreur réseau, veuillez réessayer.');
+                });
+        });
     })();
 
     // ── Anti double-soumission décision principal ──────────────────────────────
