@@ -1,5 +1,6 @@
 package afg.achat.afgApprovAchat.model.utilisateur;
 
+import afg.achat.afgApprovAchat.model.Referentiel;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -9,15 +10,15 @@ import java.time.LocalDateTime;
 
 /**
  * Demande de création, de modification ou de (dés)activation d'un compte utilisateur,
- * soumise par un créateur (IT_MAKER) et appliquée seulement après la validation
- * d'une autre personne (IT_CHECKER). Les données saisies sont conservées telles quelles
+ * soumise par un créateur (IT + MAKER) et appliquée seulement après la validation
+ * d'une autre personne (IT + CHECKER). Les données saisies sont conservées telles quelles
  * (JSON) jusqu'à la décision.
  */
 @Getter
 @Setter
 @NoArgsConstructor
 @Entity
-@Table(name = "demande_compte")
+@Table(name = "demande_compte", schema = Referentiel.SCHEMA)
 public class DemandeCompte {
 
     public enum TypeDemande {

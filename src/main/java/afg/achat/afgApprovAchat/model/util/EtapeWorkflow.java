@@ -1,5 +1,6 @@
 package afg.achat.afgApprovAchat.model.util;
 
+import lombok.Getter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -12,7 +13,7 @@ import java.util.Map;
  * <p>Chaque étape correspond à un statut de {@link StatutDemande} et porte :
  * le libellé « en attente », le validateur qui agit à cette étape, le rôle requis,
  * l'étape suivante en cas d'approbation, le préfixe des pièces jointes et
- * les éléments d'affichage (badges, icône).</p>
+ * les éléments d'affichage (badges).</p>
  *
  * <p>Circuit normal : CREE → N1 (MG) → N2 (Contrôleur) → N3 (DFC) → N4 (SG) → VALIDE.<br>
  * Circuit CODEP : … → N1 (MG) → DECISION_CODEP → N2 → … (les MG envoient au CODEP).<br>
@@ -20,30 +21,39 @@ import java.util.Map;
  */
 public enum EtapeWorkflow {
 
-    //              statut                        en attente                         validateur à cette étape   rôle requis        préfixe PJ        badge liste         badge fiche      icône
+    //              statut                        en attente                         validateur à cette étape   rôle requis        préfixe PJ        badge liste         badge fiche
     // Brouillon : avant le circuit. Seul le demandeur la voit, la modifie et la soumet (→ CREE).
-    BROUILLON     (StatutDemande.BROUILLON,      "Brouillon",                      null,                      null,              null,             "badge-grey",       "badge-wait",    "fa-pencil-alt"),
-    CREE         (StatutDemande.CREE,           "En attente N+1",                 "N+1",                     null,              "PJ_N1",          "badge-grey",       "badge-wait",    "fa-user-clock"),
-    VALIDATION_N1 (StatutDemande.VALIDATION_N1,  "En attente M.G.",                "Moyens Généraux",         "MOYENS_GENERAUX", "PJ_MG",          "badge-blue",       "badge-info",    "fa-clipboard-check"),
-    VALIDATION_N2 (StatutDemande.VALIDATION_N2,  "En attente Contrôle de gestion", "Contrôleur de gestion",   "CONTROLEUR",      "PJ_CONTROLEUR",  "badge-light-blue", "badge-purple",  "fa-coins"),
-    VALIDATION_N3 (StatutDemande.VALIDATION_N3,  "En attente D.F.C.",              "D.F.C.",                  "DFC",             "PJ_DFC",         "badge-purple",     "badge-warning", "fa-gavel"),
-    VALIDATION_N4 (StatutDemande.VALIDATION_N4,  "En attente S.G.",                "S.G.",                    "SG",              "PJ_SG",          "badge-green-soft", "badge-teal",    "fa-stamp"),
+    BROUILLON     (StatutDemande.BROUILLON,      "Brouillon",                      null,                      null,              null,             "badge-grey",       "badge-wait"),
+    CREE         (StatutDemande.CREE,           "En attente N+1",                 "N+1",                     null,              "PJ_N1",          "badge-grey",       "badge-wait"),
+    VALIDATION_N1 (StatutDemande.VALIDATION_N1,  "En attente M.G.",                "Moyens Généraux",         "MOYENS_GENERAUX", "PJ_MG",          "badge-blue",       "badge-info"),
+    VALIDATION_N2 (StatutDemande.VALIDATION_N2,  "En attente Contrôle de gestion", "Contrôleur de gestion",   "CONTROLEUR",      "PJ_CONTROLEUR",  "badge-light-blue", "badge-purple"),
+    VALIDATION_N3 (StatutDemande.VALIDATION_N3,  "En attente D.F.C.",              "D.F.C.",                  "DFC",             "PJ_DFC",         "badge-purple",     "badge-warning"),
+    VALIDATION_N4 (StatutDemande.VALIDATION_N4,  "En attente S.G.",                "S.G.",                    "SG",              "PJ_SG",          "badge-green-soft", "badge-teal"),
     // Décision CODEP : réservée au validateur des Moyens Généraux (les autres M.G. envoient au CODEP et consultent)
-    DECISION_CODEP(StatutDemande.DECISION_CODEP, "En attente CODEP",               "Comité de dépense",       "MG_CHECKER",    "PV_CODEP",       "badge-orange",     "badge-codep",   "fa-landmark"),
-    VALIDE        (StatutDemande.VALIDE,         "VALIDÉE",                        null,                      null,              null,             "badge-green",      "badge-success", "fa-check-circle"),
-    REFUSE        (StatutDemande.REFUSE,         "REFUSÉE",                        null,                      null,              null,             "badge-red",        "badge-danger",  "fa-times-circle");
+    DECISION_CODEP(StatutDemande.DECISION_CODEP, "En attente CODEP",               "Comité de dépense",       "MOYENS_GENERAUX+CHECKER", "PV_CODEP",       "badge-orange",     "badge-codep"),
+    VALIDE        (StatutDemande.VALIDE,         "VALIDÉE",                        null,                      null,              null,             "badge-green",      "badge-success"),
+    REFUSE        (StatutDemande.REFUSE,         "REFUSÉE",                        null,                      null,              null,             "badge-red",        "badge-danger");
 
+    @Getter
     private final int statut;
+    @Getter
     private final String libelleAttente;
+    @Getter
     private final String libelleValidateur;
+    /**
+     * -- GETTER --
+     * Rôle (sans préfixe ROLE_, éventuellement composé « A+B ») qui décide à cette étape ;
+     * pour l'étape N+1 (hiérarchie).
+     */
+    @Getter
     private final String roleValidateur;
+    @Getter
     private final String prefixePieceJointe;
     private final String badgeListe;
     private final String badgeFiche;
-    private final String icone;
 
     EtapeWorkflow(int statut, String libelleAttente, String libelleValidateur, String roleValidateur,
-                  String prefixePieceJointe, String badgeListe, String badgeFiche, String icone) {
+                  String prefixePieceJointe, String badgeListe, String badgeFiche) {
         this.statut = statut;
         this.libelleAttente = libelleAttente;
         this.libelleValidateur = libelleValidateur;
@@ -51,15 +61,7 @@ public enum EtapeWorkflow {
         this.prefixePieceJointe = prefixePieceJointe;
         this.badgeListe = badgeListe;
         this.badgeFiche = badgeFiche;
-        this.icone = icone;
     }
-
-    public int getStatut()                { return statut; }
-    public String getLibelleAttente()     { return libelleAttente; }
-    public String getLibelleValidateur()  { return libelleValidateur; }
-    /** Rôle (sans préfixe ROLE_) qui décide à cette étape ; {@code null} pour l'étape N+1 (hiérarchie). */
-    public String getRoleValidateur()     { return roleValidateur; }
-    public String getPrefixePieceJointe() { return prefixePieceJointe; }
 
     public boolean estTerminale() {
         return this == VALIDE || this == REFUSE;
@@ -123,12 +125,6 @@ public enum EtapeWorkflow {
     public static Map<Integer, String> badgesFiche() {
         Map<Integer, String> m = new LinkedHashMap<>();
         for (EtapeWorkflow e : values()) m.put(e.statut, e.badgeFiche);
-        return m;
-    }
-
-    public static Map<Integer, String> icones() {
-        Map<Integer, String> m = new LinkedHashMap<>();
-        for (EtapeWorkflow e : values()) m.put(e.statut, e.icone);
         return m;
     }
 

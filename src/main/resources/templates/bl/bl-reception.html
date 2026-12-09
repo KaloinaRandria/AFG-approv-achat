@@ -8,12 +8,7 @@
     <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
     <th:block th:insert="~{fragment/font :: font}"></th:block>
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
-    <style>
-        .reception-table td, .reception-table th { vertical-align: middle; }
-        .reception-table .num { text-align: end; white-space: nowrap; }
-        .reception-table input.form-control { min-width: 110px; }
-        .ligne-soldee { opacity: .55; }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/bl/bl-reception.css}"/>
 </head>
 <body>
 <div th:replace="~{fragment/sidebar :: sidebar}"></div>
@@ -49,7 +44,9 @@
                             <label for="devise" class="form-label fw-bold">Devise</label>
                             <input type="text" id="devise" class="form-control" readonly
                                    th:value="${bonCommandeMere.codeDevise}">
-                            <div class="form-text" th:if="${bonCommandeMere.deviseEtrangere}"
+                            <div class="form-text" th:if="${bonCommandeMere.deviseEtrangere and !bonCommandeMere.tauxConnu}">
+                                Celle du bon de commande. Son cours sera celui validé par la Finance.</div>
+                            <div class="form-text" th:if="${bonCommandeMere.deviseEtrangere and bonCommandeMere.tauxConnu}"
                                  th:text="'Celle du bon de commande. Stock valorisé en MGA au cours du bon : 1 ' + ${bonCommandeMere.codeDevise} + ' = '
                                           + ${T(afg.achat.afgApprovAchat.service.util.FormatNumber).montant(bonCommandeMere.tauxEffectif, 'MGA')} + '.'"></div>
                             <div class="form-text" th:unless="${bonCommandeMere.deviseEtrangere}">Celle du bon de commande.</div>
@@ -86,12 +83,12 @@
                             <thead class="table-light">
                             <tr>
                                 <th>Désignation</th>
-                                <th style="width:22%">Article en stock</th>
+                                <th class="largeur-22">Article en stock</th>
                                 <th class="num">Commandé</th>
                                 <th class="num">Déjà reçu</th>
                                 <th class="num">Reste</th>
-                                <th style="width:13%">Qté reçue</th>
-                                <th style="width:14%">Prix unitaire</th>
+                                <th class="largeur-13">Qté reçue</th>
+                                <th class="largeur-14">Prix unitaire</th>
                             </tr>
                             </thead>
                             <tbody>
@@ -105,6 +102,11 @@
                                         <span th:text="${': ' + T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteRecue)
                                                         + ' reçu sur ' + T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteCommandee)}"></span>
                                     </div>
+                                    <!-- Commandé en plus des demandes : servi en dernier -->
+                                    <div class="small text-muted" th:each="d : ${l.lignes}"
+                                         th:if="${l.fusionnee and d.demandeFille == null}"
+                                         th:text="${'Hors demande (stock) : ' + T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteRecue)
+                                                    + ' reçu sur ' + T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteCommandee)}"></div>
                                 </td>
                                 <td>
                                     <span th:if="${l.article != null}"

@@ -32,12 +32,13 @@ public class VEtatStockService {
             String udm,
             String etat,
             Integer familleId,
+            boolean informatiqueSeulement,
             Pageable pageable
     ) {
         String c = (code == null) ? "" : code.trim();
         String d = (designation == null) ? "" : designation.trim();
         String u = (udm == null) ? "" : udm.trim();
         String e = (etat == null) ? "" : etat.trim().toUpperCase(); // RUPTURE/SEUIL/NORMAL
-        return vEtatStockRepo.searchMulti(c, d, u, e, familleId, pageable);
+        return vEtatStockRepo.searchMulti(c, d, u, e, familleId, informatiqueSeulement, pageable);
     }
 }

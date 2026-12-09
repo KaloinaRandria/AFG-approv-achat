@@ -14,6 +14,7 @@ import afg.achat.afgApprovAchat.repository.demande.DemandeMereSpec;
 import afg.achat.afgApprovAchat.repository.demande.DemandeMereSpec.SearchCriteria;
 import afg.achat.afgApprovAchat.repository.util.ModeTraitementRepo;
 import afg.achat.afgApprovAchat.service.util.IdGenerator;
+import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
@@ -36,6 +37,7 @@ public class DemandeMereService {
     private final IdGenerator       idGenerator;
     private final ModeTraitementRepo modeTraitementRepo;
     private final PaiementDirectService paiementDirectService;
+    private final EntityManager     entityManager;
 
     // ── Lecture ──────────────────────────────────────────────────────────────
 
@@ -69,6 +71,17 @@ public class DemandeMereService {
 
     // ── Écriture ─────────────────────────────────────────────────────────────
 
+    /**
+     * Verrouille la demande jusqu'à la fin de la transaction, puis la relit : de deux décisions
+     * simultanées, la seconde attend la première et voit le statut qu'elle a laissé.
+     * À appeler au début de la transaction, avant tout contrôle (la relecture écrase l'objet).
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void verrouillerEtRelire(DemandeMere demande) {
+        demandeMereRepo.verrouiller(demande.getId());
+        entityManager.refresh(demande);
+    }
+
     public void saveDemandeMere(DemandeMere dm) {
         demandeMereRepo.save(dm);
     }
@@ -89,9 +102,10 @@ public class DemandeMereService {
     }
 
     @Transactional
-    public boolean marquerCommePayee(DemandeMere demande, Utilisateur utilisateur, String commentaire) {
+    public boolean marquerCommePayee(DemandeMere demande, Utilisateur utilisateur, String commentaire,
+                                     PaiementDirectService.Reglement reglement) {
         if (!estPaiementDirect(demande)) return false;
-        return paiementDirectService.marquerCommePayee(demande, utilisateur, commentaire);
+        return paiementDirectService.marquerCommePayee(demande, utilisateur, commentaire, reglement);
     }
 
     public boolean estPaiementDirect(DemandeMere demande) {

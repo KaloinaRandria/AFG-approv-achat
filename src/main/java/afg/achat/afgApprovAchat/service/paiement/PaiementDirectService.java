@@ -10,12 +10,35 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
+/**
+ * Paiements directs : les Moyens Généraux transmettent la demande validée à la Finance, qui la paie.
+ *
+ * <p>Taux de change : celui de la demande (copié quand les Moyens Généraux choisissent la devise)
+ * n'est qu'indicatif. Le taux réel est saisi par la Finance au paiement ({@link Reglement}) et
+ * enregistré sur le paiement avec le montant payé en ariary.</p>
+ */
 @Service
 @RequiredArgsConstructor
 public class PaiementDirectService {
+
+    /**
+     * Règlement saisi par la Finance.
+     *
+     * @param montantPaye montant payé, dans la devise de la demande ; vide = montant attendu
+     * @param tauxChange  cours de la devise en ariary ; obligatoire pour une devise étrangère,
+     *                    ignoré (1) pour l'ariary
+     * @param dateTaux    date de ce cours ; vide = aujourd'hui
+     */
+    public record Reglement(Double montantPaye, Double tauxChange, LocalDate dateTaux) {}
+
+    /** Montant en ariary, au centime. */
+    public static double enAriary(double montant, double taux) {
+        return Math.round(montant * taux * 100) / 100.0;
+    }
 
     private final PaiementDirectRepo paiementDirectRepo;
 
@@ -27,6 +50,17 @@ public class PaiementDirectService {
     public Optional<PaiementDirect> getPaiementDirectParDemandeId(String id) {
         if (id == null || id.isBlank()) return Optional.empty();
         return paiementDirectRepo.findByDemandeId(id);
+    }
+
+    /** Règlement saisi par la Finance, par identifiant de demande (paiements payés avec un taux). */
+    public java.util.Map<String, String> reglementsParDemande(java.util.Collection<DemandeMere> demandes) {
+        if (demandes == null || demandes.isEmpty()) return java.util.Map.of();
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        for (PaiementDirect pd : paiementDirectRepo.findByDemandeIdIn(
+                demandes.stream().map(DemandeMere::getId).toList())) {
+            if (pd.isReglementSaisi()) m.put(pd.getDemande().getId(), pd.getLibelleReglement());
+        }
+        return m;
     }
 
     @Transactional
@@ -68,8 +102,16 @@ public class PaiementDirectService {
         return true;
     }
 
+    /**
+     * Enregistre le paiement de la demande au taux saisi par la Finance.
+     *
+     * @return faux si la demande n'est pas validée ou pas transmise à la Finance
+     * @throws IllegalArgumentException si le montant ou le taux saisi n'est pas valable (message
+     *                                  à afficher)
+     */
     @Transactional
-    public boolean marquerCommePayee(DemandeMere demande, Utilisateur utilisateur, String commentaire) {
+    public boolean marquerCommePayee(DemandeMere demande, Utilisateur utilisateur, String commentaire,
+                                     Reglement reglement) {
         if (demande == null || demande.getStatut() != StatutDemande.VALIDE) {
             return false;
         }
@@ -79,9 +121,33 @@ public class PaiementDirectService {
             return false;
         }
 
+        Reglement r = reglement != null ? reglement : new Reglement(null, null, null);
+        double montantPaye = r.montantPaye() != null ? r.montantPaye()
+                : pd.getMontant() != null ? pd.getMontant() : 0;
+        if (montantPaye <= 0) {
+            throw new IllegalArgumentException("Le montant payé doit être supérieur à zéro.");
+        }
+        double taux;
+        if (demande.isDeviseEtrangere()) {
+            if (r.tauxChange() == null || r.tauxChange() <= 0) {
+                throw new IllegalArgumentException("Le taux en ariary de la devise "
+                        + demande.getCodeDevise() + " est obligatoire.");
+            }
+            taux = r.tauxChange();
+        } else {
+            taux = 1;
+        }
+        LocalDateTime maintenant = LocalDateTime.now();
+
+        pd.setDevise(demande.getDevise());
+        pd.setMontantPaye(Math.round(montantPaye * 100) / 100.0);
+        pd.setTauxChange(taux);
+        pd.setDateTaux(r.dateTaux() != null ? r.dateTaux() : maintenant.toLocalDate());
+        pd.setMontantPayeAriary(enAriary(pd.getMontantPaye(), taux));
+
         pd.setStatut(PaiementDirect.StatutPaiementDirect.PAYEE);
         pd.setPayePar(utilisateur);
-        pd.setDatePaiement(LocalDateTime.now());
+        pd.setDatePaiement(maintenant);
         pd.setCommentairePaiement(commentaire == null || commentaire.isBlank() ? null : commentaire.trim());
         paiementDirectRepo.save(pd);
 

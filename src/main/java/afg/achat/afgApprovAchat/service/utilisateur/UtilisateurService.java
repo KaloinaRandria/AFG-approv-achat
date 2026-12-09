@@ -56,8 +56,13 @@ public class UtilisateurService {
         return ids;
     }
 
+    /** Utilisateurs actifs ayant ce rôle ; un rôle composé ({@code MOYENS_GENERAUX+CHECKER}) exige chacun de ses rôles. */
     public List<Utilisateur> getUtilisateursByRole(String roleLibelle) {
-        return utilisateurRepo.findByRoleLibelle(roleLibelle);
+        if (roleLibelle == null || roleLibelle.isBlank()) return List.of();
+        String premier = roleLibelle.split("\\" + afg.achat.afgApprovAchat.service.securite.Habilitations.ET)[0].trim();
+        return utilisateurRepo.findByRoleLibelle(premier).stream()
+                .filter(u -> afg.achat.afgApprovAchat.service.securite.Habilitations.compteARole(u, roleLibelle))
+                .toList();
     }
 
     public Utilisateur getUtilisateurById(int id) {
@@ -104,8 +109,10 @@ public class UtilisateurService {
         return idsAValider.contains(utilisateurId);
     }
 
+    /** Les comptes se créent dans afg-rh. */
     @Transactional
     public Utilisateur insererUtilisateur(UtilisateurRequestDTO dto) {
+        afg.achat.afgApprovAchat.model.Referentiel.refuserEcriture();
 
         // 1. Unicité du mail
         if (utilisateurRepo.findByMail(dto.getMail()) != null) {
@@ -186,21 +193,15 @@ public class UtilisateurService {
     }
 
     /**
-     * Met à jour les informations d'un utilisateur existant.
-     * Les rôles reçus remplacent les rôles actuels : le formulaire peut donc
-     * aussi bien ajouter un rôle qu'en retirer un.
+     * Met à jour les <b>rôles et validateurs</b> d'un utilisateur existant : le reste (identité,
+     * poste, direction, supérieur, statut) vient d'afg-rh et n'est pas modifiable ici ; les valeurs
+     * correspondantes du DTO sont ignorées. Les rôles reçus remplacent les rôles actuels : le
+     * formulaire peut donc aussi bien ajouter un rôle qu'en retirer un.
      */
     @Transactional
     public Utilisateur modifierUtilisateur(int id, UtilisateurRequestDTO dto) {
         Utilisateur utilisateur = utilisateurRepo.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Utilisateur introuvable : id=" + id));
-
-        Utilisateur utilisateurAvecMemeMail = utilisateurRepo.findByMail(dto.getMail());
-        if (utilisateurAvecMemeMail != null && utilisateurAvecMemeMail.getId() != id) {
-            throw new IllegalArgumentException(
-                    "Un utilisateur avec le mail '" + dto.getMail() + "' existe déjà."
-            );
-        }
 
         Set<Role> roles = new HashSet<>();
         if (dto.getRoleIds() != null) {
@@ -210,35 +211,7 @@ public class UtilisateurService {
             }
         }
 
-        Poste poste = null;
-        if (dto.getPosteId() != null) {
-            poste = posteRepo.findById(dto.getPosteId())
-                    .orElseThrow(() -> new IllegalArgumentException("Poste introuvable : " + dto.getPosteId()));
-        }
-
-        afg.achat.afgApprovAchat.model.util.Service service = null;
-        if (dto.getServiceId() != null) {
-            service = serviceRepo.findById(dto.getServiceId())
-                    .orElseThrow(() -> new IllegalArgumentException("Service introuvable : " + dto.getServiceId()));
-        }
-
-        Utilisateur superieur = null;
-        if (dto.getSuperieurHierarchiqueId() != null) {
-            if (dto.getSuperieurHierarchiqueId() == id) {
-                throw new IllegalArgumentException("Un utilisateur ne peut pas être son propre supérieur hiérarchique.");
-            }
-            superieur = utilisateurRepo.findById(dto.getSuperieurHierarchiqueId())
-                    .orElseThrow(() -> new IllegalArgumentException("Supérieur introuvable : " + dto.getSuperieurHierarchiqueId()));
-        }
-
-        utilisateur.setNom(dto.getNom());
-        utilisateur.setPrenom(dto.getPrenom());
-        utilisateur.setMail(dto.getMail());
-        utilisateur.setContact(dto.getContact());
-        utilisateur.setPoste(poste);
-        utilisateur.setService(service);
         utilisateur.setRoles(roles);
-        utilisateur.setSuperieurHierarchique(superieur);
 
         // Validateurs : la liste reçue remplace la liste actuelle (null = inchangée)
         if (dto.getValidateurIds() != null) {
@@ -298,6 +271,7 @@ public class UtilisateurService {
      */
     @Transactional
     public Utilisateur changerStatut(int id, boolean actif, int idAuteur) {
+        afg.achat.afgApprovAchat.model.Referentiel.refuserEcriture(); // statut : départ / retour géré dans afg-rh
         Utilisateur utilisateur = utilisateurRepo.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Utilisateur introuvable : id=" + id));
         if (!actif && id == idAuteur) {

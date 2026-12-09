@@ -54,6 +54,7 @@ public class ReceptionBonCommandeService {
     private final LotStockService lotStockService;
     private final StockMereService stockMereService;
     private final IdGenerator idGenerator;
+    private final afg.achat.afgApprovAchat.service.util.CoursOfficielService coursOfficielService;
 
     /** Saisie d'une ligne : quantité reçue, prix unitaire et, pour une ligne sans article, l'article choisi. */
     public record LigneSaisie(String quantiteRecue, String prixUnitaire, String codeArticle) {
@@ -126,6 +127,9 @@ public class ReceptionBonCommandeService {
         if (recues.isEmpty()) {
             throw new WorkflowException("Saisissez au moins une ligne avec une quantité reçue.");
         }
+
+        // Bon validé avant que le cours soit exigé : le stock se valorise en ariary, il faut un taux
+        if (!bc.isTauxConnu()) coursOfficielService.figer(bc);
 
         // ── 2. Bon de livraison ──
         BonLivraisonMere bl = new BonLivraisonMere();

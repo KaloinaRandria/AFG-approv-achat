@@ -1,11 +1,14 @@
 package afg.achat.afgApprovAchat.service;
 
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeMere;
+import afg.achat.afgApprovAchat.model.perdiem.EtapeMission;
+import afg.achat.afgApprovAchat.model.perdiem.Mission;
 import afg.achat.afgApprovAchat.model.utilisateur.Utilisateur;
 import afg.achat.afgApprovAchat.repository.bonCommande.BonCommandeMereRepo;
 import afg.achat.afgApprovAchat.repository.demande.DemandeMereRepo;
 import afg.achat.afgApprovAchat.repository.demande.ValidationDemandeRepo;
 import afg.achat.afgApprovAchat.service.bonCommande.BesoinAchatService;
+import afg.achat.afgApprovAchat.service.perdiem.MissionWorkflowService;
 import afg.achat.afgApprovAchat.service.stock.StockAlerteService;
 import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
 import org.junit.jupiter.api.Test;
@@ -37,6 +40,7 @@ class TableauDeBordServiceTest {
     @Mock StockAlerteService stockAlerteService;
     @Mock UtilisateurService utilisateurService;
     @Mock SortieAFaireService sortieAFaireService;
+    @Mock MissionWorkflowService missionWorkflowService;
     @InjectMocks TableauDeBordService service;
 
     private static final LocalDateTime D0 = LocalDateTime.of(2026, 10, 1, 8, 0);
@@ -109,5 +113,49 @@ class TableauDeBordServiceTest {
         Authentication auth = new UsernamePasswordAuthenticationToken(u, null, List.of());
 
         assertTrue(service.actions(u, auth).isEmpty());
+    }
+
+    private static Mission mission(EtapeMission statut, LocalDateTime soumission) {
+        Mission m = new Mission();
+        m.setStatut(statut);
+        m.setDateSoumission(soumission);
+        return m;
+    }
+
+    @Test
+    void missionsAValiderPourLeControleurDeGestion() {
+        Utilisateur cg = new Utilisateur();
+        cg.setId(9);
+        when(utilisateurService.getIdsUtilisateurVisible(9)).thenReturn(List.of(9));
+        when(utilisateurService.getIdsUtilisateursAValider(9)).thenReturn(List.of());
+        when(demandeMereRepo.compterParStatut(any())).thenReturn(List.of());
+        Authentication auth = new UsernamePasswordAuthenticationToken(cg, null,
+                List.of(new SimpleGrantedAuthority("ROLE_CONTROLEUR")));
+        when(missionWorkflowService.aTraiter(cg, auth)).thenReturn(List.of(
+                mission(EtapeMission.VALIDATION_CG, LocalDateTime.now().minusDays(5)),
+                mission(EtapeMission.VALIDATION_CG, LocalDateTime.now().minusDays(1))));
+
+        List<TableauDeBordService.Action> actions = service.actions(cg, auth);
+
+        TableauDeBordService.Action missions = actions.stream()
+                .filter(a -> a.url().equals("/mission?vue=a_traiter")).findFirst().orElseThrow();
+        assertEquals("Missions à valider", missions.titre());
+        assertEquals("Ordres de mission en attente du contrôle de gestion", missions.detail());
+        assertEquals(2, missions.nombre());
+        assertEquals(5L, missions.joursAttente());
+        assertTrue(missions.urgent());             // plus de 3 jours d'attente
+    }
+
+    @Test
+    void pasDeMissionsSansRoleDuCircuit() {
+        Utilisateur u = new Utilisateur();
+        u.setId(3);
+        when(utilisateurService.getIdsUtilisateurVisible(3)).thenReturn(List.of(3));
+        when(utilisateurService.getIdsUtilisateursAValider(3)).thenReturn(List.of());
+        Authentication auth = new UsernamePasswordAuthenticationToken(u, null, List.of());
+
+        service.actions(u, auth);
+
+        verifyNoInteractions(missionWorkflowService);
     }
 }

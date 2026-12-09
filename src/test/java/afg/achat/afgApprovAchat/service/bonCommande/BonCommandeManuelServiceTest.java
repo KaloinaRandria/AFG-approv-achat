@@ -34,6 +34,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -51,12 +52,16 @@ class BonCommandeManuelServiceTest {
     // Par défaut lireDevise renvoie null : bon en ariary
     @Mock afg.achat.afgApprovAchat.service.util.DeviseService deviseService;
 
+    @Mock afg.achat.afgApprovAchat.service.util.CoursOfficielService coursOfficielService;
     @InjectMocks BonCommandeManuelService service;
 
-    private final Authentication createur = auth("ROLE_MG_CREATOR");
-    private final Authentication validateurMg = auth("ROLE_MG_VALIDATOR");
+    private final Authentication createur = auth("ROLE_MOYENS_GENERAUX", "ROLE_MAKER");
+    private final Authentication validateurMg = auth("ROLE_MOYENS_GENERAUX", "ROLE_CHECKER");
     private final Authentication sg = auth("ROLE_SG");
     private Utilisateur current;
+    // Valideurs distincts du créateur : quatre yeux
+    private final Utilisateur agentMg = utilisateur(2);
+    private final Utilisateur agentSg = utilisateur(3);
     private BonCommandeMere bc;
 
     @BeforeEach
@@ -142,7 +147,7 @@ class BonCommandeManuelServiceTest {
     @Test
     void seulUnCreateurPeutSaisir() {
         assertThrows(WorkflowException.class, () -> service.enregistrer(
-                saisie(null, null, null, ligne("Prestation", "1", "10")), current, validateurMg));
+                saisie(null, null, null, ligne("Prestation", "1", "10")), current, sg));
         verify(bonCommandeMereRepo, never()).save(any());
     }
 
@@ -170,11 +175,18 @@ class BonCommandeManuelServiceTest {
         bc.setDemandeMere(new DemandeMere());
         // Pas de formulaire du bon manuel pour un bon issu d'une demande
         assertFalse(BonCommandeManuelService.peutModifier(bc, createur));
-        // Seuls les Moyens Généraux (ou l'admin) le soumettent
-        assertThrows(WorkflowException.class, () -> service.soumettre("BC9", current, createur));
+        // Seuls les Moyens Généraux (ou l'admin) le soumettent : pas le S.G.
+        assertThrows(WorkflowException.class, () -> service.soumettre("BC9", current, sg));
 
         service.soumettre("BC9", current, auth("ROLE_MOYENS_GENERAUX"));
         assertEquals(EtapeValidation.MG, bc.getEtapeValidation());
+    }
+
+    @Test
+    void sansCoursOfficielLeBonResteEnBrouillon() {
+        doThrow(new WorkflowException("cours à valider")).when(coursOfficielService).figer(bc);
+        assertThrows(WorkflowException.class, () -> service.soumettre("BC9", current, createur));
+        assertEquals(StatutBonCommande.BROUILLON, bc.getStatut());
     }
 
     @Test
@@ -183,7 +195,7 @@ class BonCommandeManuelServiceTest {
         assertTrue(BonCommandeManuelService.peutCreer(mg));
         BonCommandeMere cree = service.enregistrer(saisie(null, null, null, ligne("Prestation", "1", "10")), current, mg);
         assertEquals(StatutBonCommande.BROUILLON, cree.getStatut());
-        assertFalse(BonCommandeManuelService.peutCreer(validateurMg));
+        assertFalse(BonCommandeManuelService.peutCreer(sg));
     }
 
     @Test
@@ -263,6 +275,177 @@ class BonCommandeManuelServiceTest {
         verify(bonCommandeMereRepo, never()).save(any());
     }
 
+    // ── Surplus commandé pour réapprovisionner le stock ──────────────────────
+
+    /** Ligne de demande de 10 souris ; {@code reste} est ce qu'il reste à commander hors du bon en cours. */
+    private afg.achat.afgApprovAchat.model.demande.DemandeFille souris(int id, double reste) {
+        afg.achat.afgApprovAchat.model.demande.DemandeFille df =
+                ligneDemande(id, afg.achat.afgApprovAchat.model.util.StatutDemande.VALIDE);
+        when(besoinAchatService.resteACommander(eq(df), any())).thenReturn(reste);
+        return df;
+    }
+
+    private static SaisieBonCommande.Ligne ligneSouris(String quantite, int demandeFilleId, String resteAffiche) {
+        return new SaisieBonCommande.Ligne("Souris", null, quantite, "Unité", "100",
+                String.valueOf(demandeFilleId), resteAffiche);
+    }
+
+    private static List<Double> quantites(List<BonCommandeFille> lignes) {
+        return lignes.stream().map(BonCommandeFille::getQuantiteCommandee).toList();
+    }
+
+    @Test
+    void quinzeCommandesPourDixDemandesDontCinqPourLeStock() {
+        afg.achat.afgApprovAchat.model.demande.DemandeFille df = souris(50, 10);
+
+        BonCommandeMere cree = service.enregistrer(saisie(null, 10.0, 20.0, ligneSouris("15", 50, "10.0")),
+                current, createur);
+
+        // La demande n'est commandée que pour son besoin : son reste à commander tombe à 0, jamais en dessous
+        assertEquals(List.of(10.0, 5.0), quantites(cree.getLignes()));
+        BonCommandeFille demande = cree.getLignes().get(0);
+        BonCommandeFille stock = cree.getLignes().get(1);
+        assertSame(df, demande.getDemandeFille());
+        assertNull(stock.getDemandeFille());
+        assertSame(df.getArticle(), stock.getArticle());
+        assertSame(cree, stock.getBonCommandeMere());
+        assertEquals(5, stock.getQuantiteRestante());
+        assertEquals(1000, demande.getMontantHT(), 0.001);
+        assertEquals(500, stock.getMontantHT(), 0.001);
+
+        // Montants sur les 15 : 1500 − 10 % + 20 % de TVA
+        assertEquals(1500, cree.getMontantHT(), 0.001);
+        assertEquals(1620, cree.getMontantTTC(), 0.001);
+
+        // Une seule ligne de 15 pour le fournisseur
+        List<LigneImprimee> imprimees = LigneImprimee.regrouper(cree.getLignes());
+        assertEquals(1, imprimees.size());
+        assertEquals(15, imprimees.get(0).quantite());
+        assertEquals(5, imprimees.get(0).getQuantiteReappro());
+    }
+
+    @Test
+    void leSurplusEstCompteDansLaContreValeurEnAriary() {
+        afg.achat.afgApprovAchat.model.demande.DemandeFille df = souris(50, 10);
+        afg.achat.afgApprovAchat.model.util.Devise eur = devise(2, "EUR", 5000);
+        df.getDemandeMere().appliquerDevise(eur, java.time.LocalDateTime.now());
+        when(deviseService.lireDevise(any())).thenReturn(eur);
+
+        BonCommandeMere cree = service.enregistrer(saisie(null, null, null, ligneSouris("15", 50, "10")),
+                current, createur);
+        assertEquals(1500.0 * 5000, cree.enAriary(cree.getMontantHT()), 0.001);
+    }
+
+    @Test
+    void leSurplusSeCalculeSurLeResteEtNonSurLaQuantiteDemandee() {
+        souris(50, 4); // 6 déjà sortis ou commandés sur 10
+        BonCommandeMere cree = service.enregistrer(saisie(null, null, null, ligneSouris("6.3", 50, "4")),
+                current, createur);
+        assertEquals(List.of(4.0, 2.3), quantites(cree.getLignes()));
+    }
+
+    @Test
+    void sansDepassementLaLigneNEstPasSeparee() {
+        souris(50, 10);
+        assertEquals(List.of(10.0), quantites(service.enregistrer(
+                saisie(null, null, null, ligneSouris("10", 50, "10")), current, createur).getLignes()));
+        assertEquals(List.of(7.0), quantites(service.enregistrer(
+                saisie(null, null, null, ligneSouris("7", 50, "10")), current, createur).getLignes()));
+    }
+
+    @Test
+    void lesSurplusSontEnFinDeBonPourServirLesDemandesDAbord() {
+        souris(50, 10);
+        souris(51, 3);
+        BonCommandeMere cree = service.enregistrer(saisie(null, null, null,
+                ligneSouris("15", 50, "10"), ligneSouris("3", 51, "3")), current, createur);
+        assertEquals(List.of(10.0, 3.0, 5.0), quantites(cree.getLignes()));
+        assertNull(cree.getLignes().get(2).getDemandeFille());
+    }
+
+    @Test
+    void uneDemandeDejaCouverteNeSeCommandePasUneDeuxiemeFois() {
+        souris(50, 0);
+        WorkflowException e = assertThrows(WorkflowException.class, () -> service.enregistrer(
+                saisie(null, null, null, ligneSouris("15", 50, "0")), current, createur));
+        assertTrue(e.getMessage().contains("il ne reste rien à commander"));
+        verify(bonCommandeMereRepo, never()).save(any());
+    }
+
+    @Test
+    void unResteQuiADiminuePendantLaSaisieNeDevientPasDuSurplus() {
+        // Formulaire ouvert avec 10 à commander ; un autre bon en a pris 4 entre-temps
+        souris(50, 6);
+        WorkflowException e = assertThrows(WorkflowException.class, () -> service.enregistrer(
+                saisie(null, null, null, ligneSouris("10", 50, "10")), current, createur));
+        assertTrue(e.getMessage().contains("de 10 à 6"));
+        verify(bonCommandeMereRepo, never()).save(any());
+    }
+
+    @Test
+    void uneLigneDeDemandeRepeteeNAcceptePasDeSurplus() {
+        souris(50, 10);
+        assertThrows(WorkflowException.class, () -> service.enregistrer(saisie(null, null, null,
+                ligneSouris("10", 50, "10"), ligneSouris("5", 50, "10")), current, createur));
+        verify(bonCommandeMereRepo, never()).save(any());
+    }
+
+    @Test
+    void laQuantiteDUneLigneDeDemandeResteStrictementPositive() {
+        souris(50, 10);
+        for (String quantite : List.of("0", "-5", "", "NaN", "Infinity")) {
+            assertThrows(WorkflowException.class, () -> service.enregistrer(
+                    saisie(null, null, null, ligneSouris(quantite, 50, "10")), current, createur), quantite);
+        }
+        verify(bonCommandeMereRepo, never()).save(any());
+    }
+
+    @Test
+    void laDeuxiemeLigneLibreDuMemeArticleFonctionneToujours() {
+        afg.achat.afgApprovAchat.model.demande.DemandeFille df = souris(50, 10);
+        when(articleService.getArticleByCodeArticle("ART7")).thenReturn(Optional.of(df.getArticle()));
+        BonCommandeMere cree = service.enregistrer(saisie(null, null, null, ligneSouris("10", 50, "10"),
+                new SaisieBonCommande.Ligne("Souris", "ART7", "5", "Unité", "100")), current, createur);
+        assertEquals(List.of(10.0, 5.0), quantites(cree.getLignes()));
+        assertNull(cree.getLignes().get(1).getDemandeFille());
+    }
+
+    @Test
+    void enModificationLaLigneEstReunieEtRedonneLesMemesQuantites() {
+        afg.achat.afgApprovAchat.model.demande.DemandeFille df = souris(50, 10);
+        service.enregistrer(saisie("BC9", null, null, ligneSouris("15", 50, "10"), ligne("Pose", "1", "10")),
+                current, createur);
+        assertEquals(List.of(10.0, 1.0, 5.0), quantites(bc.getLignes()));
+
+        java.util.Map<Integer, Double> restes = service.restesACommander(bc);
+        assertEquals(java.util.Map.of(50, 10.0), restes);
+        List<BonCommandeFille> formulaire = BonCommandeManuelService.lignesPourSaisie(bc, restes);
+        assertEquals(List.of(15.0, 1.0), quantites(formulaire));
+        assertSame(df, formulaire.get(0).getDemandeFille());
+        // L'affichage ne modifie pas le bon
+        assertEquals(List.of(10.0, 1.0, 5.0), quantites(bc.getLignes()));
+
+        // Ramener la quantité à 10 supprime le réapprovisionnement
+        service.enregistrer(saisie("BC9", null, null, ligneSouris("10", 50, "10")), current, createur);
+        assertEquals(List.of(10.0), quantites(bc.getLignes()));
+    }
+
+    @Test
+    void pasDeReunionQuandLeBesoinNEstPasCouvertOuLePrixDiffere() {
+        // 8 pour la demande (reste 10) et 5 pour le stock : réunis, ils donneraient 10 + 3
+        afg.achat.afgApprovAchat.model.demande.DemandeFille df = souris(50, 10);
+        when(articleService.getArticleByCodeArticle("ART7")).thenReturn(Optional.of(df.getArticle()));
+        service.enregistrer(saisie("BC9", null, null, ligneSouris("8", 50, "10"),
+                new SaisieBonCommande.Ligne("Souris", "ART7", "5", "Unité", "100")), current, createur);
+        assertEquals(List.of(8.0, 5.0),
+                quantites(BonCommandeManuelService.lignesPourSaisie(bc, service.restesACommander(bc))));
+
+        service.enregistrer(saisie("BC9", null, null, ligneSouris("10", 50, "10"),
+                new SaisieBonCommande.Ligne("Souris", "ART7", "5", "Unité", "90")), current, createur);
+        assertEquals(List.of(10.0, 5.0),
+                quantites(BonCommandeManuelService.lignesPourSaisie(bc, service.restesACommander(bc))));
+    }
+
     // ── Devise ───────────────────────────────────────────────────────────────
 
     private static afg.achat.afgApprovAchat.model.util.Devise devise(int id, String code, double cours) {
@@ -331,16 +514,16 @@ class BonCommandeManuelServiceTest {
         assertEquals(EtapeValidation.MG, bc.getEtapeValidation());
         assertSame(current, bc.getSoumisPar());
 
-        service.valider("BC9", current, validateurMg);
+        service.valider("BC9", agentMg, validateurMg);
         assertEquals(StatutBonCommande.EN_ATTENTE_VALIDATION, bc.getStatut());
         assertEquals(EtapeValidation.SG, bc.getEtapeValidation());
-        assertSame(current, bc.getValideMgPar());
+        assertSame(agentMg, bc.getValideMgPar());
         assertNotNull(bc.getDateValidationMg());
 
-        service.valider("BC9", current, sg);
+        service.valider("BC9", agentSg, sg);
         assertEquals(StatutBonCommande.VALIDE, bc.getStatut());
         assertNull(bc.getEtapeValidation());
-        assertSame(current, bc.getValideSgPar());
+        assertSame(agentSg, bc.getValideSgPar());
         assertEquals("Validé", bc.getLibelleStatut());
     }
 
@@ -349,24 +532,24 @@ class BonCommandeManuelServiceTest {
         service.soumettre("BC9", current, createur);
 
         // À l'étape MG : ni le S.G. ni le créateur ne valident
-        assertThrows(WorkflowException.class, () -> service.valider("BC9", current, sg));
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentSg, sg));
         assertThrows(WorkflowException.class, () -> service.valider("BC9", current, createur));
 
-        service.valider("BC9", current, validateurMg);
+        service.valider("BC9", agentMg, validateurMg);
 
         // À l'étape S.G. : le validateur MG ne valide plus
-        assertThrows(WorkflowException.class, () -> service.valider("BC9", current, validateurMg));
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentMg, validateurMg));
         assertEquals(EtapeValidation.SG, bc.getEtapeValidation());
     }
 
     @Test
     void unBrouillonNeSeValidePas() {
-        assertThrows(WorkflowException.class, () -> service.valider("BC9", current, validateurMg));
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentMg, validateurMg));
     }
 
     @Test
     void soumissionReserveeAuCreateurEtAuxBonsAvecLignes() {
-        assertThrows(WorkflowException.class, () -> service.soumettre("BC9", current, validateurMg));
+        assertThrows(WorkflowException.class, () -> service.soumettre("BC9", current, sg));
 
         bc.getLignes().clear();
         assertThrows(WorkflowException.class, () -> service.soumettre("BC9", current, createur));
@@ -376,22 +559,22 @@ class BonCommandeManuelServiceTest {
     @Test
     void rejetRenvoieEnBrouillonAvecLeMotif() {
         service.soumettre("BC9", current, createur);
-        service.valider("BC9", current, validateurMg);
+        service.valider("BC9", agentMg, validateurMg);
 
-        assertThrows(WorkflowException.class, () -> service.rejeter("BC9", current, sg, "  "));
-        service.rejeter("BC9", current, sg, " Montant à revoir ");
+        assertThrows(WorkflowException.class, () -> service.rejeter("BC9", agentSg, sg, "  "));
+        service.rejeter("BC9", agentSg, sg, " Montant à revoir ");
 
         assertEquals(StatutBonCommande.BROUILLON, bc.getStatut());
         assertNull(bc.getEtapeValidation());
         assertEquals("Montant à revoir", bc.getMotifRejet());
-        assertSame(current, bc.getRejetePar());
+        assertSame(agentSg, bc.getRejetePar());
     }
 
     @Test
     void nouvelleSoumissionEffaceLeRejetEtLesValidations() {
         service.soumettre("BC9", current, createur);
-        service.valider("BC9", current, validateurMg);
-        service.rejeter("BC9", current, sg, "Montant à revoir");
+        service.valider("BC9", agentMg, validateurMg);
+        service.rejeter("BC9", agentSg, sg, "Montant à revoir");
 
         service.soumettre("BC9", current, createur);
 
@@ -407,6 +590,42 @@ class BonCommandeManuelServiceTest {
         service.valider("BC9", current, admin);
         service.valider("BC9", current, admin);
         assertEquals(StatutBonCommande.VALIDE, bc.getStatut());
+    }
+
+    // ── Quatre yeux ──────────────────────────────────────────────────────────
+
+    @Test
+    void leCreateurNeValidePasSonPropreBonMemeAvecLeRoleDeLEtape() {
+        bc.setCreateur(agentMg);
+        service.soumettre("BC9", current, createur);
+
+        assertFalse(BonCommandeManuelService.peutValider(bc, agentMg, validateurMg));
+        WorkflowException e = assertThrows(WorkflowException.class,
+                () -> service.valider("BC9", agentMg, validateurMg));
+        assertTrue(e.getMessage().contains("une autre personne doit le valider"));
+        assertThrows(WorkflowException.class, () -> service.rejeter("BC9", agentMg, validateurMg, "Motif"));
+        assertEquals(EtapeValidation.MG, bc.getEtapeValidation());
+    }
+
+    @Test
+    void celuiQuiASoumisNeValidePasNonPlusALEtapeSg() {
+        service.soumettre("BC9", agentSg, createur);
+        service.valider("BC9", agentMg, validateurMg);
+
+        assertFalse(BonCommandeManuelService.peutValider(bc, agentSg, sg));
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentSg, sg));
+
+        Utilisateur autreSg = utilisateur(4);
+        assertTrue(BonCommandeManuelService.peutValider(bc, autreSg, sg));
+        service.valider("BC9", autreSg, sg);
+        assertEquals(StatutBonCommande.VALIDE, bc.getStatut());
+    }
+
+    @Test
+    void lAdministrateurValideUnBonQuIlASoumis() {
+        Authentication admin = auth("ROLE_ADMIN");
+        service.soumettre("BC9", current, admin);
+        assertTrue(BonCommandeManuelService.peutValider(bc, current, admin));
     }
 
     @Test
@@ -426,6 +645,12 @@ class BonCommandeManuelServiceTest {
 
     private static SaisieBonCommande.Ligne ligne(String designation, String quantite, String prix) {
         return new SaisieBonCommande.Ligne(designation, null, quantite, "Unité", prix);
+    }
+
+    private static Utilisateur utilisateur(int id) {
+        Utilisateur u = new Utilisateur();
+        u.setId(id);
+        return u;
     }
 
     private static Authentication auth(String... roles) {

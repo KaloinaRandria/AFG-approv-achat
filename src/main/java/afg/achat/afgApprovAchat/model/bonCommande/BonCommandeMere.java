@@ -78,6 +78,19 @@ public class BonCommandeMere implements DocumentEnDevise {
     @Column(name = "date_taux")
     LocalDateTime dateTaux;
 
+    // ── Contre-valeurs en ariary (monnaie de référence), recalculées à chaque enregistrement ──
+    @Column(name = "montant_ht_ariary")
+    Double montantHTAriary;
+    @Column(name = "montant_ttc_ariary")
+    Double montantTTCAriary;
+
+    @PrePersist
+    @PreUpdate
+    void calculerContreValeursAriary() {
+        montantHTAriary = contreValeurAriary(montantHT);
+        montantTTCAriary = contreValeurAriary(montantTTC);
+    }
+
     // ── Informations du bon de commande imprimé ─────────────────────────────
 
     @Column(name = "modalite_paiement")
@@ -165,7 +178,7 @@ public class BonCommandeMere implements DocumentEnDevise {
 
     /** Étapes de validation d'un bon de commande, dans l'ordre. */
     public enum EtapeValidation {
-        MG("Moyens Généraux", "MG_CHECKER"),
+        MG("Moyens Généraux", "MOYENS_GENERAUX+CHECKER"),
         SG("Secrétariat Général", "SG");
 
         private final String libelle;
@@ -178,7 +191,7 @@ public class BonCommandeMere implements DocumentEnDevise {
 
         public String getLibelle() { return libelle; }
 
-        /** Rôle (sans préfixe ROLE_) qui valide à cette étape. */
+        /** Rôle (sans préfixe ROLE_, éventuellement composé « A+B ») qui valide à cette étape. */
         public String getRole() { return role; }
     }
 

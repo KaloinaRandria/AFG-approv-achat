@@ -20,6 +20,9 @@ import java.time.LocalDateTime;
 @Setter
 @AllArgsConstructor
 @NoArgsConstructor
+// Seules les colonnes modifiées sont écrites : une saisie (prix, priorité…) enregistrée en même temps
+// qu'une décision ne remet pas l'ancien statut.
+@org.hibernate.annotations.DynamicUpdate
 @Entity
 @Table(name = "demande_mere")
 @SequenceGenerator(
@@ -89,6 +92,21 @@ public class DemandeMere implements DocumentEnDevise {
     Double tauxChange;
     @Column(name = "date_taux")
     LocalDateTime dateTaux;
+
+    // ── Contre-valeurs en ariary (monnaie de référence), recalculées à chaque enregistrement ──
+    /** {@link #totalEstime} en ariary, au cours de la demande. */
+    @Column(name = "total_estime_ariary")
+    Double totalEstimeAriary;
+    /** {@link #totalPrix} en ariary, au cours de la demande. */
+    @Column(name = "total_prix_ariary")
+    Double totalPrixAriary;
+
+    @PrePersist
+    @PreUpdate
+    void calculerContreValeursAriary() {
+        totalEstimeAriary = contreValeurAriary(totalEstime);
+        totalPrixAriary = contreValeurAriary(totalPrix);
+    }
 
     /**
      * Suivi opérationnel après la validation finale. Il ne fait pas partie du

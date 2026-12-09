@@ -1,5 +1,6 @@
 package afg.achat.afgApprovAchat.controller;
 
+import afg.achat.afgApprovAchat.service.securite.Habilitations;
 import afg.achat.afgApprovAchat.DTO.FournisseurAutocompleteDTO;
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeFille;
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeMere;
@@ -44,7 +45,7 @@ import java.util.Map;
  * suivent le même circuit de validation (Moyens Généraux puis S.G.).
  */
 // Consultation : Moyens Généraux et acteurs du bon de commande (créateur, validateur MG, S.G.).
-@PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','MG_MAKER','MG_CHECKER','SG')")
+@PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','SG')")
 @Controller
 @RequestMapping("/bon-commande")
 @RequiredArgsConstructor
@@ -67,7 +68,7 @@ public class BonCommandeController {
 
     @GetMapping("/list")
     public String bonCommandeList(@RequestParam(defaultValue = "0") int page,
-                                  @RequestParam(defaultValue = "20") int size,
+                                  @RequestParam(defaultValue = "10") int size,
                                   @RequestParam(required = false) String statut,
                                   @RequestParam(defaultValue = "false") boolean aValider,
                                   @RequestParam(defaultValue = "false") boolean aRecevoir,
@@ -93,7 +94,7 @@ public class BonCommandeController {
 
         // Étapes que l'utilisateur connecté peut valider (filtre « À valider par moi »)
         List<BonCommandeMere.EtapeValidation> etapesValidables = Arrays.stream(BonCommandeMere.EtapeValidation.values())
-                .filter(e -> WorkflowService.hasRole(auth, "ROLE_" + e.getRole()) || WorkflowService.hasRole(auth, "ROLE_ADMIN"))
+                .filter(e -> Habilitations.aRole(auth, e.getRole()) || Habilitations.estAdmin(auth))
                 .toList();
 
         int taille = Math.min(Math.max(size, 5), 100);
@@ -103,9 +104,10 @@ public class BonCommandeController {
                 PageRequest.of(Math.max(page, 0), taille));
 
         model.addAttribute("bons", bons);
-        // Bons de la page qui attendent une décision de l'utilisateur connecté
+        // Bons de la page qui attendent une décision de l'utilisateur connecté (hors bons qu'il a créés ou soumis)
+        Utilisateur moi = utilisateurCourant();
         model.addAttribute("idsAValider", bons.getContent().stream()
-                .filter(bc -> BonCommandeManuelService.peutValider(bc, auth))
+                .filter(bc -> BonCommandeManuelService.peutValider(bc, moi, auth))
                 .map(BonCommandeMere::getId)
                 .toList());
         model.addAttribute("statuts", BonCommandeMere.StatutBonCommande.values());
@@ -134,7 +136,7 @@ public class BonCommandeController {
      * Lignes de demandes validées encore à commander, toutes demandes confondues.
      * Les Moyens Généraux en cochent plusieurs pour créer un bon de commande groupé.
      */
-    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','MG_MAKER')")
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX')")
     @GetMapping("/lignes-a-acheter")
     public String lignesAAcheter(@RequestParam(defaultValue = "0") int page,
                                  @RequestParam(defaultValue = "50") int size,
@@ -258,7 +260,7 @@ public class BonCommandeController {
         model.addAttribute("lignesImprimees", LigneImprimee.regrouper(lignes));
         model.addAttribute("peutModifier", BonCommandeManuelService.peutModifier(bonCommandeMere, auth));
         model.addAttribute("peutSoumettre", BonCommandeManuelService.peutSoumettre(bonCommandeMere, auth));
-        model.addAttribute("peutValider", BonCommandeManuelService.peutValider(bonCommandeMere, auth));
+        model.addAttribute("peutValider", BonCommandeManuelService.peutValider(bonCommandeMere, utilisateurCourant(), auth));
 
         // Réception : bons de livraison rattachés ; saisie réservée aux Moyens Généraux
         boolean gereLaReception = WorkflowService.hasRole(auth, "ROLE_MOYENS_GENERAUX")

@@ -7,12 +7,8 @@
     <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
     <th:block th:insert="~{fragment/font :: font}"></th:block>
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
-    <!-- Select2 CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-
-    <!-- Select2 JS (après jQuery) -->
-    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <meta name="context-path" th:content="@{/}" />
+    <link rel="stylesheet" th:href="@{/css/demande/demande-fiche.css}"/>
 </head>
 
 <body>
@@ -115,7 +111,6 @@
                             <div class="mt-2 text-center">
 
                                 <span class="badge bg-success" th:if="${isValidated}">
-                                    <i class="fas fa-check-circle me-1"></i>
                                     <!-- Dernier validateur selon le type : contrôleur de gestion pour le matériel,
                                          S.G. pour les anciennes demandes (circuit standard) -->
                                     <span th:text="${isCodepWorkflow ?
@@ -127,11 +122,11 @@
                                 </span>
 
                                 <span class="badge bg-danger" th:if="${isRefused}">
-                                    <i class="fas fa-times-circle me-1"></i> Demande refusée
+                                    Demande refusée
                                 </span>
 
                                 <span class="badge bg-secondary" th:if="${estBrouillon}">
-                                    <i class="fas fa-pencil-alt me-1"></i> Brouillon — pas encore soumise
+                                    Brouillon — pas encore soumise
                                 </span>
 
                                 <!-- Étape en cours : on n'affiche que si currentStep est dans les bornes -->
@@ -174,7 +169,6 @@
                                     <span class="dm-label">Statut</span>
                                     <span class="badge-status"
                                           th:classappend="${badgeClasses[demande.statut] ?: 'badge-info'}">
-                                        <i class="fas" th:classappend="${badgeIcons[demande.statut] ?: 'fa-info-circle'}"></i>
                                         <span th:text="${statutLabels[demande.statut] ?: 'INCONNU'}"></span>
                                     </span>
                                     <div class="dm-status-hint" th:if="${statutHint != null}">
@@ -238,7 +232,7 @@
                                         <span class="dm-label" th:text="${estAutre ? 'Montant demandé' : 'Montant estimé'}">Montant estimé</span>
                                         <div class="dm-value" th:text="${fmt.montant(demande.totalEstime, demande.codeDevise)}"></div>
                                         <div class="dm-sub" th:if="${demande.deviseEtrangere}"
-                                             th:text="${'≈ ' + fmt.montant(demande.enAriary(demande.totalEstime), 'MGA')}"></div>
+                                             th:text="${demande.tauxConnu ? '≈ ' + fmt.montant(demande.enAriary(demande.totalEstime), 'MGA') : 'Taux à définir par la Finance'}"></div>
                                     </div>
                                 </div>
                             </div>
@@ -278,7 +272,7 @@
                                         <div class="dm-value">
                                             <span class="badge bg-light text-dark border" th:text="${demande.codeDevise}">MGA</span>
                                             <span class="dm-sub" th:if="${demande.deviseEtrangere}"
-                                                  th:text="${'1 ' + demande.codeDevise + ' = ' + fmt.montant(demande.tauxEffectif, 'MGA')}"></span>
+                                                  th:text="${demande.tauxConnu ? '1 ' + demande.codeDevise + ' = ' + fmt.montant(demande.tauxEffectif, 'MGA') + ' (indicatif)' : 'taux à définir par la Finance'}"></span>
                                         </div>
                                     </div>
                                     <div th:if="${demande.statutTransmissionFinance != null and demande.statutTransmissionFinance.name() != 'NON_CONCERNEE'}">
@@ -293,7 +287,11 @@
                                                      th:text="${(demande.dateTransmissionFinance != null ? 'le ' + #temporals.format(demande.dateTransmissionFinance, 'dd/MM/yyyy HH:mm') : '')
                                                               + (demande.transmisFinancePar != null ? ' par ' + demande.transmisFinancePar.nom + ' ' + demande.transmisFinancePar.prenom : '')}"></div>
                                             </th:block>
-                                            <span th:case="'PAYEE'" class="badge bg-success"><i class="fas fa-check-circle me-1"></i>Payée</span>
+                                            <th:block th:case="'PAYEE'">
+                                                <span class="badge bg-success"><i class="fas fa-check-circle me-1"></i>Payée</span>
+                                                <div class="dm-sub" th:if="${paiementDirect != null and paiementDirect.reglementSaisi}"
+                                                     th:text="${paiementDirect.libelleReglement}"></div>
+                                            </th:block>
                                         </div>
                                     </div>
                                 </div>
@@ -460,7 +458,7 @@
                                 </tbody>
                             </table>
                             <div class="px-3 pb-2 small text-muted text-end"
-                                 th:if="${detailAutre != null and detailAutre.montant != null and demande.deviseEtrangere}">
+                                 th:if="${detailAutre != null and detailAutre.montant != null and demande.deviseEtrangere and demande.tauxConnu}">
                                 ≈ <strong th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).montant(demande.enAriary(detailAutre.montant), 'MGA')}"></strong>
                                 au taux du <span th:text="${demande.dateTaux != null ? #temporals.format(demande.dateTaux, 'dd/MM/yyyy') : '—'}"></span>,
                                 à titre indicatif.
@@ -500,7 +498,7 @@
                                     </th>
 
                                     <!-- PRIX -->
-                                    <th th:if="${canVoirPrix}" class="text-end" style="width:25%">
+                                    <th th:if="${canVoirPrix}" class="text-end largeur-25">
                                         PRIX UNITAIRE HT (<span th:text="${demande.codeDevise}">MGA</span>)
                                         <span th:if="${canDecisionMG}"
                                               id="badgePrixManquants"
@@ -510,7 +508,7 @@
                 </span>
                                     </th>
 
-                                    <th th:if="${canVoirPrix}" class="text-end" style="width:12%">
+                                    <th th:if="${canVoirPrix}" class="text-end largeur-12">
                                         MONTANT HT
                                     </th>
 
@@ -529,7 +527,7 @@
                                 <tr th:if="${lignes == null || lignes.isEmpty()}">
                                     <td th:colspan="${canVoirPrix} ? 5 : 4"
                                         class="text-center text-muted py-4">
-                                        <i class="fas fa-inbox d-block mb-2" style="font-size:1.4rem; opacity:.5"></i>Aucun article
+                                        <i class="fas fa-inbox d-block mb-2 icone-vide"></i>Aucun article
                                     </td>
                                 </tr>
 
@@ -557,13 +555,12 @@
                 </span>
 
                                         <input type="number"
-                                               class="form-control form-control-sm qte-input d-none text-end"
+                                               class="form-control form-control-sm qte-input d-none text-end champ-quantite"
                                                th:value="${l.quantite}"
                                                th:data-initial="${l.quantite}"
                                                min="1"
                                                step="1"
-                                               oninput="this.value = Math.floor(this.value)"
-                                               style="width: 100px; display: inline-block;">
+                                               oninput="this.value = Math.floor(this.value)">
                                     </td>
 
                                     <!-- UDM -->
@@ -595,15 +592,14 @@
 
                                         <input th:if="${canDecisionMG and l.statut != T(afg.achat.afgApprovAchat.model.util.StatutDemande).REFUSE}"
                                                type="number"
-                                               class="form-control form-control-sm prix-input text-end"
+                                               class="form-control form-control-sm prix-input text-end champ-quantite-large"
                                                th:id="'prix-' + ${l.id}"
                                                th:name="'prix-' + ${l.id}"
                                                th:value="${l.prixUnitaire != null and l.prixUnitaire > 0 ? l.prixUnitaire : ''}"
                                                th:data-ligne-id="${l.id}"
                                                min="1"
                                                step="1"
-                                               placeholder="—"
-                                               style="width: 120px; display: inline-block;">
+                                               placeholder="—">
 
                                         <!-- Lecture seule (si pas MG) -->
                                         <span th:if="${!canDecisionMG or l.statut == T(afg.achat.afgApprovAchat.model.util.StatutDemande).REFUSE}"
@@ -703,13 +699,16 @@
                             <div class="px-3 pb-2 small text-muted text-end"
                                  th:if="${canVoirPrix and demande.deviseEtrangere}">
                                 Montants en <strong th:text="${demande.codeDevise}">EUR</strong>
-                                <th:block th:if="${demande.totalEstime != null and demande.totalEstime > 0}">
+                                <th:block th:if="${demande.tauxConnu and demande.totalEstime != null and demande.totalEstime > 0}">
                                     — total ≈ <strong th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).montant(demande.enAriary(demande.totalEstime), 'MGA')}"></strong>
                                 </th:block>
+                                <th:block th:if="${demande.tauxConnu}">
                                 au taux du <span th:text="${demande.dateTaux != null ? #temporals.format(demande.dateTaux, 'dd/MM/yyyy') : '—'}"></span>
                                 (1 <span th:text="${demande.codeDevise}"></span> =
                                 <span th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).montant(demande.tauxEffectif, 'MGA')}"></span>),
                                 à titre indicatif.
+                                </th:block>
+                                <th:block th:unless="${demande.tauxConnu}">— taux à définir par la Finance.</th:block>
                             </div>
                         </div>
 
@@ -719,11 +718,11 @@
 
                             <!-- BANDEAU STYLISÉ STATUT PRIX & CONSIGNES MG -->
                             <div class="mx-3 mb-3 p-3 rounded-4 shadow-sm border" id="alertPrixContainer"
-                                 style="background: linear-gradient(135deg, rgba(255, 243, 205, 0.6) 0%, rgba(255, 255, 255, 0.95) 100%); border-color: rgba(255, 193, 7, 0.4) !important;">
+                                 style="background: #fffbeb; border-color: rgba(255, 193, 7, 0.4) !important;">
                                 <div class="d-flex align-items-start gap-3">
                                     <div class="d-flex align-items-center justify-content-center rounded-circle shadow-sm"
                                          id="alertPrixIconWrapper"
-                                         style="width: 42px; height: 42px; min-width: 42px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: white;">
+                                         style="width: 42px; height: 42px; min-width: 42px; background: #d97706; color: white;">
                                         <i class="fas fa-exclamation-triangle fa-lg" id="alertPrixIcon"></i>
                                     </div>
                                     <div class="flex-grow-1">
@@ -744,13 +743,16 @@
                                               class="d-flex align-items-center gap-2 mt-2 flex-wrap"
                                               data-confirmer="Changer la devise de la demande ?" data-confirmer-texte="Les prix proforma des articles à acheter seront à ressaisir dans la nouvelle devise ; les lignes servies depuis le stock seront converties." data-confirmer-bouton="Changer la devise" data-confirmer-type="warning">
                                             <label for="deviseDemande" class="small fw-semibold mb-0">Devise des prix :</label>
-                                            <select id="deviseDemande" name="devise" class="form-select form-select-sm" style="width:auto;">
+                                            <select id="deviseDemande" name="devise" class="form-select form-select-sm w-auto">
                                                 <option th:each="d : ${devises}" th:value="${d.id}"
                                                         th:selected="${d.acronyme == demande.codeDevise}"
                                                         th:text="${d.acronyme + ' — ' + d.designation}"></option>
                                             </select>
                                             <button type="submit" class="btn btn-sm btn-outline-primary">Appliquer</button>
-                                            <span class="small text-muted" th:if="${demande.deviseEtrangere}">
+                                            <span class="small text-danger" th:if="${demande.deviseEtrangere and !demande.tauxConnu}">
+                                                Taux à définir par la Finance avant votre validation
+                                            </span>
+                                            <span class="small text-muted" th:if="${demande.deviseEtrangere and demande.tauxConnu}">
                                                 1 <span th:text="${demande.codeDevise}"></span> =
                                                 <span th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).montant(demande.tauxEffectif, 'MGA')}"></span>
                                                 (cours du <span th:text="${demande.dateTaux != null ? #temporals.format(demande.dateTaux, 'dd/MM/yyyy') : '—'}"></span>)
@@ -763,17 +765,25 @@
                             <div class="ui-lines-head">
                                 <span class="ui-lines-title"><i class="fas fa-box-open"></i>Articles demandés</span>
                                 <span class="ui-lines-count" th:text="${lignes != null ? #lists.size(lignes) : 0}">0</span>
+                                <!-- Scission groupée : sert depuis le stock toutes les lignes ACHAT qui peuvent l'être -->
+                                <button type="button" class="btn btn-sm btn-outline-success ms-auto"
+                                        id="btnRepartirStock"
+                                        th:if="${lignes != null and #lists.size(lignes.?[statut != T(afg.achat.afgApprovAchat.model.util.StatutDemande).REFUSE and (typeApprovisionnement == null or typeApprovisionnement.name() == 'ACHAT')]) > 0}"
+                                        data-bs-toggle="modal" data-bs-target="#repartirStockModal"
+                                        title="Proposer la part de chaque ligne servie depuis le stock">
+                                    <i class="fas fa-warehouse me-1"></i>Répartir depuis le stock
+                                </button>
                             </div>
                             <table class="bl-table ui-lines table table-hover align-middle">
                                 <thead class="table-light">
                                 <tr>
-                                    <th style="width:30%">DÉSIGNATION</th>
-                                    <th class="text-end" style="width:10%">QUANTITÉ</th>
-                                    <th class="text-end" style="width:8%">UDM</th>
-                                    <th class="text-end" style="width:12%">PRIX UNITAIRE HT (<span th:text="${demande.codeDevise}">MGA</span>)</th>
-                                    <th class="text-center" style="width:10%">TYPE</th>
-                                    <th class="text-center" style="width:10%">STOCK DISPO</th>
-                                    <th class="text-center" style="width:20%">ACTIONS</th>
+                                    <th class="largeur-30">DÉSIGNATION</th>
+                                    <th class="text-end largeur-10">QUANTITÉ</th>
+                                    <th class="text-end largeur-8">UDM</th>
+                                    <th class="text-end largeur-12">PRIX UNITAIRE HT (<span th:text="${demande.codeDevise}">MGA</span>)</th>
+                                    <th class="text-center largeur-10">TYPE</th>
+                                    <th class="text-center largeur-10">STOCK DISPO</th>
+                                    <th class="text-center largeur-20">ACTIONS</th>
                                 </tr>
                                 </thead>
                                 <tbody id="lignesBody">
@@ -801,12 +811,11 @@
                                           th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(l.quantite)}">
                                     </span>
                                         <input type="number"
-                                               class="form-control form-control-sm qte-input d-none text-end"
+                                               class="form-control form-control-sm qte-input d-none text-end champ-quantite"
                                                th:value="${l.quantite}"
                                                th:data-initial="${l.quantite}"
                                                min="1" step="1"
-                                               oninput="this.value = Math.floor(this.value)"
-                                               style="width: 100px; display: inline-block;">
+                                               oninput="this.value = Math.floor(this.value)">
                                     </td>
 
                                     <!-- UDM -->
@@ -825,13 +834,12 @@
                                         <!-- Ligne ACHAT → saisie proforma -->
                                         <div th:if="${l.typeApprovisionnement == null or l.typeApprovisionnement?.name() == 'ACHAT'}">
                                             <input type="number"
-                                                   class="form-control form-control-sm prix-input text-end"
+                                                   class="form-control form-control-sm prix-input text-end champ-quantite-large"
                                                    th:id="'prix-' + ${l.id}"
                                                    th:value="${l.prixUnitaire != null and l.prixUnitaire > 0 ? l.prixUnitaire : ''}"
                                                    th:data-ligne-id="${l.id}"
                                                    min="1" step="1"
-                                                   placeholder="Proforma"
-                                                   style="width: 120px; display: inline-block;">
+                                                   placeholder="Proforma">
                                         </div>
                                     </td>
 
@@ -960,7 +968,7 @@
                                              th:if="${commentaireFinance.commentateur != null}"
                                              th:text="${commentaireFinance.commentateur.prenom + ' ' + commentaireFinance.commentateur.nom}">
                                         </div>
-                                        <div th:text="${commentaireFinance.commentaire}" style="white-space: pre-wrap;"></div>
+                                        <div th:text="${commentaireFinance.commentaire}" class="texte-pre-wrap"></div>
                                     </div>
                                 </div>
                             </div>
@@ -1160,12 +1168,11 @@
                                             Commentaire <span class="text-danger">*</span>
                                         </label>
 
-                                        <textarea class="form-control w-100"
+                                        <textarea class="form-control w-100 champ-commentaire-controleur"
                                                   id="commentaireControleur"
                                                   rows="6"
                                                   name="commentaireControleur"
                                                   placeholder="Ajouter un commentaire..."
-                                                  style="width: 100% !important; min-width: 300px;"
                                                   required></textarea>
 
                                         <div class="text-muted small mt-1">
@@ -1721,7 +1728,7 @@
                     <i class="fas fa-list-ul me-1 text-muted"></i> <span id="prixManquantsModalSectionTitle">Éléments à renseigner</span> (<span id="prixManquantsModalCount">0</span>) :
                 </div>
 
-                <div class="border rounded-3 p-2 bg-white" style="max-height: 200px; overflow-y: auto;">
+                <div class="border rounded-3 p-2 bg-white liste-defilante">
                     <ul class="list-group list-group-flush small" id="prixManquantsModalList">
                         <!-- Rempli dynamiquement par JS -->
                     </ul>
@@ -2027,64 +2034,6 @@
         </div>
     </div>
 </div>
-<style>
-    /* ── Modal de scission : le stock disponible est l'information principale ── */
-    #scinderModal .modal-dialog { max-width: 620px; }
-    .sc-article {
-        display: flex; align-items: center; gap: .75rem; padding: .75rem .9rem; margin-bottom: 1rem;
-        background: #f6f7fa; border: 1px solid var(--ui-line-2); border-radius: 10px; font-size: .9rem;
-    }
-    .sc-article-icon {
-        flex: 0 0 2.2rem; height: 2.2rem; border-radius: 8px; display: flex; align-items: center; justify-content: center;
-        background: #e8ebf6; color: #001051;
-    }
-    .sc-article-code { display: block; font-size: .72rem; font-weight: 700; color: var(--ui-muted); letter-spacing: .03em; }
-    .sc-article-des { font-weight: 700; color: var(--ui-ink); }
-
-    .sc-tiles { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: .6rem; margin-bottom: .9rem; }
-    .sc-tile { border: 1px solid var(--ui-line); border-radius: 12px; padding: .7rem .85rem; background: #fff; }
-    .sc-tile-label { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ui-muted); display: flex; align-items: center; gap: .35rem; }
-    .sc-tile-value { font-size: 1.35rem; font-weight: 800; color: var(--ui-ink); line-height: 1.2; margin-top: .25rem; font-variant-numeric: tabular-nums; }
-    .sc-tile-sub { font-size: .72rem; color: var(--ui-muted); }
-    /* Tuile principale : vert du stock, ou rouge / orange quand il n'y a rien à prendre */
-    .sc-tile-stock { background: #e9f6ec; border-color: #b7e1c1; }
-    .sc-tile-stock .sc-tile-label, .sc-tile-stock .sc-tile-sub { color: #1e7e34; }
-    .sc-tile-stock .sc-tile-value { font-size: 2rem; color: #1e7e34; }
-    .sc-tile-stock.vide { background: #fdecec; border-color: #f3c4c4; }
-    .sc-tile-stock.vide .sc-tile-label, .sc-tile-stock.vide .sc-tile-sub, .sc-tile-stock.vide .sc-tile-value { color: #b42318; }
-    .sc-tile-stock.reserve { background: #fff4e0; border-color: #f5d08a; }
-    .sc-tile-stock.reserve .sc-tile-label, .sc-tile-stock.reserve .sc-tile-sub, .sc-tile-stock.reserve .sc-tile-value { color: #9a5b00; }
-
-    .sc-coverage { margin-bottom: 1.1rem; }
-    .sc-coverage-label { font-size: .82rem; color: var(--ui-ink-2); }
-    .sc-coverage-pct { font-size: .85rem; font-weight: 800; color: #1e7e34; }
-    .sc-bar { height: 8px; background: var(--ui-line-2); border-radius: 999px; overflow: hidden; }
-    .sc-bar > span { display: block; height: 100%; width: 0; background: #28a745; border-radius: 999px; transition: width .5s cubic-bezier(.2,.8,.2,1); }
-
-    .sc-input { font-weight: 700; font-variant-numeric: tabular-nums; }
-
-    .sc-result { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-bottom: .9rem; }
-    .sc-part { border: 1px solid var(--ui-line); border-radius: 12px; padding: .7rem .85rem; }
-    .sc-part-stock { border-color: #b7e1c1; background: #fbfefc; }
-    .sc-part-achat { border-color: #cdd3ea; background: #fbfcff; }
-    .sc-part-qte { font-size: 1.3rem; font-weight: 800; color: var(--ui-ink); margin: .35rem 0 .15rem; font-variant-numeric: tabular-nums; }
-    .sc-part-line { font-size: .78rem; color: var(--ui-ink-2); font-variant-numeric: tabular-nums; }
-    .sc-result.sans-achat { grid-template-columns: 1fr; }
-
-    .sc-prix { font-size: .75rem; color: var(--ui-ink-2); display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
-    .sc-prix-input {
-        border: 0; background: transparent; font-weight: 700; color: var(--ui-ink); width: 8rem; padding: 0;
-        font-variant-numeric: tabular-nums; -moz-appearance: textfield;
-    }
-    .sc-prix-input::-webkit-inner-spin-button, .sc-prix-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-    .sc-prix-input:focus { outline: none; box-shadow: none; }
-
-    @media (max-width: 576px) {
-        .sc-tiles { grid-template-columns: 1fr 1fr; }
-        .sc-tile-stock { grid-column: 1 / -1; }
-        .sc-result { grid-template-columns: 1fr; }
-    }
-</style>
 <div class="modal fade" id="scinderModal" tabindex="-1"
      aria-hidden="true"
      data-bs-backdrop="static"
@@ -2192,6 +2141,55 @@
                         id="btnConfirmScinder">
                     <i class="fas fa-layer-group me-1"></i>
                     Confirmer la scission
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Scission groupée : répartition stock / achat de toutes les lignes ACHAT -->
+<div class="modal fade" id="repartirStockModal" tabindex="-1" aria-hidden="true"
+     data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header btn-gradient-blue">
+                <h5 class="modal-title"><i class="fas fa-warehouse me-2"></i>Répartir depuis le stock</h5>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">
+                    Quantités proposées d'après le stock libre (lots moins le stock réservé par les autres demandes).
+                    Décochez ou ajustez avant de confirmer : le stock est recontrôlé à la confirmation, et rien n'est
+                    enregistré si une ligne ne passe plus.
+                </p>
+                <div id="rsChargement" class="text-center py-4">
+                    <span class="spinner-border spinner-border-sm me-2"></span>Calcul de la proposition…
+                </div>
+                <div id="rsTaux" class="alert alert-warning small py-2" style="display:none"></div>
+                <table class="table table-sm align-middle mb-2" id="rsTable" style="display:none">
+                    <thead class="table-light">
+                    <tr>
+                        <th class="text-center" style="width:2.5rem">
+                            <input type="checkbox" class="form-check-input" id="rsToutCocher" title="Tout cocher">
+                        </th>
+                        <th>Article</th>
+                        <th class="text-end">Demandé</th>
+                        <th class="text-end">Stock libre</th>
+                        <th class="text-end" style="width:8.5rem">Depuis le stock</th>
+                        <th class="text-end">À l'achat</th>
+                        <th class="text-end">PU stock (<span id="rsDevise"></span>)</th>
+                    </tr>
+                    </thead>
+                    <tbody id="rsLignes"></tbody>
+                </table>
+                <div id="rsResume" class="small fw-semibold" style="display:none"></div>
+                <div id="rsErreur" class="alert alert-danger small py-2 mt-2 mb-0" style="display:none"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-arrow-left me-1"></i> Annuler
+                </button>
+                <button type="button" class="btn btn-gradient-green" id="btnConfirmRepartir" disabled>
+                    <i class="fas fa-layer-group me-1"></i> Confirmer la répartition
                 </button>
             </div>
         </div>
@@ -2431,6 +2429,155 @@
 
     })();
 
+    // ===================== RÉPARTIR DEPUIS LE STOCK (scission groupée) =====================
+    (function () {
+        const modalEl = document.getElementById('repartirStockModal');
+        if (!modalEl) return;
+
+        const $ = id => document.getElementById(id);
+        const qte = n => new Intl.NumberFormat('fr-FR', {maximumFractionDigits: 2}).format(n);
+        const prix = n => new Intl.NumberFormat('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(n);
+        const esc = v => String(v ?? '').replace(/[&<>"']/g, c =>
+            ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+        const btnLibelle = '<i class="fas fa-layer-group me-1"></i> Confirmer la répartition';
+        let tauxConnu = true;
+        let erreurServeur = '';   // motif du dernier refus, affiché jusqu'à la prochaine modification
+
+        function afficherErreur(msg) {
+            $('rsErreur').textContent = msg;
+            $('rsErreur').style.display = msg ? 'block' : 'none';
+        }
+
+        function charger(erreur) {
+            $('rsChargement').style.display = '';
+            $('rsTable').style.display = 'none';
+            $('rsResume').style.display = 'none';
+            $('rsTaux').style.display = 'none';
+            $('btnConfirmRepartir').disabled = true;
+            erreurServeur = erreur ?? '';
+            afficherErreur(erreurServeur);
+
+            fetch(`${CONTEXT_PATH}demande/${encodeURIComponent(demandeId)}/proposition-stock`)
+                .then(r => r.json().then(d => ({ok: r.ok, d})))
+                .then(({ok, d}) => {
+                    $('rsChargement').style.display = 'none';
+                    if (!ok) { afficherErreur(d.error ?? 'Proposition indisponible.'); return; }
+                    tauxConnu = d.tauxConnu;
+                    $('rsDevise').textContent = d.codeDevise ?? '';
+                    if (!tauxConnu) {
+                        $('rsTaux').textContent = `La Finance doit d'abord définir le cours ${d.codeDevise} : le stock est valorisé en ariary.`;
+                        $('rsTaux').style.display = 'block';
+                    }
+                    $('rsLignes').innerHTML = d.lignes.map(l => {
+                        const possible = l.stockLibre > 0;
+                        const coche = l.qteProposee > 0 && tauxConnu;
+                        const max = Math.min(l.stockLibre, l.quantite);
+                        return `<tr data-id="${l.ligneId}" data-qte="${l.quantite}" data-code="${esc(l.codeArticle)}"
+                                    class="${possible ? '' : 'text-muted'}">
+                            <td class="text-center"><input type="checkbox" class="form-check-input rs-coche"
+                                ${coche ? 'checked' : ''} ${possible && tauxConnu ? '' : 'disabled'}></td>
+                            <td><span class="d-block small fw-bold text-muted">${esc(l.codeArticle)}</span>${esc(l.designation)}</td>
+                            <td class="text-end">${qte(l.quantite)}</td>
+                            <td class="text-end">${possible ? qte(l.stockLibre)
+                                : '<span class="badge bg-danger">0</span>'}</td>
+                            <td class="text-end"><input type="number" class="form-control form-control-sm text-end rs-qte"
+                                min="0" max="${max}" step="any" value="${l.qteProposee}" ${coche ? '' : 'disabled'}></td>
+                            <td class="text-end rs-achat"></td>
+                            <td class="text-end">${l.prixUnitaireStock != null ? prix(l.prixUnitaireStock) : '—'}</td>
+                        </tr>`;
+                    }).join('') || '<tr><td colspan="7" class="text-center text-muted">Aucune ligne à l\'achat.</td></tr>';
+                    $('rsTable').style.display = '';
+                    $('rsResume').style.display = '';
+                    recalculer();
+                })
+                .catch(() => {
+                    $('rsChargement').style.display = 'none';
+                    afficherErreur('Erreur réseau, veuillez réessayer.');
+                });
+        }
+
+        function lignesCochees() {
+            return [...document.querySelectorAll('#rsLignes tr[data-id]')]
+                .filter(tr => tr.querySelector('.rs-coche')?.checked);
+        }
+
+        // Contrôle local (le serveur recontrôle tout) : quantité par ligne et stock libre partagé par article
+        function recalculer() {
+            const parArticle = {};
+            let nb = 0, erreur = '';
+            document.querySelectorAll('#rsLignes tr[data-id]').forEach(tr => {
+                const coche = tr.querySelector('.rs-coche').checked;
+                const input = tr.querySelector('.rs-qte');
+                input.disabled = !coche;
+                const total = parseFloat(tr.dataset.qte);
+                const v = coche ? (parseFloat(input.value) || 0) : 0;
+                tr.querySelector('.rs-achat').textContent = qte(Math.max(0, total - v));
+                input.classList.toggle('is-invalid', coche && (v <= 0 || v > total));
+                if (coche && (v <= 0 || v > total)) erreur = 'Quantité stock invalide : entre 0 et la quantité demandée.';
+                if (coche && v > 0) {
+                    nb++;
+                    const code = tr.dataset.code;
+                    parArticle[code] = parArticle[code] ?? {demande: 0, max: parseFloat(input.max)};
+                    parArticle[code].demande += v;
+                }
+            });
+            const total = $('rsToutCocher');
+            const coches = [...document.querySelectorAll('#rsLignes .rs-coche:not(:disabled)')];
+            total.checked = coches.length > 0 && coches.every(c => c.checked);
+            total.disabled = coches.length === 0;
+
+            $('rsResume').textContent = nb === 0
+                ? 'Aucune ligne cochée : rien ne sera servi depuis le stock.'
+                : `${nb} ligne(s) servie(s) depuis le stock.`;
+            afficherErreur(erreur || erreurServeur);
+            $('btnConfirmRepartir').disabled = !tauxConnu || nb === 0 || !!erreur;
+        }
+
+        modalEl.addEventListener('show.bs.modal', () => charger());
+        const modifie = () => { erreurServeur = ''; recalculer(); };
+        $('rsLignes').addEventListener('input', modifie);
+        $('rsLignes').addEventListener('change', modifie);
+        $('rsToutCocher').addEventListener('change', function () {
+            document.querySelectorAll('#rsLignes .rs-coche:not(:disabled)').forEach(c => c.checked = this.checked);
+            recalculer();
+        });
+
+        $('btnConfirmRepartir').addEventListener('click', function () {
+            const corps = lignesCochees().map(tr => ({
+                ligneId: parseInt(tr.dataset.id, 10),
+                qteStock: parseFloat(tr.querySelector('.rs-qte').value) || 0
+            })).filter(l => l.qteStock > 0);
+            if (corps.length === 0) return;
+
+            const btn = this;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Répartition...';
+            fetch(`${CONTEXT_PATH}demande/${encodeURIComponent(demandeId)}/scinder-lignes`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="_csrf"]')?.content ?? ''
+                },
+                body: JSON.stringify(corps)
+            })
+                .then(r => r.json())
+                .then(data => {
+                    btn.innerHTML = btnLibelle;
+                    if (data.ok) {
+                        window.location.reload();
+                    } else {
+                        // Le stock a pu bouger : proposition rechargée, avec le motif du refus
+                        charger(data.error ?? 'Erreur lors de la répartition.');
+                    }
+                })
+                .catch(() => {
+                    btn.innerHTML = btnLibelle;
+                    btn.disabled = false;
+                    afficherErreur('Erreur réseau, veuillez réessayer.');
+                });
+        });
+    })();
+
     // ── Anti double-soumission décision principal ──────────────────────────────
     document.getElementById('btnConfirmDecision')?.addEventListener('click', function () {
         const commentaire = document.getElementById('commentaireInput').value.trim();
@@ -2642,18 +2789,18 @@
 
             if (container && iconWrapper && icon && title && badgeHeader && desc) {
                 if (manquants > 0) {
-                    container.style.background = 'linear-gradient(135deg, rgba(255, 243, 205, 0.6) 0%, rgba(255, 255, 255, 0.95) 100%)';
+                    container.style.background = '#fffbeb';
                     container.style.borderColor = 'rgba(255, 193, 7, 0.4)';
-                    iconWrapper.style.background = 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)';
+                    iconWrapper.style.background = '#d97706';
                     icon.className = 'fas fa-exclamation-triangle fa-lg';
                     title.textContent = 'Prix proforma requis';
                     badgeHeader.className = 'badge rounded-pill bg-danger text-white px-2 py-1 small';
                     badgeHeader.innerHTML = `<i class="fas fa-exclamation-circle me-1"></i>${manquants} article(s) sans prix`;
                     desc.innerHTML = `Il reste <strong>${manquants} article(s)</strong> sans prix unitaire. Renseignez et enregistrez les prix pour pouvoir valider ou envoyer la demande au CODEP.`;
                 } else {
-                    container.style.background = 'linear-gradient(135deg, rgba(209, 250, 229, 0.5) 0%, rgba(255, 255, 255, 0.95) 100%)';
+                    container.style.background = '#f0fdf4';
                     container.style.borderColor = 'rgba(16, 185, 129, 0.3)';
-                    iconWrapper.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+                    iconWrapper.style.background = '#28a745';
                     icon.className = 'fas fa-check-circle fa-lg';
                     title.textContent = 'Prix proforma renseignés';
                     badgeHeader.className = 'badge rounded-pill bg-success text-white px-2 py-1 small';
@@ -2878,13 +3025,11 @@
                 previewPjBody.innerHTML = `<div class="text-muted py-4"><i class="fas fa-spinner fa-spin fa-2x"></i></div>`;
 
                 if (contentType.startsWith("image/")) {
-                    previewPjBody.innerHTML = `<img src="${url}" class="img-fluid rounded-3"
-                    style="max-height:80vh;width:100%;object-fit:contain;" alt="${name}">`;
+                    previewPjBody.innerHTML = `<img src="${url}" class="img-fluid rounded-3 apercu-image" alt="${name}">`;
                 } else if (contentType === "application/pdf") {
                     fetch(url).then(r => r.blob()).then(blob => {
                         const blobUrl = URL.createObjectURL(blob);
-                        previewPjBody.innerHTML = `<iframe src="${blobUrl}" width="100%" height="750px"
-                        style="border:none;border-radius:8px;min-height:75vh;"></iframe>`;
+                        previewPjBody.innerHTML = `<iframe src="${blobUrl}" width="100%" height="750px" class="apercu-pdf"></iframe>`;
                     });
                 }
 
@@ -3084,9 +3229,9 @@
                 previewFileName.textContent = file.name;
                 const reader = new FileReader();
                 if (file.type.startsWith("image/")) {
-                    reader.onload = ev => { previewFileBody.innerHTML = `<img src="${ev.target.result}" class="img-fluid rounded-3" style="max-height:80vh;width:100%;object-fit:contain;">`; };
+                    reader.onload = ev => { previewFileBody.innerHTML = `<img src="${ev.target.result}" class="img-fluid rounded-3 apercu-image">`; };
                 } else {
-                    reader.onload = ev => { previewFileBody.innerHTML = `<iframe src="${ev.target.result}" width="100%" height="750px" style="border:none;border-radius:8px;min-height:75vh;"></iframe>`; };
+                    reader.onload = ev => { previewFileBody.innerHTML = `<iframe src="${ev.target.result}" width="100%" height="750px" class="apercu-pdf"></iframe>`; };
                 }
                 reader.readAsDataURL(file);
                 const existing = window.bootstrap.Modal.getInstance(previewModal);
@@ -3258,15 +3403,13 @@
                     reader.onload = ev => {
                         previewFileBody.innerHTML = `
                         <img src="${ev.target.result}"
-                             class="img-fluid rounded-3"
-                             style="max-height:80vh;width:100%;object-fit:contain;">`;
+                             class="img-fluid rounded-3 apercu-image">`;
                     };
                 } else {
                     reader.onload = ev => {
                         previewFileBody.innerHTML = `
                         <iframe src="${ev.target.result}"
-                                width="100%" height="750px"
-                                style="border:none;border-radius:8px;min-height:75vh;">
+                                width="100%" height="750px" class="apercu-pdf">
                         </iframe>`;
                     };
                 }
@@ -3582,6 +3725,53 @@
                         <i class="fas fa-info-circle me-2"></i>
                         Confirmez-vous le paiement effectif de cette demande ?
                     </div>
+                    <!-- Règlement : le taux en ariary est saisi par la Finance (celui de la demande est indicatif) -->
+                    <div id="payReglement" class="mb-3"
+                         th:with="attendu=${demande.totalEstime != null ? demande.totalEstime : demande.totalPrix}"
+                         th:attr="data-devise=${demande.codeDevise},data-etrangere=${demande.deviseEtrangere},
+                                  data-taux-indicatif=${demande.tauxConnu ? demande.tauxEffectif : ''},data-attendu=${attendu}">
+                        <label for="payMontant" class="form-label fw-bold">
+                            Montant payé (<span th:text="${demande.codeDevise}">MGA</span>)
+                        </label>
+                        <input type="text" inputmode="decimal" name="montantPaye" id="payMontant" class="form-control mb-2"
+                               th:value="${attendu != null ? T(afg.achat.afgApprovAchat.service.util.FormatNumber).nombre(attendu, demande.codeDevise) : ''}"
+                               required>
+                        <th:block th:if="${demande.deviseEtrangere}">
+                            <div class="row g-2">
+                                <div class="col-7">
+                                    <label for="payTaux" class="form-label fw-bold mb-1">
+                                        Cours : 1 <span th:text="${demande.codeDevise}">EUR</span> = … MGA
+                                    </label>
+                                    <input type="text" inputmode="decimal" name="tauxChange" id="payTaux" class="form-control"
+                                           th:value="${demande.devise != null and demande.devise.coursAriary > 0
+                                                       ? T(afg.achat.afgApprovAchat.service.util.FormatNumber).cours(demande.devise.coursAriary) : ''}"
+                                           required>
+                                </div>
+                                <div class="col-5">
+                                    <label for="payDateTaux" class="form-label fw-bold mb-1">Date du cours</label>
+                                    <input type="date" name="dateTaux" id="payDateTaux" class="form-control"
+                                           th:value="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}">
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 mt-2">
+                                <button type="button" class="btn btn-sm btn-outline-primary" id="payCoursIndicatif">
+                                    <i class="fas fa-cloud-download-alt me-1"></i>Cours indicatif
+                                </button>
+                                <span class="small text-muted" id="payCoursIndicatifInfo">
+                                    pré-rempli avec le cours enregistré de la devise
+                                </span>
+                            </div>
+                            <div class="border rounded bg-light p-2 mt-2 small">
+                                <div>Montant payé en ariary : <strong id="payAriary">—</strong></div>
+                                <div class="text-muted">
+                                    Contre-valeur estimée au taux indicatif de la demande
+                                    (<span th:text="${demande.tauxConnu ? T(afg.achat.afgApprovAchat.service.util.FormatNumber).cours(demande.tauxEffectif) : '—'}"></span> MGA) :
+                                    <span id="payIndicatif">—</span>
+                                </div>
+                                <div>Écart de change : <strong id="payEcart">—</strong></div>
+                            </div>
+                        </th:block>
+                    </div>
                     <label for="payFinanceCommentaire" class="form-label fw-bold">Commentaire (facultatif)</label>
                     <input type="text" name="commentaire" id="payFinanceCommentaire" class="form-control" placeholder="Ex. Paiement effectué le ...">
                 </div>
@@ -3610,6 +3800,48 @@
                     btn.innerHTML = '<i class="fas fa-check-circle me-1"></i> Confirmer le paiement';
                 }
             });
+            /* Règlement : montant en ariary et écart de change recalculés à la saisie */
+            const zone = document.getElementById('payReglement');
+            const champMontant = document.getElementById('payMontant');
+            const champTaux = document.getElementById('payTaux');
+            const lire = v => { const n = parseFloat(String(v || '').replace(/[\s\u00A0\u202F]/g, '').replace(',', '.')); return isNaN(n) ? null : n; };
+            const mga = n => n == null ? '—' : n.toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' MGA';
+            const recalculer = () => {
+                if (!zone || !champTaux) return;
+                const montant = lire(champMontant.value), taux = lire(champTaux.value);
+                const tauxIndicatif = lire(zone.dataset.tauxIndicatif);
+                const indicatif = montant == null || !tauxIndicatif ? null : montant * tauxIndicatif;
+                const paye = montant == null || taux == null || taux <= 0 ? null : Math.round(montant * taux * 100) / 100;
+                document.getElementById('payAriary').textContent = mga(paye);
+                document.getElementById('payIndicatif').textContent = mga(indicatif);
+                const ecart = paye == null || indicatif == null ? null : paye - indicatif;
+                const ecartEl = document.getElementById('payEcart');
+                ecartEl.textContent = ecart == null ? '—' : (ecart > 0 ? '+' : '') + mga(ecart);
+                ecartEl.className = ecart == null || Math.abs(ecart) < 0.005 ? '' : (ecart > 0 ? 'text-danger' : 'text-success');
+            };
+            [champMontant, champTaux].forEach(el => el && el.addEventListener('input', recalculer));
+            recalculer();
+
+            const btnIndicatif = document.getElementById('payCoursIndicatif');
+            if (btnIndicatif && zone) {
+                const CTX = document.querySelector('meta[name="context-path"]')?.getAttribute('content') ?? '/';
+                const info = document.getElementById('payCoursIndicatifInfo');
+                btnIndicatif.addEventListener('click', function () {
+                    info.className = 'small text-muted';
+                    info.textContent = 'Recherche du cours…';
+                    fetch(CTX + 'devise/cours-indicatif/' + encodeURIComponent(zone.dataset.devise), {headers: {'Accept': 'application/json'}})
+                        .then(r => r.json().catch(() => ({})).then(j => ({ok: r.ok, j})))
+                        .then(({ok, j}) => {
+                            if (!ok || !(j.coursAriary > 0)) throw new Error(j.message || 'Cours indisponible.');
+                            champTaux.value = j.coursAriary.toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 4});
+                            info.textContent = 'Cours indicatif (' + (j.source || '') + (j.dateSource ? ', ' + j.dateSource : '')
+                                + ') : à vérifier avant de confirmer';
+                            recalculer();
+                        })
+                        .catch(e => { info.className = 'small text-danger'; info.textContent = e.message; });
+                });
+            }
+
             payModal.addEventListener('submit', function () {
                 const btn = document.getElementById('btnConfirmerPaiementFiche');
                 if (!btn || btn.disabled) return;

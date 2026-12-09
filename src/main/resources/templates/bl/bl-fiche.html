@@ -98,14 +98,14 @@
                             <table class="bl-table ui-lines">
                                 <thead>
                                 <tr>
-                                    <th style="width:5%" class="text-center">N°</th>
-                                    <th style="width:13%">CODE</th>
+                                    <th class="text-center largeur-5">N°</th>
+                                    <th class="largeur-13">CODE</th>
                                     <th>DÉSIGNATION</th>
-                                    <th style="width:8%" class="text-center">UDM</th>
-                                    <th style="width:11%" class="text-end">QTÉ ATTENDUE</th>
-                                    <th style="width:11%" class="text-end">QTÉ REÇUE</th>
-                                    <th style="width:13%" class="text-end">PU H.T.</th>
-                                    <th style="width:14%" class="text-end">MONTANT H.T.</th>
+                                    <th class="text-center largeur-8">UDM</th>
+                                    <th class="text-end largeur-11">QTÉ ATTENDUE</th>
+                                    <th class="text-end largeur-11">QTÉ REÇUE</th>
+                                    <th class="text-end largeur-13">PU H.T.</th>
+                                    <th class="text-end largeur-14">MONTANT H.T.</th>
                                 </tr>
                                 </thead>
                                 <tbody>
@@ -129,7 +129,8 @@
                                                     : <span th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteRecu)}"></span>
                                                 </span>
                                                 <span th:unless="${d.bonCommandeFille != null and d.bonCommandeFille.demandeFille != null}"
-                                                      th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteRecu)}"></span>
+                                                      th:text="${(d.bonCommandeFille != null ? 'Hors demande (stock) : ' : '')
+                                                                 + T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteRecu)}"></span>
                                                 <span th:unless="${s.last}"> · </span>
                                             </th:block>
                                         </small>

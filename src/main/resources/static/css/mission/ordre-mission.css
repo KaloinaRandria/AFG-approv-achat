@@ -1,0 +1,79 @@
+/* Page A4 reproduisant le modèle de la DRH (ordre de mission n° 093/26) */
+@page { size: A4; margin: 0; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #e9ecef; }
+body {
+    font-family: Calibri, "Segoe UI", Carlito, Arial, sans-serif;
+    font-size: 11.5pt;
+    color: #222;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.barre {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; gap: .5rem; justify-content: center; align-items: center;
+    padding: .6rem; background: #0A1A44; color: #fff; font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt;
+}
+.barre button, .barre a {
+    font: inherit; padding: .4rem .9rem; border-radius: 4px; border: 0; cursor: pointer;
+    text-decoration: none;
+}
+.barre button { background: #2fb36b; color: #fff; }
+.barre a { background: #fff; color: #0A1A44; }
+
+.page {
+    position: relative;
+    width: 210mm; height: 297mm;
+    margin: 1rem auto; padding: 14mm 22mm 30mm 22mm;
+    background: #fff; box-shadow: 0 0 6px rgba(0, 0, 0, .25);
+    overflow: hidden;
+}
+
+.logo img { height: 25mm; }
+
+.lieu-date { text-align: right; margin: 12mm 8mm 0 0; }
+
+.titre {
+    margin: 11mm auto 0; width: fit-content;
+    padding: 3.5mm 9mm;
+    border: 1.2px solid #222;
+    font-family: Cambria, "Times New Roman", Georgia, serif;
+    font-size: 17pt; letter-spacing: .3px;
+}
+
+.attestation { margin-top: 11mm; }
+
+.missionnaire { text-align: center; margin-top: 8mm; line-height: 1.5; }
+.missionnaire .nom { font-weight: bold; }
+
+.destination { margin-top: 9mm; line-height: 1.5; }
+.objet { margin-top: 10mm; }
+
+table.dates { margin-top: 5mm; border-collapse: collapse; }
+table.dates td { padding: .6mm 0; vertical-align: top; }
+table.dates td.libelle { width: 72mm; }
+table.dates td.sep { width: 20mm; text-align: center; }
+table.dates td.valeur { font-style: italic; }
+table.dates td.valeur.texte { font-style: normal; }
+
+.mentions { margin-top: 10mm; text-align: justify; line-height: 1.45; }
+.mentions p { margin: 0 0 4mm; }
+
+.signature {
+    position: absolute; right: 22mm; top: 222mm;
+    width: 70mm; text-align: center; line-height: 1.5;
+}
+.signature .valide { font-size: 9pt; color: #555; font-style: italic; margin: 1mm 0 6mm; }
+
+.pied {
+    position: absolute; left: 10mm; right: 10mm; bottom: 9mm;
+    text-align: center; font-size: 8pt; line-height: 1.35; color: #333;
+}
+
+@media print {
+    html, body { background: #fff; }
+    .barre { display: none; }
+    .page { margin: 0; box-shadow: none; }
+}

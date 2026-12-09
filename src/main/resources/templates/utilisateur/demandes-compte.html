@@ -7,14 +7,7 @@
     <th:block th:insert="~{fragment/font :: font}"></th:block>
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
     <meta name="context-path" th:content="@{/}" />
-    <style>
-        .dc-carte { border: 1px solid var(--ui-line, #e6e9f0); border-radius: 12px; background: #fff; }
-        .dc-carte + .dc-carte { margin-top: 12px; }
-        .dc-type { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-        .dc-avant { color: #b42318; text-decoration: line-through; }
-        .dc-apres { color: #067647; font-weight: 600; }
-        .dc-vide { color: var(--ui-muted, #8a92a6); font-style: italic; }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/utilisateur/demandes-compte.css}"/>
 </head>
 <body>
 <div th:replace="~{fragment/sidebar :: sidebar}"></div>
@@ -30,8 +23,8 @@
                     <i class="fas fa-user-check me-2 icon-gradient-blue"></i> Demandes de compte
                 </h1>
                 <div class="text-muted small">
-                    Maker / checker : <strong th:text="${roleMaker}">IT_MAKER</strong> soumet les créations,
-                    modifications et (dés)activations de comptes ; <strong th:text="${roleChecker}">IT_CHECKER</strong>,
+                    Maker / checker : <strong th:text="${roleMaker}">IT + MAKER</strong> soumet les créations,
+                    modifications et (dés)activations de comptes ; <strong th:text="${roleChecker}">IT + CHECKER</strong>,
                     une autre personne, les valide ou les rejette.
                 </div>
             </div>
@@ -110,8 +103,8 @@
                     <table class="table table-sm align-middle mb-0" th:if="${!#lists.isEmpty(changements[d.id])}">
                         <thead class="table-light small">
                         <tr>
-                            <th style="width: 22%">Champ</th>
-                            <th th:if="${d.type.name() != 'CREATION'}" style="width: 39%">Actuel</th>
+                            <th class="largeur-22">Champ</th>
+                            <th th:if="${d.type.name() != 'CREATION'}" class="largeur-39">Actuel</th>
                             <th th:text="${d.type.name() == 'CREATION' ? 'Valeur' : 'Demandé'}">Demandé</th>
                         </tr>
                         </thead>

@@ -1,23 +1,19 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8" /></head>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragment/email :: page('Votre demande a été validée', 'ok', 'Validée', ~{::contenu})}">
 <body>
-<div class="container">
-    <p>Bonjour <span th:text="${demandeur.prenom + ' ' + demandeur.nom}"></span>,</p>
-    <p>
-        Votre demande <strong th:text="${id}"></strong> a été validée
-        lors de l'étape <strong th:text="${etape}"></strong> par
-        <span th:text="${validateur.prenom + ' ' + validateur.nom}"></span>
-        le <span th:text="${dateDecision}"></span>.
-        <br/>
+<th:block th:fragment="contenu">
+    <th:block th:replace="~{fragment/email :: bonjour(${demandeur})}"></th:block>
+    <p style="margin: 0 0 16px;">
+        Votre demande <strong th:text="${id}"></strong> a été validée lors de l'étape <strong th:text="${etape}"></strong>.
         Elle passe désormais à l'étape : <strong th:text="${prochaineEtape}"></strong>.
     </p>
-    <p th:if="${commentaire != null and !#strings.isEmpty(commentaire)}">
-        Commentaire : <em th:text="${commentaire}"></em>
-    </p>
-    <br/>
-    <p>Cordialement,</p>
-    <p><img src="cid:signature-image" /></p>
-</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px; border-top: 1px solid #e6e9f0;">
+        <tr th:replace="~{fragment/email :: ligne('Référence', ${id})}"></tr>
+        <tr th:replace="~{fragment/email :: lignePersonne('Validée par', ${validateur})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Le', ${dateDecision})}"></tr>
+    </table>
+    <th:block th:replace="~{fragment/email :: encadre('Commentaire', ${commentaire}, 'info')}"></th:block>
+</th:block>
 </body>
 </html>

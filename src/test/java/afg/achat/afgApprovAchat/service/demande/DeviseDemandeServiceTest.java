@@ -28,6 +28,7 @@ class DeviseDemandeServiceTest {
 
     @Mock DemandeFilleRepo demandeFilleRepo;
     @Mock DemandeMereService demandeMereService;
+    @Mock afg.achat.afgApprovAchat.service.util.CoursOfficielService coursOfficielService;
     @InjectMocks DeviseDemandeService service;
 
     private DemandeMere demande;
@@ -98,5 +99,39 @@ class DeviseDemandeServiceTest {
         demande.setStatut(StatutDemande.VALIDE);
         assertThrows(IllegalArgumentException.class, () -> service.changerDevise(demande, devise("EUR", 5000)));
         assertEquals(81000.0, achat.getPrixUnitaire());
+    }
+
+    @Test
+    void deviseSansCoursLaisseLeTauxInconnu() {
+        when(demandeFilleRepo.findDemandeFilleByDemandeMere(demande)).thenReturn(List.of(achat));
+
+        service.changerDevise(demande, devise("USD", 0));
+
+        assertFalse(demande.isTauxConnu());
+        assertNull(demande.contreValeurAriary(100.0));   // jamais 100 USD = 100 MGA
+        assertThrows(IllegalStateException.class, () -> demande.enAriary(100));
+    }
+
+    @Test
+    void deviseSansCoursRefuseeAvecDesLignesServiesDepuisLeStock() {
+        assertThrows(IllegalArgumentException.class, () -> service.changerDevise(demande, devise("USD", 0)));
+        assertEquals("MGA", demande.getCodeDevise());
+        assertEquals(81000.0, achat.getPrixUnitaire());
+    }
+
+    @Test
+    void figerLeCoursGardeLaValeurEnAriaryDuStock() {
+        Devise eur = devise("EUR", 5000);
+        service.changerDevise(demande, eur);
+        achat.setPrixUnitaire(50.0);
+        eur.setCoursAriary("4000");
+        doAnswer(i -> { demande.appliquerDevise(eur, LocalDateTime.now()); return null; })
+                .when(coursOfficielService).figer(demande);
+
+        service.figerCours(demande);
+
+        assertEquals(4000.0, demande.getTauxChange());
+        assertEquals(2.5, stock.getPrixUnitaire(), 1e-9);   // toujours 10 000 MGA
+        assertEquals(50.0, achat.getPrixUnitaire());        // prix proforma inchangé
     }
 }

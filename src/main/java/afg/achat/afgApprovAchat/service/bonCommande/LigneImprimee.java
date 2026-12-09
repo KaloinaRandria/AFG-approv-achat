@@ -33,6 +33,16 @@ public record LigneImprimee(String designation,
     }
 
     /**
+     * Part commandée en plus des demandes de la ligne, pour réapprovisionner le stock ;
+     * 0 si la ligne ne concerne aucune demande.
+     */
+    public double getQuantiteReappro() {
+        if (details.stream().allMatch(d -> d.getDemandeFille() == null)) return 0;
+        return details.stream().filter(d -> d.getDemandeFille() == null)
+                .mapToDouble(BonCommandeFille::getQuantiteCommandee).sum();
+    }
+
+    /**
      * Regroupe les lignes du bon pour l'impression, dans l'ordre de leur première apparition.
      * Les montants totaux sont inchangés : seule la présentation change.
      */

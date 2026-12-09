@@ -1,11 +1,13 @@
 package afg.achat.afgApprovAchat.service;
 
 import afg.achat.afgApprovAchat.model.Article;
+import afg.achat.afgApprovAchat.model.Famille;
 import afg.achat.afgApprovAchat.model.demande.DemandeFille;
 import afg.achat.afgApprovAchat.model.demande.DemandeMere;
 import afg.achat.afgApprovAchat.model.util.StatutDemande;
 import afg.achat.afgApprovAchat.repository.bonSortie.BonSortieFilleRepo;
 import afg.achat.afgApprovAchat.repository.demande.DemandeFilleRepo;
+import afg.achat.afgApprovAchat.service.securite.DomaineSortie;
 import afg.achat.afgApprovAchat.service.stock.ReservationStockService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -29,6 +32,12 @@ class SortieAFaireServiceTest {
     @Mock BonSortieFilleRepo bonSortieFilleRepo;
     @Mock ReservationStockService reservationStockService;
     @InjectMocks SortieAFaireService service;
+
+    @org.junit.jupiter.api.BeforeEach
+    void setUp() {
+        // Vraie répartition du stock entre les lignes d'une demande, appuyée sur le stockLibre simulé
+        when(reservationStockService.repartirStockLibre(any(), any())).thenCallRealMethod();
+    }
 
     private static DemandeFille ligne(int id, DemandeMere dm, String code, double quantite) {
         Article a = new Article();
@@ -77,7 +86,31 @@ class SortieAFaireServiceTest {
 
         service.demandes();
 
-        verify(reservationStockService, times(2)).stockLibre("ART", List.of(7, 8));
+        // Un seul calcul par article, en excluant les réservations des deux lignes de la demande
+        verify(reservationStockService).stockLibre("ART", List.of(7, 8));
+    }
+
+    @Test
+    void chaqueServiceNeVoitQueSesArticles() {
+        DemandeMere mixte = new DemandeMere();
+        DemandeFille pc = ligne(1, mixte, "PC", 1);
+        Famille informatique = new Famille("Matériels informatiques");
+        informatique.setMaterielInformatique(true);
+        pc.getArticle().setFamille(informatique);
+        DemandeFille ramette = ligne(2, mixte, "RAMETTE", 5);
+        when(demandeFilleRepo.lignesASortir(anyInt(), anyInt())).thenReturn(List.of(pc, ramette));
+        when(reservationStockService.stockLibre(eq("PC"), any())).thenReturn(3.0);
+        when(reservationStockService.stockLibre(eq("RAMETTE"), any())).thenReturn(0.0);
+
+        List<SortieAFaireService.DemandeASortir> it = service.demandes(Set.of(DomaineSortie.IT));
+        assertEquals(1, it.size());
+        assertEquals(List.of(pc), it.get(0).lignes().stream().map(SortieAFaireService.LigneASortir::ligne).toList());
+        assertEquals(1, service.nombrePretes(Set.of(DomaineSortie.IT)));
+
+        // Les ramettes, sans stock : la demande attend chez les Moyens Généraux
+        List<SortieAFaireService.DemandeASortir> mg = service.demandes(Set.of(DomaineSortie.MOYENS_GENERAUX));
+        assertEquals(List.of(ramette), mg.get(0).lignes().stream().map(SortieAFaireService.LigneASortir::ligne).toList());
+        assertEquals(0, service.nombrePretes(Set.of(DomaineSortie.MOYENS_GENERAUX)));
     }
 
     @Test

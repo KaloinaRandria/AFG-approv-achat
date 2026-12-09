@@ -1,0 +1,4 @@
+/* Suggestions de fournisseurs : au-dessus du reste du formulaire */
+.liste-fournisseurs { z-index: 1000; }
+/* Taux de remise et de TVA, saisis dans l'en-tête du tableau des totaux */
+.form-control.champ-taux { width: 70px; }

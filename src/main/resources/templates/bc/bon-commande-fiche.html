@@ -8,137 +8,7 @@
     <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
     <th:block th:insert="~{fragment/font :: font}"></th:block>
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
-    <style>
-        /* ── Document : structure du bon de commande papier (base commune écran / impression) ── */
-        .bc-document { background: #fff; color: #000; padding: 24px; }
-        .bc-document table { width: 100%; border-collapse: collapse; }
-        /* Même taille que sur le bon de sortie ; la carte étant en flex colonne,
-           align-self évite que l'image s'étire sur toute la largeur */
-        .bc-logo { height: 60px; width: auto; align-self: flex-start; }
-        .bc-titre { text-align: center; font-weight: 700; font-size: 1.4rem; letter-spacing: 2px; margin: 12px 0 16px; }
-        .bc-entete td { border: 1px solid #000; padding: 4px 8px; vertical-align: top; width: 33.33%; }
-        .bc-entete .bc-libelle { background: #e9ecef; font-weight: 700; font-size: .8rem; text-transform: uppercase; }
-        .bc-lignes th, .bc-lignes td { border: 1px solid #000; padding: 6px 8px; vertical-align: top; }
-        .bc-lignes th { background: #e9ecef; text-align: center; font-size: .85rem; }
-        .bc-lignes .bc-objet { text-align: center; font-weight: 700; background: #f8f9fa; }
-        .bc-designation { white-space: pre-line; }
-        /* Les montants restent sur une ligne (pas de coupure au milieu des milliers) */
-        .bc-lignes .bc-montant, .bc-lignes td.text-end { white-space: nowrap; }
-        .bc-totaux td { border: 1px solid #000; padding: 4px 8px; }
-        .bc-signatures { margin-top: 48px; }
-        .bc-signatures td { width: 50%; text-align: center; vertical-align: top; height: 110px; font-weight: 700; }
-        .bc-signature-nom { font-weight: 400; font-size: .85rem; margin-top: 6px; }
-
-        /* ── Style du tableau de bord, à l'écran comme à l'impression ── */
-        @media screen, print {
-            .bc-document { color: var(--ui-ink); padding: 32px; overflow-x: auto; }
-            .bc-titre { color: var(--ui-brand); font-weight: 800; font-size: 1.25rem; letter-spacing: .18em; margin: 8px 0 22px; }
-
-            .bc-document table.bc-entete,
-            .bc-document table.bc-lignes,
-            .bc-document table.bc-totaux {
-                border-collapse: separate; border-spacing: 0;
-                border: 1px solid var(--ui-line); border-radius: 12px; overflow: hidden;
-            }
-            .bc-entete td {
-                border: 0; border-right: 1px solid var(--ui-line-2); border-bottom: 1px solid var(--ui-line-2);
-                padding: .15rem .9rem .6rem; font-size: .9rem;
-            }
-            .bc-entete td:last-child { border-right: 0; }
-            .bc-entete tr:last-child td { border-bottom: 0; }
-            .bc-entete .bc-libelle {
-                background: #f8f9fc; color: var(--ui-muted); font-size: .68rem; letter-spacing: .06em;
-                padding: .5rem .9rem .25rem; border-bottom: 0;
-            }
-
-            .bc-lignes th, .bc-lignes td { border: 0; border-bottom: 1px solid var(--ui-line-2); padding: .7rem .9rem; vertical-align: middle; }
-            .bc-lignes th {
-                background: #f8f9fc; color: var(--ui-muted); font-size: .7rem; font-weight: 700;
-                text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid var(--ui-line);
-            }
-            .bc-lignes tbody tr:last-child td { border-bottom: 0; }
-            .bc-lignes tbody tr:hover td:not(.bc-objet) { background: #f8faff; }
-            .bc-lignes .bc-objet { background: #f4f6fa; color: var(--ui-brand); font-size: .88rem; }
-            .bc-lignes td { font-size: .88rem; font-variant-numeric: tabular-nums; }
-            .bc-num { color: var(--ui-muted); font-weight: 700; }
-            .bc-designation { font-weight: 600; }
-            .col-article .ui-art-code { display: block; }
-            .col-article a { font-weight: 600; text-decoration: none; }
-
-            .bc-totaux td { border: 0; border-bottom: 1px solid var(--ui-line-2); padding: .55rem .9rem; font-size: .88rem; font-variant-numeric: tabular-nums; }
-            .bc-totaux td.fw-bold:first-child { font-weight: 600 !important; color: var(--ui-ink-2); }
-            .bc-totaux tr:last-child td { border-bottom: 0; }
-            .bc-totaux tr.bc-ttc td { background: #f4f6fa; font-size: 1.05rem; padding-top: .75rem; padding-bottom: .75rem; }
-            .bc-totaux tr.bc-ttc td:first-child { color: var(--ui-ink) !important; font-weight: 800 !important; }
-            .bc-totaux tr.bc-ttc td:last-child { color: var(--ui-brand); font-weight: 800 !important; }
-
-            .bc-document table.bc-signatures { border-collapse: separate; border-spacing: 16px 0; margin-top: 36px; width: calc(100% + 32px); margin-left: -16px; }
-            .bc-signatures td {
-                border: 1px dashed var(--ui-input); border-radius: 12px; padding: 1rem;
-                font-size: .75rem; letter-spacing: .08em; color: var(--ui-ink-2);
-            }
-            .bc-signature-nom { color: var(--ui-ink); letter-spacing: 0; font-size: .85rem; }
-        }
-
-        /* ── Bandeau d'indicateurs et suivis (écran uniquement) ── */
-        .bc-kpi { padding: .9rem 1.1rem; height: 100%; }
-        .bc-kpi-label { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ui-muted); display: flex; align-items: center; gap: .4rem; }
-        .bc-kpi-value { font-size: 1.15rem; font-weight: 800; color: var(--ui-ink); margin-top: .3rem; line-height: 1.25; word-break: break-word; font-variant-numeric: tabular-nums; }
-        .bc-kpi-sub { font-size: .76rem; color: var(--ui-muted); margin-top: .15rem; }
-        .ui-progress { height: 6px; background: var(--ui-line-2); border-radius: 999px; overflow: hidden; min-width: 80px; }
-        .ui-progress > span { display: block; height: 100%; width: 0; border-radius: 999px; background: #2a78d6; transition: width .6s cubic-bezier(.2,.8,.2,1); }
-        .ui-progress.complet > span { background: #28a745; }
-        .bc-kpi .ui-progress { margin-top: .5rem; }
-
-        .bc-bl-item { display: flex; align-items: center; gap: .7rem; padding: .55rem 0; border-bottom: 1px solid var(--ui-line-2); font-size: .85rem; }
-        .bc-bl-item:last-child { border-bottom: 0; }
-        .bc-bl-icon { flex: 0 0 2rem; height: 2rem; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: #e9f6ec; color: #1e7e34; font-size: .8rem; }
-        .bc-bl-item a, .bc-bl-num { font-weight: 700; color: var(--ui-brand); text-decoration: none; }
-
-        /* Étapes de validation */
-        .ui-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
-        .ui-step { position: relative; display: flex; gap: .7rem; align-items: flex-start; }
-        .ui-step:not(:last-child)::after {
-            content: ""; position: absolute; top: 1rem; left: 2.4rem; right: -.6rem; height: 2px; background: var(--ui-line);
-        }
-        .ui-step.done:not(:last-child)::after { background: #28a745; }
-        .ui-step-dot {
-            position: relative; z-index: 1; flex: 0 0 2rem; height: 2rem; border-radius: 50%;
-            display: flex; align-items: center; justify-content: center; font-size: .75rem;
-            background: var(--ui-plane); color: var(--ui-muted); border: 2px solid var(--ui-line);
-        }
-        .ui-step.done .ui-step-dot { background: #e9f6ec; color: #1e7e34; border-color: #28a745; }
-        .ui-step-text { min-width: 0; padding-top: .1rem; background: var(--ui-surface); position: relative; z-index: 1; padding-right: .4rem; }
-        .ui-step-label { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ui-muted); }
-        .ui-step-value { font-size: .84rem; font-weight: 600; color: var(--ui-ink); }
-        .ui-step-date { font-size: .74rem; color: var(--ui-muted); }
-        @media (max-width: 768px) {
-            .ui-steps { grid-template-columns: 1fr 1fr; }
-            .ui-step::after { display: none; }
-        }
-
-        /* Impression : sidebar, barres d'actions et marges sont gérées par la règle commune (datatables.css) */
-        @media print {
-            .main-content { width: 100% !important; }
-            .bc-document {
-                padding: 0; box-shadow: none !important; border: 0 !important; overflow: visible;
-                /* Les fonds gris clair des entêtes s'impriment */
-                -webkit-print-color-adjust: exact; print-color-adjust: exact;
-            }
-            /* La colonne « Article » sert au suivi interne : elle n'est pas imprimée */
-            .col-article { display: none !important; }
-
-            /* Papier : filets un peu plus marqués pour rester visibles, texte noir */
-            .bc-document table.bc-entete,
-            .bc-document table.bc-lignes,
-            .bc-document table.bc-totaux { border-color: #b8bfcc; }
-            .bc-entete td, .bc-lignes td, .bc-totaux td { border-color: #d5dae3 !important; color: #000; }
-            .bc-lignes th { border-bottom-color: #b8bfcc; }
-            .bc-lignes tbody tr:hover td:not(.bc-objet) { background: none; }
-            .bc-lignes tr, .bc-totaux, .bc-signatures { page-break-inside: avoid; }
-            .bc-signatures td { border-color: #9aa2b1; }
-        }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/bc/bon-commande-fiche.css}"/>
 </head>
 <body>
 <div th:replace="~{fragment/sidebar :: sidebar}"></div>
@@ -354,12 +224,16 @@
                                     <th class="text-end">Commandé</th>
                                     <th class="text-end">Reçu</th>
                                     <th class="text-end">Reste</th>
-                                    <th style="width:22%">Avancement</th>
+                                    <th class="largeur-22">Avancement</th>
                                 </tr>
                                 </thead>
                                 <tbody>
                                 <tr th:each="l : ${lignes}">
-                                    <td class="fw-semibold" th:text="${l.designationAffichee}"></td>
+                                    <td>
+                                        <div class="fw-semibold" th:text="${l.designationAffichee}"></div>
+                                        <div class="small text-muted"
+                                             th:text="${l.demandeFille != null ? 'Demande ' + l.demandeFille.demandeMere.id : 'Hors demande'}"></div>
+                                    </td>
                                     <td class="text-end" th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(l.quantiteCommandee)}"></td>
                                     <td class="text-end" th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(l.quantiteRecue)}"></td>
                                     <td class="text-end fw-bold" th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(l.resteARecevoir)}"></td>
@@ -463,13 +337,13 @@
             <table class="bc-lignes mt-3">
                 <thead>
                 <tr>
-                    <th style="width:5%">N°</th>
+                    <th class="largeur-5">N°</th>
                     <th>Désignations</th>
-                    <th class="col-article" style="width:14%">Article / demande</th>
-                    <th style="width:7%">Qté</th>
-                    <th style="width:8%">Unité</th>
-                    <th class="bc-montant" style="width:17%">PU HT en <span th:text="${bonCommandeMere.codeDevise}">MGA</span></th>
-                    <th class="bc-montant" style="width:20%">Montant HT en <span th:text="${bonCommandeMere.codeDevise}">MGA</span></th>
+                    <th class="col-article largeur-14">Article / demande</th>
+                    <th class="largeur-7">Qté</th>
+                    <th class="largeur-8">Unité</th>
+                    <th class="bc-montant largeur-17">PU HT en <span th:text="${bonCommandeMere.codeDevise}">MGA</span></th>
+                    <th class="bc-montant largeur-20">Montant HT en <span th:text="${bonCommandeMere.codeDevise}">MGA</span></th>
                 </tr>
                 </thead>
                 <tbody>
@@ -494,6 +368,8 @@
                             <span th:if="${ligne.fusionnee}"
                                   th:text="' : ' + ${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteCommandee)}"></span>
                         </div>
+                        <div th:if="${ligne.quantiteReappro > 0}" class="small"
+                             th:text="'Réappro. stock : ' + ${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(ligne.quantiteReappro)}"></div>
                         <div th:if="${ligne.fusionnee}" class="small text-muted"
                              th:text="${ligne.details.size()} + ' lignes regroupées'"></div>
                     </td>
@@ -507,7 +383,7 @@
 
             <!-- Espace entre les lignes et le récapitulatif des montants -->
             <div class="d-flex justify-content-end mt-4">
-                <table class="bc-totaux" style="width:45%">
+                <table class="bc-totaux largeur-45">
                     <tr>
                         <td class="fw-bold">Montant HT</td>
                         <td class="text-end" th:text="${#numbers.formatDecimal(montantHT, 1, 'WHITESPACE', 2, 'COMMA')}"></td>
@@ -530,7 +406,10 @@
                         <td class="text-end fw-bold" th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).montant(montantTTC, bonCommandeMere.codeDevise)}"></td>
                     </tr>
                     <!-- Devise étrangère : cours copié sur le bon (sert à valoriser le stock en ariary) -->
-                    <tr th:if="${bonCommandeMere.deviseEtrangere}">
+                    <tr th:if="${bonCommandeMere.deviseEtrangere and !bonCommandeMere.tauxConnu}">
+                        <td class="small text-muted" colspan="2">Cours à définir par la Finance avant la soumission</td>
+                    </tr>
+                    <tr th:if="${bonCommandeMere.deviseEtrangere and bonCommandeMere.tauxConnu}">
                         <td class="small text-muted" colspan="2"
                             th:text="'Cours : 1 ' + ${bonCommandeMere.codeDevise} + ' = '
                                      + ${T(afg.achat.afgApprovAchat.service.util.FormatNumber).montant(bonCommandeMere.tauxEffectif, 'MGA')}

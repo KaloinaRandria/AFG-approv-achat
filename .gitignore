@@ -37,3 +37,5 @@ src/main/resources/application-secret.properties
 #pieces/*
 lucene-index/*
 
+### graphify (graphe de connaissances généré) ###
+graphify-out/

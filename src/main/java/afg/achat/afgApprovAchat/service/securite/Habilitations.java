@@ -5,47 +5,83 @@ import afg.achat.afgApprovAchat.model.utilisateur.Utilisateur;
 import org.springframework.security.core.Authentication;
 
 /**
- * Habilitations « créateur / valideur » par domaine, sur une convention de nommage unique :
+ * Habilitations « créateur / valideur », avec deux rôles génériques valables pour tous les domaines :
  * <ul>
- *   <li>{@code <DOMAINE>_MAKER} : saisit et soumet (bon de commande manuel, compte utilisateur…) ;</li>
- *   <li>{@code <DOMAINE>_CHECKER} : valide ou rejette ce qu'un autre a soumis.</li>
+ *   <li>{@link #MAKER} : saisit et soumet (bon de commande manuel, compte utilisateur…) ;</li>
+ *   <li>{@link #CHECKER} : valide ou rejette ce qu'un autre a soumis.</li>
  * </ul>
- * Domaines actuels : {@link #MG} (Moyens Généraux : bons de commande) et {@link #IT}
- * (Informatique : comptes utilisateurs). Un nouveau domaine ne demande que ses deux rôles en base.
- * L'administrateur a toujours les deux habilitations.
+ * Le domaine est donné par le rôle métier de l'utilisateur : {@link #MG} (MOYENS_GENERAUX : bons de
+ * commande, CODEP, transmission finance) ou {@link #IT} (comptes utilisateurs). Un utilisateur
+ * IT + CHECKER valide les comptes, un utilisateur MOYENS_GENERAUX + CHECKER valide les bons de commande.
+ * Un nouveau domaine n'a besoin d'aucun rôle supplémentaire. L'administrateur a toujours les deux habilitations.
+ *
+ * <p>Un rôle requis peut être composé : {@code "MOYENS_GENERAUX+CHECKER"} exige les deux rôles
+ * (voir {@link #aRole}).</p>
+ *
+ * <p>Le principe des quatre yeux (une autre personne que l'auteur valide) est défini une seule fois,
+ * ici : {@link #peutValiderDemandeDe}, {@link #respecteQuatreYeux}, {@link #estAuteur}.</p>
  *
  * <p>Utilisable dans une annotation : {@code @PreAuthorize("T(afg.achat.afgApprovAchat.service.securite.Habilitations).peutCreer(authentication, 'IT')")}.</p>
  */
 public final class Habilitations {
 
-    /** Moyens Généraux : MG_MAKER, MG_CHECKER. */
-    public static final String MG = "MG";
-    /** Informatique : IT_MAKER, IT_CHECKER (gestion des utilisateurs). */
+    /** Rôle générique : saisit et soumet. */
+    public static final String MAKER = "MAKER";
+    /** Rôle générique : valide ou rejette. */
+    public static final String CHECKER = "CHECKER";
+
+    /** Domaine Moyens Généraux (rôle métier). */
+    public static final String MG = "MOYENS_GENERAUX";
+    /**
+     * Domaine Informatique (rôle métier) : gestion des utilisateurs, et sortie de stock du matériel
+     * informatique ({@link DomaineSortie}).
+     */
     public static final String IT = "IT";
+    /**
+     * Domaine Ressources humaines (rôle métier) : missions et per diem.
+     * RH seul consulte ; RH + MAKER saisit (barème, montant des missions) ; RH + CHECKER (DRH) valide.
+     */
+    public static final String RH = "RH";
 
     public static final String ADMIN = "ADMIN";
+
+    /** Séparateur d'un rôle composé : tous les rôles sont exigés. */
+    public static final String ET = "+";
 
     private Habilitations() {}
 
     // ── Noms des rôles ───────────────────────────────────────────────────────
 
-    /** Nom du rôle en base (sans préfixe) : {@code IT_MAKER}. */
+    /** Rôle composé du créateur d'un domaine : {@code IT+MAKER}. */
     public static String roleMaker(String domaine) {
-        return domaine + "_MAKER";
+        return domaine + ET + MAKER;
     }
 
-    /** Nom du rôle en base (sans préfixe) : {@code IT_CHECKER}. */
+    /** Rôle composé du valideur d'un domaine : {@code IT+CHECKER}. */
     public static String roleChecker(String domaine) {
-        return domaine + "_CHECKER";
+        return domaine + ET + CHECKER;
+    }
+
+    /** Libellé lisible d'un rôle, éventuellement composé : {@code IT + CHECKER}. */
+    public static String libelle(String role) {
+        return role == null ? "" : role.replace(ET, " " + ET + " ");
     }
 
     // ── Contrôles ────────────────────────────────────────────────────────────
 
-    /** L'utilisateur connecté a le rôle (nom en base, sans le préfixe ROLE_). */
+    /**
+     * L'utilisateur connecté a le rôle (nom en base, sans le préfixe ROLE_). Un rôle composé
+     * ({@code MOYENS_GENERAUX+CHECKER}) exige chacun de ses rôles.
+     */
     public static boolean aRole(Authentication auth, String role) {
-        if (auth == null || role == null) return false;
-        String autorite = "ROLE_" + role;
-        return auth.getAuthorities().stream().anyMatch(a -> autorite.equals(a.getAuthority()));
+        if (auth == null || role == null || role.isBlank()) return false;
+        for (String r : role.split("\\" + ET)) {
+            String autorite = "ROLE_" + r.trim();
+            if (auth.getAuthorities().stream().noneMatch(a -> autorite.equals(a.getAuthority()))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public static boolean estAdmin(Authentication auth) {
@@ -53,27 +89,52 @@ public final class Habilitations {
     }
 
     /**
-     * Saisir / soumettre dans le domaine : administrateur, {@code <DOMAINE>_MAKER}
-     * ou l'un des rôles équivalents propres au domaine (ex. MOYENS_GENERAUX pour MG).
+     * Saisir / soumettre dans le domaine : administrateur, rôle du domaine + {@link #MAKER},
+     * ou l'un des rôles équivalents (ex. MOYENS_GENERAUX seul pour les bons de commande manuels).
      */
     public static boolean peutCreer(Authentication auth, String domaine, String... rolesEquivalents) {
         return estAdmin(auth) || aRole(auth, roleMaker(domaine)) || aUnDe(auth, rolesEquivalents);
     }
 
-    /** Valider / rejeter dans le domaine : administrateur, {@code <DOMAINE>_CHECKER} ou rôle équivalent. */
+    /** Valider / rejeter dans le domaine : administrateur, rôle du domaine + {@link #CHECKER} ou rôle équivalent. */
     public static boolean peutValider(Authentication auth, String domaine, String... rolesEquivalents) {
         return estAdmin(auth) || aRole(auth, roleChecker(domaine)) || aUnDe(auth, rolesEquivalents);
     }
 
+    // ── Principe des quatre yeux (maker / checker) ───────────────────────────
+    // Règle unique de l'application : ce qu'une personne a saisi ou soumis se valide par une autre.
+    // Les services décrivent seulement qui sont les auteurs de leur objet (créateur, soumetteur,
+    // compteur…) ; la comparaison des personnes et l'exception de l'administrateur sont ici.
+
+    /** Même compte (comparaison par identifiant) ; faux si l'un des deux est inconnu. */
+    public static boolean estLaMemePersonne(Utilisateur a, Utilisateur b) {
+        return a != null && b != null && a.getId() == b.getId();
+    }
+
+    /** La personne est l'un des auteurs indiqués. */
+    public static boolean estAuteur(Utilisateur personne, Utilisateur... auteurs) {
+        if (auteurs == null) return false;
+        for (Utilisateur a : auteurs) {
+            if (estLaMemePersonne(personne, a)) return true;
+        }
+        return false;
+    }
+
     /**
-     * Principe des quatre yeux : une demande se valide par une autre personne que son auteur,
-     * sauf pour l'administrateur.
+     * Quatre yeux seuls, sans contrôle de rôle : le valideur n'est aucun des auteurs, sauf pour
+     * l'administrateur. Un auteur inconnu ({@code null}) ne bloque pas.
+     */
+    public static boolean respecteQuatreYeux(Authentication auth, Utilisateur valideur, Utilisateur... auteurs) {
+        return estAdmin(auth) || !estAuteur(valideur, auteurs);
+    }
+
+    /**
+     * Valider ou rejeter ce que d'autres ont saisi dans le domaine : rôle de valideur du domaine
+     * ({@link #peutValider}) et quatre yeux ({@link #respecteQuatreYeux}).
      */
     public static boolean peutValiderDemandeDe(Authentication auth, String domaine,
-                                               Utilisateur auteur, Utilisateur valideur) {
-        if (!peutValider(auth, domaine)) return false;
-        if (estAdmin(auth)) return true;
-        return auteur == null || valideur == null || auteur.getId() != valideur.getId();
+                                               Utilisateur valideur, Utilisateur... auteurs) {
+        return peutValider(auth, domaine) && respecteQuatreYeux(auth, valideur, auteurs);
     }
 
     private static boolean aUnDe(Authentication auth, String... roles) {
@@ -82,6 +143,20 @@ public final class Habilitations {
             if (aRole(auth, r)) return true;
         }
         return false;
+    }
+
+    // ── Utilisateurs (rôles en base) ─────────────────────────────────────────
+
+    /** Le compte a le rôle en base, éventuellement composé (chacun de ses rôles). */
+    public static boolean compteARole(Utilisateur u, String role) {
+        if (u == null || u.getRoles() == null || role == null || role.isBlank()) return false;
+        for (String r : role.split("\\" + ET)) {
+            String nom = r.trim();
+            if (u.getRoles().stream().noneMatch(x -> x.getRole() != null && nom.equals(x.getRole().trim()))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // ── Rôle ADMIN : réservé aux administrateurs ─────────────────────────────

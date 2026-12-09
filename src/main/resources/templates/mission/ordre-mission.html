@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <!-- Le titre devient le nom proposé du fichier PDF à l'enregistrement -->
+    <title th:text="'Ordre de mission ' + ${#strings.replace(mission.numeroOm, '/', '-')} + ' - ' + ${mission.missionnaire.nom}">Ordre de mission</title>
+    <link rel="stylesheet" th:href="@{/css/mission/ordre-mission.css}"/>
+</head>
+<body th:with="m=${mission}">
+
+<div class="barre">
+    <span th:text="'Ordre de mission n° ' + ${m.numeroOm}"></span>
+    <button type="button" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
+    <a th:href="@{/mission/{id}(id=${m.id})}">Retour à la mission</a>
+</div>
+
+<div class="page">
+    <div class="logo"><img th:src="@{/img/logo_afg.png}" alt="AFG Bank"></div>
+
+    <div class="lieu-date" th:text="'Antananarivo, le ' + ${dateOrdre}">Antananarivo, le 21 octobre 2026</div>
+
+    <div class="titre" th:text="'ORDRE DE MISSION N° ' + ${m.numeroOm}">ORDRE DE MISSION N° 093/26</div>
+
+    <p class="attestation">Nous soussignés, AFG BANK MADAGASCAR, attestons par la présente que :</p>
+
+    <div class="missionnaire">
+        <div class="nom"
+             th:text="${(m.civilite != null ? m.civilite.libelle + ' ' : '') + m.missionnaire.nom + (m.missionnaire.prenom != null ? ' ' + m.missionnaire.prenom : '')}">
+            Madame RANAIVOSOA Cathy Domoina
+        </div>
+        <div th:if="${m.fonctionMissionnaire != null}" th:text="'(' + ${m.fonctionMissionnaire} + ')'">(Directeur Marketing et Communication)</div>
+    </div>
+
+    <p class="destination">
+        doit se rendre à <strong th:text="${m.destination}">TULEAR, MADAGASCAR</strong>
+        conformément à l’itinéraire décrit ci-dessous :
+    </p>
+
+    <p class="objet">Objet de la mission : <strong th:text="${m.objet}">Mission d'aménagement de l'agence de Tuléar.</strong></p>
+
+    <table class="dates">
+        <tr>
+            <td class="libelle" th:text="'Date de départ ' + ${m.villeDepart}">Date de départ Antananarivo</td>
+            <td class="sep">:</td>
+            <td class="valeur" th:text="${#temporals.format(m.dateDepartAller, 'dd/MM/yyyy')}">25/10/2026</td>
+        </tr>
+        <tr>
+            <td class="libelle" th:text="'Date d’arrivée ' + ${m.villeDestination()}">Date d’arrivée Tuléar</td>
+            <td class="sep">:</td>
+            <td class="valeur" th:text="${#temporals.format(m.dateArriveeAller, 'dd/MM/yyyy')}">25/10/2026</td>
+        </tr>
+        <tr>
+            <td class="libelle" th:text="'Date de départ ' + ${m.villeDestination()}">Date de départ Tuléar</td>
+            <td class="sep">:</td>
+            <td class="valeur" th:text="${#temporals.format(m.dateDepartRetour, 'dd/MM/yyyy')}">27/10/2026</td>
+        </tr>
+        <tr>
+            <td class="libelle" th:text="'Date d’arrivée ' + ${m.villeDepart}">Date d’arrivée Antananarivo</td>
+            <td class="sep">:</td>
+            <td class="valeur" th:text="${#temporals.format(m.dateArriveeRetour, 'dd/MM/yyyy')}">27/10/2026</td>
+        </tr>
+        <tr>
+            <td class="libelle">Mode de transport</td>
+            <td class="sep">:</td>
+            <td class="valeur texte" th:text="${m.transport.type}">Avion</td>
+        </tr>
+    </table>
+
+    <div class="mentions">
+        <p>Tous les frais de séjour liés à cette mission sont pris en charge par AFG BANK MADAGASCAR.</p>
+        <p>En foi de quoi, nous lui délivrons le présent ordre de mission pour servir et valoir ce que de droit.</p>
+    </div>
+
+    <div class="signature">
+        <div th:text="${m.signataire != null ? (m.signataire.prenom != null ? m.signataire.prenom + ' ' : '') + m.signataire.nom : ''}">Sophie DAGO</div>
+        <div class="valide" th:text="'Validé électroniquement le ' + ${#temporals.format(m.dateOrdre, 'dd/MM/yyyy')}">Validé électroniquement le 21/10/2026</div>
+        <div>Secrétaire Général</div>
+    </div>
+
+    <div th:replace="~{fragment/pied-de-page :: pied-de-page}"></div>
+</div>
+
+</body>
+</html>

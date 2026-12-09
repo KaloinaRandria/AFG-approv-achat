@@ -1,0 +1,5 @@
+/* Boutons d'alerte (rupture, seuil) dans la colonne d'état */
+.btn-alerte { display: inline-flex; align-items: center; justify-content: center; width: 40px; }
+/* Liste des alertes : défile au-delà de 60 % de la hauteur */
+.notifications-container { max-height: 60vh; overflow-y: auto; }
+.select-taille { width: 130px; }

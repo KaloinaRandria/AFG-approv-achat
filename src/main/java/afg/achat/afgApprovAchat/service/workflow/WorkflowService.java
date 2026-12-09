@@ -14,6 +14,7 @@ import afg.achat.afgApprovAchat.service.CentreBudgetaireService;
 import afg.achat.afgApprovAchat.service.demande.DemandeFilleService;
 import afg.achat.afgApprovAchat.service.demande.DemandeMereService;
 import afg.achat.afgApprovAchat.service.demande.ValidationDemandeService;
+import afg.achat.afgApprovAchat.service.securite.Habilitations;
 import afg.achat.afgApprovAchat.service.util.CommentaireFinanceService;
 import afg.achat.afgApprovAchat.service.util.ModeTraitementService;
 import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
@@ -54,6 +55,8 @@ public class WorkflowService {
     private final ModeTraitementService modeTraitementService;
     private final CommentaireFinanceService commentaireFinanceService;
     private final EmailSenderService ess;
+    private final afg.achat.afgApprovAchat.service.util.CoursOfficielService coursOfficielService;
+    private final afg.achat.afgApprovAchat.service.demande.DeviseDemandeService deviseDemandeService;
 
     // ── Rôles ────────────────────────────────────────────────────────────────
 
@@ -87,26 +90,30 @@ public class WorkflowService {
         Integer demandeurId = demande.getDemandeur() != null ? demande.getDemandeur().getId() : null;
         int statut = demande.getStatut();
 
-        boolean estNPlus1 = demandeurId != null
-                && !demandeurId.equals(current.getId())
+        // Quatre yeux à toutes les étapes : le demandeur ne décide jamais de sa propre demande
+        // (sauf l'administrateur aux étapes par rôle, comme partout dans l'application)
+        boolean estDemandeur = Habilitations.estAuteur(current, demande.getDemandeur());
+        boolean quatreYeux = Habilitations.respecteQuatreYeux(auth, current, demande.getDemandeur());
+
+        boolean estNPlus1 = demandeurId != null && !estDemandeur
                 && utilisateurService.getIdsUtilisateurVisible(current.getId()).contains(demandeurId);
-        boolean estValidateurAssigne = demandeurId != null
+        boolean estValidateurAssigne = demandeurId != null && !estDemandeur
                 && utilisateurService.getIdsUtilisateursAValider(current.getId()).contains(demandeurId);
 
         return new DroitsDecision(
                 estNPlus1,
                 estValidateurAssigne,
                 statut == StatutDemande.CREE && (estNPlus1 || estValidateurAssigne),
-                peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N1),
-                peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N2),
-                peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N3),
-                peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N4),
-                peutDeciderAvecRole(auth, statut, EtapeWorkflow.DECISION_CODEP)
+                quatreYeux && peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N1),
+                quatreYeux && peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N2),
+                quatreYeux && peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N3),
+                quatreYeux && peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N4),
+                quatreYeux && peutDeciderAvecRole(auth, statut, EtapeWorkflow.DECISION_CODEP)
         );
     }
 
     private static boolean peutDeciderAvecRole(Authentication auth, int statut, EtapeWorkflow etape) {
-        return statut == etape.getStatut() && hasRole(auth, "ROLE_" + etape.getRoleValidateur());
+        return statut == etape.getStatut() && Habilitations.aRole(auth, etape.getRoleValidateur());
     }
 
     /** Droit de consulter une demande (fiche et pièces jointes). */
@@ -116,9 +123,21 @@ public class WorkflowService {
 
         if (estBackoffice(auth)) return true;
 
+        // L'IT sort le matériel informatique : il ouvre les demandes de matériel validées qui en contiennent
+        if (afg.achat.afgApprovAchat.service.securite.Habilitations.aRole(auth,
+                    afg.achat.afgApprovAchat.service.securite.DomaineSortie.IT.getRole())
+                && demande.getStatut() == StatutDemande.VALIDE
+                && demande.getTypeDemandeEffectif().isArticlesEnStock()
+                && demandeFilleService.getDemandeFilleByDemandeMere(demande).stream()
+                    .anyMatch(df -> df.getStatut() != StatutDemande.REFUSE
+                            && afg.achat.afgApprovAchat.service.securite.DomaineSortie.de(df)
+                               == afg.achat.afgApprovAchat.service.securite.DomaineSortie.IT)) {
+            return true;
+        }
+
         // Le validateur M.G. décide au CODEP : il ouvre les demandes qui l'attendent
         if (demande.getStatut() == StatutDemande.DECISION_CODEP
-                && hasRole(auth, "ROLE_" + EtapeWorkflow.DECISION_CODEP.getRoleValidateur())) {
+                && afg.achat.afgApprovAchat.service.securite.Habilitations.aRole(auth, EtapeWorkflow.DECISION_CODEP.getRoleValidateur())) {
             return true;
         }
 
@@ -143,10 +162,26 @@ public class WorkflowService {
                 || utilisateurService.getIdsUtilisateursAValider(current.getId()).contains(demandeurId);
     }
 
+    // ── Décisions simultanées ────────────────────────────────────────────────
+
+    /**
+     * Une décision à la fois par demande : verrouille et relit la demande avant tout contrôle, puis
+     * refuse si elle n'est plus à l'étape que le valideur avait sous les yeux. Sans ce dernier
+     * contrôle, un ADMIN (ou un valideur de deux étapes) déciderait d'une étape qu'il n'a pas vue.
+     */
+    private void verrouiller(DemandeMere demande, Integer etapeVue) {
+        demandeMereService.verrouillerEtRelire(demande);
+        if (etapeVue != null && etapeVue != demande.getStatut()) {
+            throw new WorkflowException("Cette demande a déjà été traitée par un autre valideur. "
+                    + "Vérifiez son état avant de décider.");
+        }
+    }
+
     // ── Rejet ────────────────────────────────────────────────────────────────
 
     @Transactional
     public void rejeter(DemandeMere demande, Utilisateur current, Authentication auth, DecisionDemande cmd) {
+        verrouiller(demande, cmd.etapeVue());
         exigerDroitDeDecision(demande, current, auth);
 
         String cmt = cmd.commentaireNettoye();
@@ -168,6 +203,7 @@ public class WorkflowService {
     /** Fait passer la demande à l'étape suivante ; renvoie le message de confirmation. */
     @Transactional
     public String approuver(DemandeMere demande, Utilisateur current, Authentication auth, DecisionDemande cmd) {
+        verrouiller(demande, cmd.etapeVue());
         DroitsDecision droits = exigerDroitDeDecision(demande, current, auth);
         pieceJointeService.verifierFormats(cmd.piecesJointes());
 
@@ -200,6 +236,11 @@ public class WorkflowService {
             if (suivante == null) {
                 throw new WorkflowException("Cette demande est déjà clôturée.");
             }
+            // Seul contrôle maintenu : après les M.G., le taux est figé et doit venir de la Finance
+            if (etape == EtapeWorkflow.VALIDATION_N1 && demande.isDeviseEtrangere()) {
+                deviseDemandeService.figerCours(demande);
+                demandeMereService.recalculerTotal(demande);
+            }
             demandeMereService.appliquerDecisionGlobale(demande, suivante.getStatut());
             if (suivante == EtapeWorkflow.VALIDE) {
                 demandeMereService.preparerTransmissionFinance(demande);
@@ -212,11 +253,12 @@ public class WorkflowService {
     }
 
     /**
-     * Contrôles MG (prix, OPEX/CAPEX, priorité, mode de traitement).
+     * Contrôles MG (prix, cours de la devise, OPEX/CAPEX, priorité, mode de traitement).
      * Renvoie les modifications à appliquer une fois tous les contrôles passés.
      */
     private Runnable preparerValidationMG(DemandeMere demande, Utilisateur current, DecisionDemande cmd) {
         verifierPrixLignes(demande, "Impossible de valider");
+        coursOfficielService.exiger(demande);
         DemandeMere.NatureDemande nature = parseNature(cmd.natureDemande());
         DemandeMere.PrioriteDemande priorite = parsePriorite(cmd.priorite());
         // Le type de demande impose le mode (matériel → M.G. avec bon de commande, Autre → paiement direct) ;
@@ -231,6 +273,7 @@ public class WorkflowService {
             demande.setModeTraitement(mode);
             validationDemandeService.journaliser(demande, current, demande.getStatut(),
                     "Ajout du mode de traitement : " + mode.getLibelle());
+            deviseDemandeService.figerCours(demande);
             demandeMereService.recalculerTotal(demande);
         };
     }
@@ -318,12 +361,15 @@ public class WorkflowService {
     public void envoyerAuCodep(DemandeMere demande, Utilisateur current, Authentication auth,
                                String natureDemande, String prioriteParam, String modeTraitement,
                                MultipartFile[] piecesJointes) {
+        // Réservé à une seule étape (M.G.) : le contrôle des droits suffit après la relecture
+        verrouiller(demande, null);
         if (!calculerDroits(demande, current, auth).mg()) {
             throw new WorkflowException("Vous ne pouvez pas envoyer cette demande au CODEP.");
         }
 
         // ── 1. Contrôles ──
         verifierPrixLignes(demande, "Impossible d'envoyer au CODEP");
+        coursOfficielService.exiger(demande);
         pieceJointeService.verifierFormats(piecesJointes);
         DemandeMere.NatureDemande nature = parseNature(natureDemande);
         DemandeMere.PrioriteDemande priorite = parsePriorite(prioriteParam);
@@ -348,6 +394,7 @@ public class WorkflowService {
         List<String> pj = pieceJointeService.enregistrerPourCodep(piecesJointes, demande, "PJ_CODEP");
         validationDemandeService.journaliserPiecesJointes(demande, current, etape, pj, "");
 
+        deviseDemandeService.figerCours(demande);
         demandeMereService.recalculerTotal(demande);
         demandeMereService.appliquerDecisionGlobale(demande, StatutDemande.DECISION_CODEP);
         validationDemandeService.logValidation(demande, current, "Envoi au CODEP", etape);
@@ -362,6 +409,10 @@ public class WorkflowService {
         }
         DroitsDecision droits = calculerDroits(demande, current, auth);
         if (!droits.auMoinsUn() && !hasRole(auth, "ROLE_ADMIN")) {
+            if (Habilitations.estAuteur(current, demande.getDemandeur())) {
+                throw new WorkflowException("Vous ne pouvez pas décider de votre propre demande : "
+                        + "un autre valideur doit la traiter.");
+            }
             throw new WorkflowException("Cette demande ne peut pas être traitée par vous.");
         }
         return droits;

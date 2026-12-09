@@ -3,6 +3,7 @@ package afg.achat.afgApprovAchat.service.bonCommande;
 import afg.achat.afgApprovAchat.model.Article;
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeFille;
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeMere;
+import afg.achat.afgApprovAchat.service.securite.Habilitations;
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeMere.EtapeValidation;
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeMere.StatutBonCommande;
 import afg.achat.afgApprovAchat.model.fournisseur.Fournisseur;
@@ -26,10 +27,12 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,8 +40,8 @@ import java.util.Map;
 /**
  * Bon de commande créé manuellement (sans demande d'achat) et son circuit de validation.
  *
- * <p>Circuit : un créateur (rôle MG_MAKER ou Moyens Généraux) saisit le bon en brouillon et le soumet ;
- * les Moyens Généraux (rôle MG_CHECKER) le valident, puis le S.G. (rôle SG) donne la
+ * <p>Circuit : un créateur (Moyens Généraux) saisit le bon en brouillon et le soumet ;
+ * les Moyens Généraux habilités CHECKER (MOYENS_GENERAUX + CHECKER) le valident, puis le S.G. (rôle SG) donne la
  * validation finale. Un rejet, à l'une ou l'autre étape, renvoie le bon en brouillon
  * avec son motif. L'administrateur peut agir à chaque étape.</p>
  *
@@ -49,8 +52,9 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class BonCommandeManuelService {
 
-    public static final String ROLE_CREATEUR = "ROLE_MG_MAKER";
     private static final String ROLE_ADMIN = "ROLE_ADMIN";
+    /** Écart toléré sur les quantités décimales. */
+    private static final double TOLERANCE = 0.001;
 
     private final BonCommandeMereRepo bonCommandeMereRepo;
     private final FournisseurService fournisseurService;
@@ -61,10 +65,11 @@ public class BonCommandeManuelService {
     private final BesoinAchatService besoinAchatService;
     private final IdGenerator idGenerator;
     private final DeviseService deviseService;
+    private final afg.achat.afgApprovAchat.service.util.CoursOfficielService coursOfficielService;
 
     // ── Droits ───────────────────────────────────────────────────────────────
 
-    /** Créer un bon manuel : rôle MG_MAKER, Moyens Généraux ou administrateur. */
+    /** Créer un bon manuel : Moyens Généraux (avec ou sans MAKER) ou administrateur. */
     public static boolean peutCreer(Authentication auth) {
         return afg.achat.afgApprovAchat.service.securite.Habilitations.peutCreer(auth,
                 afg.achat.afgApprovAchat.service.securite.Habilitations.MG, "MOYENS_GENERAUX");
@@ -84,16 +89,88 @@ public class BonCommandeManuelService {
         return bc.estManuel() ? peutCreer(auth) : BonCommandeDemandeService.peutGerer(auth);
     }
 
-    /** Valider ou rejeter : le bon attend une validation et l'utilisateur a le rôle de cette étape. */
-    public static boolean peutValider(BonCommandeMere bc, Authentication auth) {
+    /**
+     * Valider ou rejeter : le bon attend une validation, l'utilisateur a le rôle de cette étape
+     * et n'est ni le créateur ni celui qui a soumis le bon (quatre yeux, sauf administrateur).
+     */
+    public static boolean peutValider(BonCommandeMere bc, Utilisateur current, Authentication auth) {
+        return aLeRoleDeLEtape(bc, auth) && respecteQuatreYeux(bc, current, auth);
+    }
+
+    private static boolean aLeRoleDeLEtape(BonCommandeMere bc, Authentication auth) {
         if (bc.getStatut() != StatutBonCommande.EN_ATTENTE_VALIDATION || bc.getEtapeValidation() == null) {
             return false;
         }
-        return WorkflowService.hasRole(auth, "ROLE_" + bc.getEtapeValidation().getRole())
+        return Habilitations.aRole(auth, bc.getEtapeValidation().getRole())
                 || WorkflowService.hasRole(auth, ROLE_ADMIN);
     }
 
+    private static boolean respecteQuatreYeux(BonCommandeMere bc, Utilisateur current, Authentication auth) {
+        return Habilitations.respecteQuatreYeux(auth, current, bc.getCreateur(), bc.getSoumisPar());
+    }
+
+    /** Refuse la décision, avec la raison : étape ou rôle, ou bien bon saisi par la même personne. */
+    private static void exigerDroitDeDecision(BonCommandeMere bc, Utilisateur current, Authentication auth, String verbe) {
+        if (!aLeRoleDeLEtape(bc, auth)) {
+            throw new WorkflowException("Ce bon de commande ne peut pas être " + verbe + " par vous.");
+        }
+        if (!respecteQuatreYeux(bc, current, auth)) {
+            throw new WorkflowException("Vous avez créé ou soumis ce bon de commande : une autre personne doit le "
+                    + ("validé".equals(verbe) ? "valider." : "rejeter."));
+        }
+    }
+
     // ── Saisie ───────────────────────────────────────────────────────────────
+
+    /**
+     * Reste à commander de chaque ligne de demande du bon (par identifiant de ligne de demande),
+     * sans compter le bon lui-même : au-delà, la quantité saisie est du réapprovisionnement de stock.
+     */
+    public Map<Integer, Double> restesACommander(BonCommandeMere bc) {
+        Map<Integer, Double> restes = new HashMap<>();
+        for (BonCommandeFille ligne : bc.getLignes()) {
+            DemandeFille df = ligne.getDemandeFille();
+            if (df != null) restes.computeIfAbsent(df.getId(), id -> besoinAchatService.resteACommander(df, bc.getId()));
+        }
+        return restes;
+    }
+
+    /**
+     * Lignes du bon telles qu'on les saisit : le surplus mis en stock, enregistré sur une ligne à part
+     * (voir {@link #separerSurplus}), est réuni à la ligne de demande (10 + 5 → 15). Seules des lignes
+     * identiques pour le fournisseur sont réunies, et seulement si le besoin de la demande est couvert :
+     * l'enregistrement redonne alors les mêmes quantités. Les lignes du bon ne sont pas modifiées.
+     *
+     * @param restes résultat de {@link #restesACommander}
+     */
+    public static List<BonCommandeFille> lignesPourSaisie(BonCommandeMere bc, Map<Integer, Double> restes) {
+        List<BonCommandeFille> resultat = new ArrayList<>(bc.getLignes());
+        for (LigneImprimee groupe : LigneImprimee.regrouper(bc.getLignes())) {
+            List<BonCommandeFille> horsDemande = groupe.details().stream()
+                    .filter(l -> l.getDemandeFille() == null).toList();
+            BonCommandeFille liee = groupe.details().stream()
+                    .filter(l -> l.getDemandeFille() != null && accepteSurplus(l, bc, restes))
+                    .findFirst().orElse(null);
+            if (horsDemande.isEmpty() || liee == null) continue;
+
+            BigDecimal total = BigDecimal.valueOf(liee.getQuantiteCommandee());
+            for (BonCommandeFille l : horsDemande) total = total.add(BigDecimal.valueOf(l.getQuantiteCommandee()));
+            BonCommandeFille reunie = copier(liee, total.doubleValue());
+            reunie.setDemandeFille(liee.getDemandeFille());
+            resultat.replaceAll(l -> l == liee ? reunie : l);
+            resultat.removeIf(l -> horsDemande.stream().anyMatch(h -> h == l));
+        }
+        return resultat;
+    }
+
+    /** Besoin couvert par cette ligne, et ligne de demande présente une seule fois dans le bon. */
+    private static boolean accepteSurplus(BonCommandeFille ligne, BonCommandeMere bc, Map<Integer, Double> restes) {
+        int id = ligne.getDemandeFille().getId();
+        double reste = restes.getOrDefault(id, 0.0);
+        return reste > TOLERANCE && ligne.getQuantiteCommandee() >= reste - TOLERANCE
+                && bc.getLignes().stream()
+                    .filter(l -> l.getDemandeFille() != null && l.getDemandeFille().getId() == id).count() == 1;
+    }
 
     /** Crée le bon en brouillon, ou enregistre les modifications d'un brouillon existant. */
     @Transactional
@@ -177,6 +254,9 @@ public class BonCommandeManuelService {
             throw new WorkflowException("Choisissez le fournisseur avant de soumettre le bon de commande.");
         }
 
+        // Cours officiel du jour, figé à partir d'ici
+        coursOfficielService.figer(bc);
+
         bc.setStatut(StatutBonCommande.EN_ATTENTE_VALIDATION);
         bc.setEtapeValidation(EtapeValidation.MG);
         bc.setSoumisPar(current);
@@ -195,9 +275,7 @@ public class BonCommandeManuelService {
     @Transactional
     public String valider(String id, Utilisateur current, Authentication auth) {
         BonCommandeMere bc = charger(id);
-        if (!peutValider(bc, auth)) {
-            throw new WorkflowException("Ce bon de commande ne peut pas être validé par vous.");
-        }
+        exigerDroitDeDecision(bc, current, auth, "validé");
 
         String message;
         if (bc.getEtapeValidation() == EtapeValidation.MG) {
@@ -220,9 +298,7 @@ public class BonCommandeManuelService {
     @Transactional
     public void rejeter(String id, Utilisateur current, Authentication auth, String motif) {
         BonCommandeMere bc = charger(id);
-        if (!peutValider(bc, auth)) {
-            throw new WorkflowException("Ce bon de commande ne peut pas être rejeté par vous.");
-        }
+        exigerDroitDeDecision(bc, current, auth, "rejeté");
         if (motif == null || motif.isBlank()) {
             throw new WorkflowException("Le motif est obligatoire pour rejeter un bon de commande.");
         }
@@ -282,11 +358,10 @@ public class BonCommandeManuelService {
         return taux;
     }
 
-    /** Lignes du formulaire, sans les lignes vides ; au moins une ligne est exigée. */
     /**
      * Lignes du formulaire, sans les lignes vides ; au moins une ligne est exigée.
-     * Une ligne liée à une ligne de demande prend l'article de la demande, et la quantité
-     * totale commandée pour cette ligne ne peut pas dépasser son reste à commander.
+     * Une ligne liée à une ligne de demande prend l'article de la demande ; la quantité au-delà
+     * de son reste à commander est mise à part, en réapprovisionnement de stock.
      *
      * @param bcEnCours  identifiant du bon modifié ; {@code null} ou vide pour un nouveau bon
      * @param codeDevise devise du bon : chaque ligne de demande doit être dans cette devise
@@ -294,8 +369,8 @@ public class BonCommandeManuelService {
     private List<BonCommandeFille> lireLignes(List<SaisieBonCommande.Ligne> saisies, String bcEnCours,
                                               String codeDevise) {
         List<BonCommandeFille> lignes = new ArrayList<>();
-        // Quantité totale commandée dans ce bon par ligne de demande (une ligne peut être répétée)
-        Map<DemandeFille, Double> quantiteParLigneDemande = new LinkedHashMap<>();
+        // Lignes de ce bon par ligne de demande (une ligne de demande peut être répétée)
+        Map<DemandeFille, List<LigneLiee>> parLigneDemande = new LinkedHashMap<>();
         int numero = 0;
         for (SaisieBonCommande.Ligne saisie : saisies == null ? List.<SaisieBonCommande.Ligne>of() : saisies) {
             if (saisie.estVide()) continue;
@@ -322,7 +397,6 @@ public class BonCommandeManuelService {
                 }
                 // L'article est celui de la ligne de demande, quel que soit le code saisi
                 article = ligneDemande.getArticle();
-                quantiteParLigneDemande.merge(ligneDemande, quantite, Double::sum);
             } else if (saisie.codeArticle() != null && !saisie.codeArticle().isBlank()) {
                 String code = saisie.codeArticle().trim();
                 int n = numero;
@@ -335,27 +409,88 @@ public class BonCommandeManuelService {
             ligne.setArticle(article);
             ligne.setDemandeFille(ligneDemande);
             ligne.setUnite(nettoyer(saisie.unite()));
-            ligne.setQuantiteCommandee(quantite);
-            ligne.setQuantiteRestante(quantite);
             ligne.setPrixUnitaireHT(prix);
-            ligne.setMontantHT(quantite * prix);
+            fixerQuantite(ligne, quantite);
             lignes.add(ligne);
+            if (ligneDemande != null) {
+                Double resteAffiche = saisie.resteAffiche() == null || saisie.resteAffiche().isBlank() ? null
+                        : lireNombre(saisie.resteAffiche(), "Ligne " + numero + " : reste à commander");
+                parLigneDemande.computeIfAbsent(ligneDemande, k -> new ArrayList<>())
+                        .add(new LigneLiee(ligne, resteAffiche));
+            }
         }
         if (lignes.isEmpty()) {
             throw new WorkflowException("Le bon de commande doit contenir au moins une ligne.");
         }
 
-        // Pas de commande au-delà du besoin : une ligne de demande n'est commandée qu'une fois
-        for (Map.Entry<DemandeFille, Double> e : quantiteParLigneDemande.entrySet()) {
-            DemandeFille df = e.getKey();
-            double reste = besoinAchatService.resteACommander(df, bcEnCours);
-            if (e.getValue() > reste + 0.001) {
-                throw new WorkflowException("Demande " + df.getDemandeMere().getId() + ", "
-                        + libelle(df) + " : " + formater(e.getValue()) + " commandé(s), mais il ne reste que "
-                        + formater(reste) + " à commander (le reste est déjà sorti du stock ou commandé).");
-            }
-        }
+        // Surplus en fin de bon : à la réception, toutes les demandes sont servies avant le stock
+        List<BonCommandeFille> surplus = new ArrayList<>();
+        parLigneDemande.forEach((df, liees) -> {
+            BonCommandeFille enStock = separerSurplus(df, liees, besoinAchatService.resteACommander(df, bcEnCours));
+            if (enStock != null) surplus.add(enStock);
+        });
+        lignes.addAll(surplus);
         return lignes;
+    }
+
+    /** Ligne du bon liée à une demande, avec le reste à commander que l'utilisateur avait sous les yeux. */
+    private record LigneLiee(BonCommandeFille ligne, Double resteAffiche) {
+    }
+
+    /**
+     * Commande au-delà du besoin (ex. 15 pour 10 demandés) : la ligne liée à la demande est ramenée à
+     * son reste à commander, et le surplus (5) va sur une ligne identique sans demande. La demande
+     * n'est ainsi jamais commandée plus que son besoin, et les deux lignes n'en font qu'une sur le bon
+     * imprimé et à la réception ({@link LigneImprimee}).
+     *
+     * <p>Refusé quand ce serait sans doute une double commande : besoin déjà couvert, ligne de
+     * demande répétée dans le bon, ou reste qui a diminué depuis l'ouverture du formulaire.</p>
+     *
+     * @return la ligne de réapprovisionnement, ou {@code null} sans surplus
+     */
+    private static BonCommandeFille separerSurplus(DemandeFille df, List<LigneLiee> liees, double reste) {
+        double total = liees.stream().mapToDouble(l -> l.ligne().getQuantiteCommandee()).sum();
+        if (total <= reste + TOLERANCE) return null;
+
+        String debut = "Demande " + df.getDemandeMere().getId() + ", " + libelle(df) + " : ";
+        if (reste <= TOLERANCE) {
+            throw new WorkflowException(debut + "il ne reste rien à commander (déjà sorti du stock ou commandé)."
+                    + " Pour réapprovisionner le stock, ajoutez une ligne libre.");
+        }
+        Double resteAffiche = liees.get(0).resteAffiche();
+        if (liees.size() > 1 || resteAffiche == null) {
+            throw new WorkflowException(debut + formater(total) + " commandé(s), mais il ne reste que "
+                    + formater(reste) + " à commander (le reste est déjà sorti du stock ou commandé).");
+        }
+        if (reste < resteAffiche - TOLERANCE) {
+            throw new WorkflowException(debut + "le reste à commander est passé de " + formater(resteAffiche) + " à "
+                    + formater(reste) + " pendant la saisie (sortie de stock ou autre bon de commande)."
+                    + " Vérifiez la quantité et enregistrez à nouveau.");
+        }
+
+        BonCommandeFille liee = liees.get(0).ligne();
+        BonCommandeFille surplus = copier(liee,
+                BigDecimal.valueOf(total).subtract(BigDecimal.valueOf(reste)).doubleValue());
+        fixerQuantite(liee, reste);
+        return surplus;
+    }
+
+    /** Même ligne pour le fournisseur (article, désignation, unité, prix), sans lien avec une demande. */
+    private static BonCommandeFille copier(BonCommandeFille ligne, double quantite) {
+        BonCommandeFille copie = new BonCommandeFille();
+        copie.setDesignation(ligne.getDesignation());
+        copie.setDesignationFournisseur(ligne.getDesignationFournisseur());
+        copie.setArticle(ligne.getArticle());
+        copie.setUnite(ligne.getUnite());
+        copie.setPrixUnitaireHT(ligne.getPrixUnitaireHT());
+        fixerQuantite(copie, quantite);
+        return copie;
+    }
+
+    private static void fixerQuantite(BonCommandeFille ligne, double quantite) {
+        ligne.setQuantiteCommandee(quantite);
+        ligne.setQuantiteRestante(quantite);
+        ligne.setMontantHT(quantite * ligne.getPrixUnitaireHT());
     }
 
     /**
@@ -401,7 +536,7 @@ public class BonCommandeManuelService {
         }
         try {
             double nombre = Double.parseDouble(valeur.trim().replace(" ", "").replace(',', '.'));
-            if (nombre < 0) throw new WorkflowException(nom + " invalide.");
+            if (nombre < 0 || !Double.isFinite(nombre)) throw new WorkflowException(nom + " invalide.");
             return nombre;
         } catch (NumberFormatException e) {
             throw new WorkflowException(nom + " invalide.");

@@ -1,9 +1,10 @@
 package afg.achat.afgApprovAchat.service;
 
-import afg.achat.afgApprovAchat.controller.StockController;
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeMere;
 import afg.achat.afgApprovAchat.model.demande.DemandeMere;
 import afg.achat.afgApprovAchat.model.demande.ValidationDemande;
+import afg.achat.afgApprovAchat.model.perdiem.EtapeMission;
+import afg.achat.afgApprovAchat.model.perdiem.Mission;
 import afg.achat.afgApprovAchat.model.util.Devise;
 import afg.achat.afgApprovAchat.model.util.EtapeWorkflow;
 import afg.achat.afgApprovAchat.model.util.StatutDemande;
@@ -13,6 +14,8 @@ import afg.achat.afgApprovAchat.repository.demande.DemandeMereRepo;
 import afg.achat.afgApprovAchat.repository.demande.ValidationDemandeRepo;
 import afg.achat.afgApprovAchat.service.bonCommande.BesoinAchatService;
 import afg.achat.afgApprovAchat.service.bonCommande.BonCommandeService;
+import afg.achat.afgApprovAchat.service.perdiem.MissionWorkflowService;
+import afg.achat.afgApprovAchat.service.securite.DomaineSortie;
 import afg.achat.afgApprovAchat.service.stock.StockAlerteService;
 import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
 import afg.achat.afgApprovAchat.service.workflow.WorkflowService;
@@ -47,6 +50,11 @@ public class TableauDeBordService {
     /** Au-delà, un élément en attente est signalé comme en retard. */
     public static final int JOURS_AVANT_RETARD = 3;
 
+    /** Un article en stock sans aucune sortie depuis ce nombre de jours est dormant. */
+    public static final int JOURS_DORMANT = 180;
+
+    private final afg.achat.afgApprovAchat.repository.stock.LotStockRepo lotStockRepo;
+    private final afg.achat.afgApprovAchat.repository.demande.DemandeFilleRepo demandeFilleRepo;
     private final DemandeMereRepo demandeMereRepo;
     private final ValidationDemandeRepo validationDemandeRepo;
     private final BonCommandeMereRepo bonCommandeMereRepo;
@@ -55,6 +63,7 @@ public class TableauDeBordService {
     private final UtilisateurService utilisateurService;
     private final SortieAFaireService sortieAFaireService;
     private final afg.achat.afgApprovAchat.service.utilisateur.DemandeCompteService demandeCompteService;
+    private final MissionWorkflowService missionWorkflowService;
 
     // ════════════════════════════════════════════════════════════════════════
     // 1. À traiter
@@ -105,7 +114,7 @@ public class TableauDeBordService {
             }
         }
 
-        // ── Comptes utilisateurs à valider (IT_CHECKER, hors ses propres demandes) ──
+        // ── Comptes utilisateurs à valider (IT + CHECKER, hors ses propres demandes) ──
         if (afg.achat.afgApprovAchat.service.securite.Habilitations.peutValider(auth,
                 afg.achat.afgApprovAchat.service.securite.Habilitations.IT)) {
             Object[] r = demandeCompteService.aValiderPar(current);
@@ -113,7 +122,7 @@ public class TableauDeBordService {
                     "fa-user-check", nombre(r[0]), jours(r[1], maintenant), "/user/demandes");
         }
 
-        // ── Bons de commande à valider (MG_CHECKER, SG) ──
+        // ── Bons de commande à valider (MOYENS_GENERAUX + CHECKER, SG) ──
         Set<BonCommandeMere.EtapeValidation> etapesBc = EnumSet.noneOf(BonCommandeMere.EtapeValidation.class);
         for (BonCommandeMere.EtapeValidation e : BonCommandeMere.EtapeValidation.values()) {
             if (admin || role(auth, e.getRole())) etapesBc.add(e);
@@ -132,7 +141,7 @@ public class TableauDeBordService {
         }
 
         // ── Achats (création des bons de commande) ──
-        if (admin || mg || role(auth, "MG_MAKER")) {
+        if (admin || mg) {
             long lignes = besoinAchatService.lignesEnAttente(
                     new BesoinAchatService.Recherche(null, null, null, null, null, null),
                     PageRequest.of(0, 1)).getTotalElements();
@@ -148,7 +157,7 @@ public class TableauDeBordService {
                     "fa-file-alt", brouillons, jours(r[2], maintenant), rejetes > 0, "/bon-commande/list?statut=BROUILLON");
         }
 
-        // ── Moyens Généraux : réception, bons de sortie à faire, paiements directs ──
+        // ── Moyens Généraux : réception des bons de commande ──
         // (pas de compteur de bons de sortie en brouillon : un bon est créé et confirmé
         // dans une seule transaction, un brouillon n'est qu'un reste de création interrompue)
         if (admin || mg) {
@@ -158,12 +167,18 @@ public class TableauDeBordService {
             ajouterSiNonVide(actions, "Bons de commande à réceptionner",
                     retard > 0 ? "Dont " + retard + " en retard de livraison" : "Livraison attendue",
                     "fa-truck-loading", nombre(r[0]), null, retard > 0, "/bon-commande/list?aRecevoir=true");
+        }
 
-            // Demandes de matériel validées dont des articles à sortir sont de nouveau en stock
-            // (après réception des achats, par exemple)
+        // ── Bons de sortie à faire (Moyens Généraux ; IT pour le matériel informatique) ──
+        // Demandes de matériel validées dont des articles à sortir sont de nouveau en stock
+        // (après réception des achats, par exemple)
+        Set<DomaineSortie> domainesSortie = DomaineSortie.visibles(auth);
+        if (!domainesSortie.isEmpty()) {
             ajouterSiNonVide(actions, "Bons de sortie à faire",
-                    "Demandes de matériel validées avec du stock disponible", "fa-dolly",
-                    sortieAFaireService.nombrePretes(), null, false, "/bon-sortie/a-faire");
+                    domainesSortie.equals(Set.of(DomaineSortie.IT))
+                            ? "Matériel informatique de demandes validées, disponible en stock"
+                            : "Demandes de matériel validées avec du stock disponible", "fa-dolly",
+                    sortieAFaireService.nombrePretes(domainesSortie), null, false, "/bon-sortie/a-faire");
         }
 
         // ── Validateur M.G. : paiements directs à transmettre à la finance ──
@@ -184,11 +199,14 @@ public class TableauDeBordService {
                     "/demande/paiements-directs?statutTransmission=TRANSMISE_FINANCE");
         }
 
+        // ── Missions (per diem) : une carte par étape où l'utilisateur a la main ──
+        ajouterMissions(actions, current, auth, maintenant);
+
         // ── Stock (même périmètre que l'état de stock) ──
         if (admin || mg || role(auth, "IT")) {
             long alertes = (admin || mg)
                     ? stockAlerteService.countAlertes()
-                    : stockAlerteService.getAlertesCountByFamilleId(StockController.FAMILLE_MATERIELS_INFORMATIQUE_ID);
+                    : stockAlerteService.getAlertesCountMaterielInformatique();
             ajouterSiNonVide(actions, "Articles en alerte de stock", "En rupture ou sous le seuil minimum",
                     "fa-exclamation-triangle", alertes, null, true, "/stock/etat-stock?etat=ALERTE");
         }
@@ -258,12 +276,36 @@ public class TableauDeBordService {
         public boolean plusLente() { return largeur == 100; }
     }
 
-    /** @param montants achats engagés par devise, l'ariary en premier */
-    public record Indicateurs(long nombreBc, List<MontantDevise> montants,
+    /**
+     * @param montants     achats engagés par devise, l'ariary en premier
+     * @param totalAriary  contre-valeur en ariary de tous les achats engagés, toutes devises confondues
+     */
+    public record Indicateurs(long nombreBc, List<MontantDevise> montants, double totalAriary,
                               List<Fournisseur> topFournisseurs,
                               long bcValides, long bcRecus, Double tauxReception,
                               long bcEnRetard, long alertesStock,
-                              List<DelaiEtape> delais) {
+                              List<DelaiEtape> delais,
+                              DelaiLivraison delaiLivraison, IndicateursStock stock) {
+    }
+
+    /**
+     * Délai de bout en bout (création de la demande → dernière sortie de stock confirmée) des
+     * demandes entièrement livrées sur la période.
+     *
+     * @param tauxATemps part livrée au plus tard à la date souhaitée, en % ({@code null} sans date souhaitée)
+     */
+    public record DelaiLivraison(long nombre, Double joursMoyens, Double joursMedian, Double tauxATemps) {
+    }
+
+    /**
+     * @param valeur           valeur du stock disponible (coût des lots FIFO), en ariary
+     * @param dormants         articles en stock sans sortie depuis {@link #JOURS_DORMANT} jours
+     * @param valeurDormante   valeur immobilisée dans ces articles
+     * @param tauxServiceStock part des lignes de demande de la période servies depuis le stock, en %
+     */
+    public record IndicateursStock(double valeur, long articles, long dormants, double valeurDormante,
+                                   Double tauxServiceStock, long lignesTypees) {
+        public int getJoursDormant() { return JOURS_DORMANT; }
     }
 
     /** Ordre d'affichage des étapes (ordre du circuit). */
@@ -278,10 +320,12 @@ public class TableauDeBordService {
 
         // Par devise ; les bons antérieurs (sans devise) sont en ariary
         Map<String, double[]> parDevise = new java.util.TreeMap<>();
+        double totalAriary = 0;
         for (Object[] r : bonCommandeMereRepo.totauxValides(valide, debut, fin)) {
             double[] cumul = parDevise.computeIfAbsent(codeDevise(r[0]), k -> new double[2]);
             cumul[0] += nombre(r[1]);
             cumul[1] += r[2] == null ? 0 : ((Number) r[2]).doubleValue();
+            totalAriary += r[3] == null ? 0 : ((Number) r[3]).doubleValue();
         }
         List<MontantDevise> montants = parDevise.entrySet().stream()
                 .map(e -> new MontantDevise(e.getKey(), (long) e.getValue()[0], e.getValue()[1]))
@@ -309,12 +353,45 @@ public class TableauDeBordService {
                 valide, BonCommandeService.RECEPTIONS_OUVERTES, LocalDateTime.now()));
 
         return new Indicateurs(
-                nombreBc, montants,
+                nombreBc, montants, totalAriary,
                 top,
                 total, recus, total == 0 ? null : Math.round(recus * 1000.0 / total) / 10.0,
                 nombre(aRecevoir[1]),
                 stockAlerteService.countAlertes(),
-                delaisParEtape(debut, fin));
+                delaisParEtape(debut, fin),
+                delaiLivraison(debut, fin),
+                indicateursStock(debut, fin));
+    }
+
+    DelaiLivraison delaiLivraison(LocalDateTime debut, LocalDateTime fin) {
+        Object[] r = premiere(demandeMereRepo.delaiLivraison(debut, fin));
+        long n = nombre(r[0]);
+        if (n == 0) return new DelaiLivraison(0, null, null, null);
+        long avecDate = nombre(r[4]);
+        return new DelaiLivraison(n, arrondi1(r[1]), arrondi1(r[2]),
+                avecDate == 0 ? null : Math.round(nombre(r[3]) * 1000.0 / avecDate) / 10.0);
+    }
+
+    IndicateursStock indicateursStock(LocalDateTime debut, LocalDateTime fin) {
+        Object[] valeur = premiere(lotStockRepo.valeurStock());
+        Object[] dormants = premiere(lotStockRepo.articlesDormants(LocalDateTime.now().minusDays(JOURS_DORMANT)));
+        long stock = 0, total = 0;
+        for (Object[] r : demandeFilleRepo.lignesParTypeApprovisionnement(debut, fin)) {
+            long n = nombre(r[1]);
+            total += n;
+            if (r[0] != null && "STOCK".equals(r[0].toString())) stock += n;
+        }
+        return new IndicateursStock(decimal(valeur[0]), nombre(valeur[1]),
+                nombre(dormants[0]), decimal(dormants[1]),
+                total == 0 ? null : Math.round(stock * 1000.0 / total) / 10.0, total);
+    }
+
+    private static Double arrondi1(Object o) {
+        return o == null ? null : Math.round(((Number) o).doubleValue() * 10.0) / 10.0;
+    }
+
+    private static double decimal(Object o) {
+        return o == null ? 0 : ((Number) o).doubleValue();
     }
 
     /**
@@ -369,12 +446,66 @@ public class TableauDeBordService {
         return delais;
     }
 
+    /**
+     * Missions qui attendent l'utilisateur, regroupées par étape (DRH, contrôle de gestion, S.G.,
+     * Finance, RH MAKER). Même liste que la vue « À traiter » des missions
+     * ({@link MissionWorkflowService#aTraiter}) : mêmes droits, quatre yeux compris. Les missions
+     * sont peu nombreuses, d'où une liste plutôt qu'une requête d'agrégat.
+     */
+    private void ajouterMissions(List<Action> actions, Utilisateur current, Authentication auth,
+                                 LocalDateTime maintenant) {
+        if (MissionWorkflowService.etapesATraiter(auth).isEmpty()) return;
+        Map<EtapeMission, List<Mission>> parEtape = new EnumMap<>(EtapeMission.class);
+        for (Mission m : missionWorkflowService.aTraiter(current, auth)) {
+            parEtape.computeIfAbsent(m.getStatut(), e -> new ArrayList<>()).add(m);
+        }
+        parEtape.forEach((etape, missions) -> {
+            // Ancienneté : depuis la soumission, pour les seules étapes de validation
+            LocalDateTime plusAncienne = null;
+            if (etape.estUneValidation()) {
+                for (Mission m : missions) plusAncienne = min(plusAncienne, m.getDateSoumission());
+            }
+            ajouterSiNonVide(actions, titreMission(etape), detailMission(etape), iconeMission(etape),
+                    missions.size(), jours(plusAncienne, maintenant), "/mission?vue=a_traiter");
+        });
+    }
+
+    private static String titreMission(EtapeMission etape) {
+        return switch (etape) {
+            case VALIDATION_DRH, VALIDATION_CG, VALIDATION_SG -> "Missions à valider";
+            case EMISE -> "Avances de per diem à payer";
+            case PAYEE -> "Décomptes de retour à saisir";
+            case REGULARISATION_DRH -> "Décomptes de retour à valider";
+            case SOLDE_A_REGLER -> "Soldes de per diem à régler";
+            case ANNULEE -> "Reversements de per diem";
+            default -> "Missions à traiter";
+        };
+    }
+
+    private static String detailMission(EtapeMission etape) {
+        return switch (etape) {
+            case VALIDATION_DRH -> "Ordres de mission en attente du DRH";
+            case VALIDATION_CG -> "Ordres de mission en attente du contrôle de gestion";
+            case VALIDATION_SG -> "Ordres de mission en attente du S.G.";
+            case ANNULEE -> "Missions annulées après paiement de l'avance";
+            default -> etape.getLibelle();
+        };
+    }
+
+    private static String iconeMission(EtapeMission etape) {
+        return switch (etape) {
+            case VALIDATION_DRH, VALIDATION_CG, VALIDATION_SG -> "fa-plane-departure";
+            case PAYEE, REGULARISATION_DRH -> "fa-file-invoice";
+            default -> "fa-money-bill-wave";
+        };
+    }
+
     // ════════════════════════════════════════════════════════════════════════
     // Utilitaires
     // ════════════════════════════════════════════════════════════════════════
 
     private static boolean role(Authentication auth, String role) {
-        return WorkflowService.hasRole(auth, "ROLE_" + role);
+        return afg.achat.afgApprovAchat.service.securite.Habilitations.aRole(auth, role);
     }
 
     private static void ajouterSiNonVide(List<Action> actions, String titre, String detail, String icone,

@@ -18,6 +18,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,12 +29,13 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
  * Bon de commande créé manuellement (sans demande d'achat) : saisie par un créateur
- * (MG_MAKER), validation des Moyens Généraux (MG_CHECKER) puis du S.G.
+ * (MOYENS_GENERAUX), validation des Moyens Généraux (MOYENS_GENERAUX + CHECKER) puis du S.G.
  * Les règles sont dans {@link BonCommandeManuelService}.
  */
 @Controller
@@ -41,8 +43,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class BonCommandeManuelController {
 
-    private static final String ROLES_CREATION = "hasAnyRole('ADMIN','MG_MAKER','MOYENS_GENERAUX')";
-    private static final String ROLES_VALIDATION = "hasAnyRole('ADMIN','MG_CHECKER','SG')";
+    private static final String ROLES_CREATION = "hasAnyRole('ADMIN','MOYENS_GENERAUX')";
+    private static final String ROLES_VALIDATION = "hasAnyRole('ADMIN','SG') or (hasRole('MOYENS_GENERAUX') and hasRole('CHECKER'))";
 
     private final BonCommandeManuelService bonCommandeManuelService;
     private final BonCommandeService bonCommandeService;
@@ -122,7 +124,10 @@ public class BonCommandeManuelController {
 
     private String formulaire(BonCommandeMere bc, Model model) {
         model.addAttribute("bonCommandeMere", bc);
-        model.addAttribute("lignes", bc.getLignes());
+        // Reste à commander par ligne de demande : au-delà, l'écran annonce un réapprovisionnement de stock
+        Map<Integer, Double> restes = bonCommandeManuelService.restesACommander(bc);
+        model.addAttribute("restes", restes);
+        model.addAttribute("lignes", BonCommandeManuelService.lignesPourSaisie(bc, restes));
         model.addAttribute("fournisseurs", fournisseurService.getAllFournisseurs());
         model.addAttribute("devises", deviseService.getAllDevises());
         return "bc/bon-commande-manuel-saisie";
@@ -141,19 +146,24 @@ public class BonCommandeManuelController {
                               @RequestParam(required = false) Double tauxRemise,
                               @RequestParam(required = false) Double tauxTVA,
                               @RequestParam(name = "devise", required = false) String deviseId,
-                              @RequestParam(name = "designation[]", required = false) List<String> designations,
-                              @RequestParam(name = "codeArticle[]", required = false) List<String> codesArticle,
-                              @RequestParam(name = "quantite[]", required = false) List<String> quantites,
-                              @RequestParam(name = "unite[]", required = false) List<String> unites,
-                              @RequestParam(name = "prixUnitaire[]", required = false) List<String> prixUnitaires,
-                              @RequestParam(name = "demandeFilleId[]", required = false) List<String> demandeFilleIds,
+                              @RequestParam MultiValueMap<String, String> champs,
                               RedirectAttributes redirectAttributes) {
         // Tous les champs d'une ligne sont toujours envoyés (aucun n'est désactivé) : les listes restent alignées
+        // Champs lus tels quels : avec un paramètre List<String>, Spring découpe sur les virgules la valeur
+        // d'un champ envoyé une seule fois (bon d'une ligne : « Souris, sans fil » donnait deux lignes)
+        List<String> designations = champs.get("designation[]");
+        List<String> codesArticle = champs.get("codeArticle[]");
+        List<String> quantites = champs.get("quantite[]");
+        List<String> unites = champs.get("unite[]");
+        List<String> prixUnitaires = champs.get("prixUnitaire[]");
+        List<String> demandeFilleIds = champs.get("demandeFilleId[]");
+        List<String> restesAffiches = champs.get("resteACommander[]");
         List<SaisieBonCommande.Ligne> lignes = new ArrayList<>();
         int nombre = designations == null ? 0 : designations.size();
         for (int i = 0; i < nombre; i++) {
             lignes.add(new SaisieBonCommande.Ligne(designations.get(i), valeur(codesArticle, i),
-                    valeur(quantites, i), valeur(unites, i), valeur(prixUnitaires, i), valeur(demandeFilleIds, i)));
+                    valeur(quantites, i), valeur(unites, i), valeur(prixUnitaires, i), valeur(demandeFilleIds, i),
+                    valeur(restesAffiches, i)));
         }
         SaisieBonCommande saisie = new SaisieBonCommande(id, fournisseurId, referenceFournisseur,
                 dateLivraisonPrevue, lieuLivraison, modalitePaiement, referenceApprobation, description,

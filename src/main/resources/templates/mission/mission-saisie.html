@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${form.id != null} ? 'Modifier la mission' : 'Nouvelle mission'">Nouvelle mission</title>
+    <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
+    <th:block th:insert="~{fragment/font :: font}"></th:block>
+    <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
+    <meta name="context-path" th:content="@{/}" />
+    <link rel="stylesheet" th:href="@{/css/mission/mission-saisie.css}"/>
+</head>
+<body>
+
+<div th:replace="~{fragment/sidebar :: sidebar}"></div>
+
+<div class="main-content">
+    <div class="container-fluid py-4"></div>
+    <div th:replace="~{fragment/load_pop_up :: pop_up}"></div>
+
+    <section class="mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h1 class="fw-bold text-gradient-blue mb-0">
+                <i class="fas fa-plane-departure me-3 icon-gradient-blue"></i>
+                <span th:text="${form.id != null} ? 'Modifier la mission n° ' + ${form.id} : 'Nouvelle mission'">Nouvelle mission</span>
+            </h1>
+            <a class="btn btn-outline-secondary" th:href="${form.id != null} ? @{/mission/{id}(id=${form.id})} : @{/mission/liste}">
+                <i class="fas fa-arrow-left me-2"></i> Retour
+            </a>
+        </div>
+    </section>
+
+    <form id="formMission" method="post" th:action="@{/mission/enregistrer}" data-chargement="Enregistrement…">
+        <input type="hidden" name="id" th:value="${form.id}">
+
+        <div class="row g-4 mb-5">
+            <div class="col-xl-8">
+                <!-- ===================== MISSIONNAIRE ===================== -->
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-user me-2"></i> Missionnaire</h5>
+                    </div>
+                    <div class="card-body row g-3">
+                        <div class="col-md-2">
+                            <label for="civilite" class="form-label required-field">Civilité</label>
+                            <select id="civilite" name="civilite" class="form-select" required>
+                                <option value="">—</option>
+                                <option th:each="c : ${civilites}" th:value="${c.name()}" th:text="${c.libelle}"
+                                        th:selected="${form.civilite == c}"></option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="idMissionnaire" class="form-label required-field">Missionnaire</label>
+                            <select class="select2 form-select" id="idMissionnaire" name="idMissionnaire" required>
+                                <option value="">— Choisir le collaborateur —</option>
+                                <option th:each="u : ${utilisateurs}" th:value="${u.id}"
+                                        th:text="${u.nom + ' ' + (u.prenom != null ? u.prenom : '')}"
+                                        th:selected="${u.id == form.idMissionnaire}"></option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Fonction</label>
+                            <input type="text" id="fonction" class="form-control" readonly
+                                   th:value="${fonction != null ? fonction : (form.idMissionnaire != null ? 'Poste non renseigné' : '')}">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="idCategorie" class="form-label">Catégorie de personnel</label>
+                            <select id="idCategorie" name="idCategorie" class="form-select">
+                                <option value="" id="optionSelonPoste"
+                                        th:text="'Selon le poste' + (${categorieProposee != null} ? ' (' + ${categorieProposee.libelle} + ')' : ' (non renseignée)')"></option>
+                                <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.libelle}"
+                                        th:selected="${c.id == form.idCategorie}"></option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===================== MISSION ===================== -->
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-map-marked-alt me-2"></i> Mission</h5>
+                    </div>
+                    <div class="card-body row g-3">
+                        <div class="col-md-4">
+                            <label for="villeDepart" class="form-label">Ville de départ</label>
+                            <input type="text" id="villeDepart" name="villeDepart" class="form-control" maxlength="100"
+                                   th:value="${form.villeDepart}">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="destination" class="form-label required-field">Destination</label>
+                            <input type="text" id="destination" name="destination" class="form-control" maxlength="255" required
+                                   placeholder="Ex. TULEAR, MADAGASCAR" th:value="${form.destination}">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="idZone" class="form-label required-field">Zone</label>
+                            <select id="idZone" name="idZone" class="form-select" required>
+                                <option value="">— Choisir —</option>
+                                <option th:each="z : ${zones}" th:value="${z.id}" th:text="${z.libelle}"
+                                        th:selected="${z.id == form.idZone}"></option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label for="objet" class="form-label required-field">Objet</label>
+                            <textarea id="objet" name="objet" class="form-control" rows="2" required
+                                      placeholder="Ex. Mission d'aménagement de l'agence de Tuléar" th:text="${form.objet}"></textarea>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="dateDepartAller" class="form-label required-field">Départ aller</label>
+                            <input type="date" id="dateDepartAller" name="dateDepartAller" class="form-control" required
+                                   th:value="${form.dateDepartAller}">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="dateArriveeAller" class="form-label required-field">Arrivée aller</label>
+                            <input type="date" id="dateArriveeAller" name="dateArriveeAller" class="form-control" required
+                                   th:value="${form.dateArriveeAller}">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="dateDepartRetour" class="form-label required-field">Départ retour</label>
+                            <input type="date" id="dateDepartRetour" name="dateDepartRetour" class="form-control" required
+                                   th:value="${form.dateDepartRetour}">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="dateArriveeRetour" class="form-label required-field">Arrivée retour</label>
+                            <input type="date" id="dateArriveeRetour" name="dateArriveeRetour" class="form-control" required
+                                   th:value="${form.dateArriveeRetour}">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="idTransport" class="form-label required-field">Moyen de transport</label>
+                            <select id="idTransport" name="idTransport" class="form-select" required>
+                                <option value="">— Choisir —</option>
+                                <option th:each="t : ${transports}" th:value="${t.id}" th:text="${t.type}"
+                                        th:selected="${t.id == form.idTransport}"></option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="idCentreBudgetaire" class="form-label">Imputation budgétaire</label>
+                            <select id="idCentreBudgetaire" name="idCentreBudgetaire" class="select2 form-select">
+                                <option value="">— Facultative à ce stade —</option>
+                                <option th:each="c : ${centres}" th:value="${c.id}"
+                                        th:text="${c.codeCentre + ' – ' + (c.description != null ? c.description : '')}"
+                                        th:selected="${c.id == form.idCentreBudgetaire}"></option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===================== CALCUL ===================== -->
+            <div class="col-xl-4">
+                <div class="card shadow-sm border-0 mb-4 position-sticky carte-collante">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-calculator me-2"></i> Per diem</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="calculNbJours" class="text-muted mb-2">Renseignez la zone et les dates.</div>
+                        <div id="calculDetail" class="fs-5 fw-bold mb-1"></div>
+                        <div id="calculContreValeur" class="small text-muted mb-2"></div>
+                        <div id="calculRaison" class="alert alert-warning small py-2 d-none mb-2"></div>
+                        <div id="calculAlerte" class="alert alert-danger small py-2 d-none mb-0"></div>
+                        <p class="small text-muted mt-3 mb-0">
+                            Nombre de jours = arrivée retour − départ aller + 1. Taux du barème validé à la date de
+                            départ. Le montant est figé à la soumission au DRH ; un per diem calculé est exigé pour soumettre.
+                        </p>
+                    </div>
+                    <div class="card-footer bg-transparent d-grid gap-2">
+                        <button type="submit" name="action" value="enregistrer" class="btn btn-gradient-blue">
+                            <i class="fas fa-save me-2"></i> Enregistrer le brouillon
+                        </button>
+                        <button type="submit" name="action" value="soumettre" class="btn btn-gradient-green"
+                                data-confirm="Soumettre la mission au DRH ?"
+                                data-confirm-texte="Elle part en validation chez le DRH (RH CHECKER) et ne sera plus modifiable."
+                                data-confirm-bouton="Soumettre" data-confirm-type="question">
+                            <i class="fas fa-paper-plane me-2"></i> Enregistrer et soumettre au DRH
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- th:inline="none" : sinon Thymeleaf lit les doubles crochets du script comme des expressions -->
+<script th:inline="none">
+    (function () {
+        const base = document.querySelector('meta[name="context-path"]').content;
+        const champ = id => document.getElementById(id);
+        const val = id => (champ(id) && champ(id).value) || '';
+
+        if (window.jQuery && $.fn.select2) {
+            $('.select2').select2({theme: 'bootstrap-5', width: '100%'});
+            $('.select2').on('change', recalculer);
+        }
+
+        function afficher(id, texte) {
+            const e = champ(id);
+            e.textContent = texte || '';
+            if (e.classList.contains('alert')) e.classList.toggle('d-none', !texte);
+        }
+
+        let compteur = 0;
+        function recalculer() {
+            const params = new URLSearchParams({
+                idMissionnaire: val('idMissionnaire'),
+                idCategorie: val('idCategorie'),
+                idZone: val('idZone'),
+                dateDepartAller: val('dateDepartAller'),
+                dateArriveeRetour: val('dateArriveeRetour')
+            });
+            for (const [k, v] of [...params]) if (!v) params.delete(k);
+            const n = ++compteur;
+            fetch(base + 'mission/calcul?' + params, {headers: {'Accept': 'application/json'}})
+                .then(r => r.ok ? r.json() : Promise.reject())
+                .then(r => {
+                    if (n !== compteur) return; // réponse périmée
+                    afficher('calculNbJours', r.nbJours ? r.nbJours + ' jour' + (r.nbJours > 1 ? 's' : '') + ' de mission' : 'Renseignez la zone et les dates.');
+                    afficher('calculDetail', r.complet ? r.detail : '');
+                    afficher('calculContreValeur', r.contreValeur ? '≈ ' + r.contreValeur : '');
+                    afficher('calculRaison', r.complet ? '' : (val('idZone') && val('dateDepartAller') && val('dateArriveeRetour') ? r.raison : ''));
+                    afficher('calculAlerte', r.alerte || '');
+                    if (champ('fonction')) champ('fonction').value = r.fonction || (val('idMissionnaire') ? 'Poste non renseigné' : '');
+                    if (champ('optionSelonPoste')) champ('optionSelonPoste').textContent =
+                        'Selon le poste (' + (r.categorieProposee || 'non renseignée') + ')';
+                })
+                .catch(() => { /* aperçu indisponible : l'enregistrement recalcule */ });
+        }
+
+        ['idCategorie', 'idZone', 'dateDepartAller', 'dateArriveeRetour'].forEach(id => {
+            if (champ(id)) champ(id).addEventListener('change', recalculer);
+        });
+        // Dates : proposer la suite logique (arrivée = départ, retour ≥ arrivée)
+        [ ['dateDepartAller', 'dateArriveeAller'], ['dateArriveeAller', 'dateDepartRetour'], ['dateDepartRetour', 'dateArriveeRetour'] ]
+            .forEach(([de, vers]) => champ(de).addEventListener('change', () => {
+                champ(vers).min = champ(de).value;
+                if (!champ(vers).value || champ(vers).value < champ(de).value) {
+                    champ(vers).value = champ(de).value;
+                    champ(vers).dispatchEvent(new Event('change'));
+                }
+            }));
+        recalculer();
+    })();
+</script>
+</body>
+</html>

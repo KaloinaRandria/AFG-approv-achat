@@ -9,6 +9,7 @@ import afg.achat.afgApprovAchat.repository.bonSortie.BonSortieFilleRepo;
 import afg.achat.afgApprovAchat.repository.bonSortie.BonSortieMereRepo;
 import afg.achat.afgApprovAchat.service.BonSortieService;
 import afg.achat.afgApprovAchat.service.demande.DemandeMereService;
+import afg.achat.afgApprovAchat.service.securite.DomaineSortie;
 import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
 import afg.achat.afgApprovAchat.service.workflow.WorkflowService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,6 +29,7 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Controller
 @RequestMapping("/bon-sortie")
@@ -47,12 +49,17 @@ public class BonSortieController {
     // ── Bons de sortie à faire ──────────────────────────────────────────────
     /**
      * Demandes de matériel validées dont des articles restent à sortir : celles dont le stock est
-     * disponible (prêtes) d'abord, puis celles qui attendent une livraison.
+     * disponible (prêtes) d'abord, puis celles qui attendent une livraison. Chaque service ne voit
+     * que ses articles : le matériel informatique pour l'IT, le reste pour les Moyens Généraux.
      */
-    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX')")
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','IT')")
     @GetMapping("/a-faire")
     public String aFaire(Model model) {
-        List<afg.achat.afgApprovAchat.service.SortieAFaireService.DemandeASortir> demandes = sortieAFaireService.demandes();
+        Set<DomaineSortie> domaines = DomaineSortie.visibles(authentification());
+        List<afg.achat.afgApprovAchat.service.SortieAFaireService.DemandeASortir> demandes = sortieAFaireService.demandes(domaines);
+        model.addAttribute("domaines", domaines);
+        // Bouton « Faire le bon de sortie » : seulement pour qui sort lui-même (pas l'administrateur seul)
+        model.addAttribute("peutSortir", !DomaineSortie.geres(authentification()).isEmpty());
         model.addAttribute("pretes", demandes.stream().filter(d -> d.prete()).toList());
         model.addAttribute("enAttente", demandes.stream().filter(d -> !d.prete()).toList());
         return "bonSortie/bs-a-faire";
@@ -62,9 +69,10 @@ public class BonSortieController {
     /**
      * Écran de saisie du bon de sortie d'une demande : récapitulatif de la demande, lignes restant
      * à sortir avec le stock utilisable, puis confirmation. Après un refus du serveur, la saisie
-     * envoyée (flash « saisie ») est réaffichée.
+     * envoyée (flash « saisie ») est réaffichée. Seules les lignes du service de l'utilisateur sont
+     * proposées (matériel informatique pour l'IT, le reste pour les Moyens Généraux).
      */
-    @PreAuthorize("hasRole('MOYENS_GENERAUX')")
+    @PreAuthorize("hasAnyRole('MOYENS_GENERAUX','IT')")
     @GetMapping("/nouveau")
     public String nouveauBonSortie(@RequestParam(name = "demande") String idDemande,
                                    Model model, RedirectAttributes redirectAttributes) {
@@ -75,11 +83,21 @@ public class BonSortieController {
             return demande == null ? "redirect:/bon-sortie/a-faire" : "redirect:/demande/fiche/" + idDemande;
         }
 
-        List<afg.achat.afgApprovAchat.DTO.LigneRestanteDTO> lignes = bonSortieService.lignesASortir(demande);
+        Set<DomaineSortie> domaines = DomaineSortie.geres(authentification());
+        List<afg.achat.afgApprovAchat.DTO.LigneRestanteDTO> toutes = bonSortieService.lignesASortir(demande);
+        List<afg.achat.afgApprovAchat.DTO.LigneRestanteDTO> lignes = toutes.stream()
+                .filter(l -> DomaineSortie.concerne(l.getDemandeFille(), domaines))
+                .toList();
         if (lignes.isEmpty()) {
-            redirectAttributes.addFlashAttribute("ko", "Tous les articles de la demande " + idDemande + " sont déjà sortis.");
+            redirectAttributes.addFlashAttribute("ko", toutes.isEmpty()
+                    ? "Tous les articles de la demande " + idDemande + " sont déjà sortis."
+                    : "Les articles qui restent à sortir sur la demande " + idDemande
+                      + " ne sont pas de votre ressort : leur sortie est faite par " + autresServices(domaines) + ".");
             return "redirect:/demande/fiche/" + idDemande;
         }
+        // Lignes restantes sorties par un autre service (demande mixte) : simplement signalées
+        model.addAttribute("nbLignesAutresServices", toutes.size() - lignes.size());
+        model.addAttribute("autresServices", autresServices(domaines));
 
         model.addAttribute("demande", demande);
         model.addAttribute("lignes", lignes);
@@ -89,6 +107,18 @@ public class BonSortieController {
             model.addAttribute("saisie", Map.of());
         }
         return "bonSortie/bs-saisie";
+    }
+
+    private static org.springframework.security.core.Authentication authentification() {
+        return SecurityContextHolder.getContext().getAuthentication();
+    }
+
+    /** Services qui sortent les articles que l'utilisateur ne sort pas : « IT », « Moyens Généraux ». */
+    private static String autresServices(Set<DomaineSortie> domaines) {
+        return java.util.Arrays.stream(DomaineSortie.values())
+                .filter(d -> !domaines.contains(d))
+                .map(DomaineSortie::getLibelle)
+                .collect(java.util.stream.Collectors.joining(" et "));
     }
 
     /** Motif empêchant de faire un bon de sortie sur la demande ; {@code null} si c'est possible. */
@@ -106,8 +136,9 @@ public class BonSortieController {
         return null;
     }
 
-    // Même condition que l'accès à la page de saisie (rôle MG)
-    @PreAuthorize("hasRole('MOYENS_GENERAUX')")
+    // Même condition que l'accès à la page de saisie (rôle MG ou IT) ; le service refuse les lignes
+    // d'un autre service
+    @PreAuthorize("hasAnyRole('MOYENS_GENERAUX','IT')")
     @PostMapping("/creer/{idDemande}")
     public String creerBonSortie(@PathVariable String idDemande,
                                  @RequestParam(name = "commentaire", required = false) String commentaire,
@@ -142,7 +173,8 @@ public class BonSortieController {
             }
 
             // Création + confirmation en une seule transaction : tout ou rien
-            BonSortieMere bs = bonSortieService.creerEtConfirmer(demande, mg, commentaire, quantitesParLigne);
+            BonSortieMere bs = bonSortieService.creerEtConfirmer(demande, mg, commentaire, quantitesParLigne,
+                    DomaineSortie.geres(authentification()));
 
             redirectAttributes.addFlashAttribute("ok",
                     "Bon de sortie " + bs.getNumeroBs() + " créé et confirmé : le stock a été déstocké.");
@@ -161,8 +193,8 @@ public class BonSortieController {
     }
 
     // ── Annuler un BS confirmé (remise en stock) ────────────────────────────
-    // Mêmes droits que la création ; le motif est obligatoire
-    @PreAuthorize("hasRole('MOYENS_GENERAUX')")
+    // Mêmes droits que la création (articles du service de l'utilisateur) ; le motif est obligatoire
+    @PreAuthorize("hasAnyRole('MOYENS_GENERAUX','IT')")
     @PostMapping("/{id}/annuler")
     public String annulerBonSortie(@PathVariable("id") int id,
                                    @RequestParam(name = "motif", required = false) String motif,
@@ -170,7 +202,8 @@ public class BonSortieController {
         try {
             Utilisateur auteur = (Utilisateur) SecurityContextHolder
                     .getContext().getAuthentication().getPrincipal();
-            BonSortieMere bs = bonSortieService.annulerBonSortie(id, auteur, motif);
+            BonSortieMere bs = bonSortieService.annulerBonSortie(id, auteur, motif,
+                    DomaineSortie.geres(authentification()));
             redirectAttributes.addFlashAttribute("ok",
                     "Bon de sortie " + bs.getNumeroBs() + " annulé : les quantités sont remises en stock.");
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -179,11 +212,11 @@ public class BonSortieController {
         return "redirect:/bon-sortie/" + id;
     }
 
-    // ── Liste de tous les bons de sortie (Moyens Généraux) ──────────────────
-    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX')")
+    // ── Liste des bons de sortie (Moyens Généraux, IT : ceux de leurs articles) ──
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','IT')")
     @GetMapping("/list")
     public String listeBonsSortie(@RequestParam(defaultValue = "0") int page,
-                                  @RequestParam(defaultValue = "20") int size,
+                                  @RequestParam(defaultValue = "10") int size,
                                   @RequestParam(required = false) String statut,
                                   @RequestParam(required = false) String numero,
                                   @RequestParam(required = false) String demandeur,
@@ -203,7 +236,8 @@ public class BonSortieController {
         int taille = Math.min(Math.max(size, 5), 100);
 
         Page<BonSortieMere> bons = bonSortieService.rechercher(statutFiltre, dateFrom, dateTo,
-                numero, demandeur, article, PageRequest.of(Math.max(page, 0), taille));
+                numero, demandeur, article, DomaineSortie.visibles(authentification()),
+                PageRequest.of(Math.max(page, 0), taille));
 
         model.addAttribute("bons", bons);
         model.addAttribute("totaux", bonSortieService.totauxParBon(bons.getContent()));
@@ -234,6 +268,7 @@ public class BonSortieController {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         Utilisateur current = utilisateurService.getUtilisateurByMail(
                 ((Utilisateur) auth.getPrincipal()).getMail());
+        Set<DomaineSortie> domaines = DomaineSortie.geres(auth);
         if (bs.getDemandeMere() == null
                 || !workflowService.aAccesDemande(bs.getDemandeMere(), current, auth)) {
             redirectAttributes.addFlashAttribute("ko", "Accès refusé à ce bon de sortie.");
@@ -249,6 +284,11 @@ public class BonSortieController {
         model.addAttribute("bs", bs);
         model.addAttribute("lignes", lignes);
         model.addAttribute("totalBs", totalBs);
+        // Annuler : bon confirmé dont tous les articles sont du service de l'utilisateur
+        model.addAttribute("peutAnnuler", bs.getStatut() == BonSortieMere.StatutBonSortie.CONFIRME
+                && !lignes.isEmpty()
+                && lignes.stream().allMatch(l -> domaines.contains(DomaineSortie.de(l.getArticle()))));
+        model.addAttribute("peutVoirListe", !DomaineSortie.visibles(auth).isEmpty());
 
         return "bonSortie/bs-fiche";
     }
