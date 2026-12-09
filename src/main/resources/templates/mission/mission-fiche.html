@@ -105,7 +105,7 @@
                     <input type="hidden" name="etapeVue" th:value="${m.statut.name()}">
                     <div class="mb-3" th:if="${centres != null}">
                         <label for="idCentreBudgetaire" class="form-label required-field">Imputation budgétaire</label>
-                        <select id="idCentreBudgetaire" name="idCentreBudgetaire" class="form-select">
+                        <select id="idCentreBudgetaire" name="idCentreBudgetaire" class="select2 form-select">
                             <option value="">— Choisir —</option>
                             <option th:each="c : ${centres}" th:value="${c.id}"
                                     th:text="${c.codeCentre + ' – ' + (c.description != null ? c.description : '')}"
@@ -449,5 +449,11 @@
         </div>
     </div>
 </div>
+<script>
+    // Imputation budgétaire recherchable, comme à la saisie de la mission
+    if (window.jQuery && $.fn.select2) {
+        $('#idCentreBudgetaire.select2').select2({theme: 'bootstrap-5', width: '100%'});
+    }
+</script>
 </body>
 </html>

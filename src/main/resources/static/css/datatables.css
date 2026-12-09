@@ -1023,19 +1023,6 @@ table.dt-head-gradient thead th a {
     font-weight: 600;
 }
 
-/* Pied de page des documents (fragment/footer-doc) */
-.bl-footer {
-    border-top: 1px solid #ddd;
-    margin-top: 20px;
-    padding: 10px 16px;
-    text-align: center;
-    font-size: 11px;
-    color: #6b7280;
-    letter-spacing: .2px;
-    line-height: 1.35;
-    text-transform: uppercase;
-}
-
 
 /* ── 9. Impression ────────────────────────────────────────────────────────────
    La largeur d'une page A4 passe sous 768px : la règle « mobile » remet la sidebar

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Paramètres des documents</title>
+    <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
+    <th:block th:insert="~{fragment/font :: font}"></th:block>
+    <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
+    <meta name="context-path" th:content="@{/}" />
+</head>
+
+<body>
+<div th:replace="~{fragment/sidebar :: sidebar}"></div>
+
+<div class="main-content">
+    <section>
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="fw-bold text-gradient-blue">
+                <i class="fas fa-file-alt me-3 icon-gradient-blue"></i> Paramètres des documents
+            </h1>
+        </div>
+
+        <div th:replace="~{fragment/load_pop_up :: pop_up}"></div>
+
+        <div class="card shadow-lg border-0">
+            <div class="card-header bg-white border-0 py-3">
+                <h5 class="mb-0 fw-bold text-gradient-blue">
+                    <i class="fas fa-grip-lines me-2 icon-gradient-blue"></i> Pied de page des documents
+                </h5>
+                <p class="text-muted mb-0 mt-1">
+                    Mentions légales imprimées en bas des documents (ordre de mission…) : capital, siège social,
+                    RCS, NIF, STAT. Une ligne de texte par ligne du pied de page.
+                </p>
+            </div>
+
+            <div class="card-body">
+                <form th:action="@{/admin/parametres/pied-de-page}" method="post" data-chargement="Enregistrement…">
+                    <div class="mb-3">
+                        <label for="piedDePage" class="form-label fw-bold required-field">Texte du pied de page</label>
+                        <textarea id="piedDePage" name="piedDePage" class="form-control font-monospace" rows="5"
+                                  required th:text="${piedDePageSaisi}"></textarea>
+                        <div class="form-text">
+                            <i class="fas fa-info-circle me-1"></i>
+                            Au plus <span th:text="${lignesMax}">6</span> lignes de
+                            <span th:text="${longueurLigneMax}">250</span> caractères ; les lignes vides sont ignorées.
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h6 class="form-section-title"><i class="fas fa-eye me-2 icon-gradient-blue"></i> Aperçu</h6>
+                        <div id="apercuPied" class="border rounded p-3 bg-light text-center small text-muted"></div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div class="text-muted small" th:if="${parametre != null}">
+                            <i class="far fa-clock me-1"></i>
+                            Dernière modification le
+                            <span th:text="${#temporals.format(parametre.dateModification, 'dd/MM/yyyy à HH:mm')}"></span>
+                            <span th:if="${parametre.modifiePar != null}"
+                                  th:text="'par ' + ${(parametre.modifiePar.prenom != null ? parametre.modifiePar.prenom + ' ' : '') + parametre.modifiePar.nom}"></span>
+                        </div>
+                        <button type="submit" class="btn btn-gradient-blue ms-auto">
+                            <i class="fas fa-save me-2"></i>Enregistrer
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
+</div>
+
+<script>
+    // Aperçu : une ligne affichée par ligne non vide, comme sur les documents
+    (function () {
+        const saisie = document.getElementById('piedDePage');
+        const apercu = document.getElementById('apercuPied');
+        function rafraichir() {
+            apercu.replaceChildren();
+            saisie.value.split(/\r?\n/).map(l => l.trim()).filter(l => l).forEach(l => {
+                const div = document.createElement('div');
+                div.textContent = l;
+                apercu.appendChild(div);
+            });
+            if (!apercu.hasChildNodes()) apercu.textContent = 'Aucune ligne.';
+        }
+        saisie.addEventListener('input', rafraichir);
+        rafraichir();
+    })();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Pied de page des documents imprimés : <div th:replace="~{fragment/pied-de-page :: pied-de-page}"></div>
+  Lignes : paramètre PIED_DE_PAGE_DOCUMENT (écran Paramètres des documents), fournies par GlobalModelAttribute.
+  Style : classe .pied de la feuille du document (ex. css/mission/ordre-mission.css).
+-->
+<div th:fragment="pied-de-page" class="pied" th:if="${piedDePage != null and !#lists.isEmpty(piedDePage)}">
+    <th:block th:each="ligne, it : ${piedDePage}"><span th:text="${ligne}"></span><br th:unless="${it.last}"></th:block>
+</div>
+
+</body>
+</html>

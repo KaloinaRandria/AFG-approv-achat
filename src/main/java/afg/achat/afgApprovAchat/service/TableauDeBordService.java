@@ -3,6 +3,8 @@ package afg.achat.afgApprovAchat.service;
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeMere;
 import afg.achat.afgApprovAchat.model.demande.DemandeMere;
 import afg.achat.afgApprovAchat.model.demande.ValidationDemande;
+import afg.achat.afgApprovAchat.model.perdiem.EtapeMission;
+import afg.achat.afgApprovAchat.model.perdiem.Mission;
 import afg.achat.afgApprovAchat.model.util.Devise;
 import afg.achat.afgApprovAchat.model.util.EtapeWorkflow;
 import afg.achat.afgApprovAchat.model.util.StatutDemande;
@@ -12,6 +14,7 @@ import afg.achat.afgApprovAchat.repository.demande.DemandeMereRepo;
 import afg.achat.afgApprovAchat.repository.demande.ValidationDemandeRepo;
 import afg.achat.afgApprovAchat.service.bonCommande.BesoinAchatService;
 import afg.achat.afgApprovAchat.service.bonCommande.BonCommandeService;
+import afg.achat.afgApprovAchat.service.perdiem.MissionWorkflowService;
 import afg.achat.afgApprovAchat.service.securite.DomaineSortie;
 import afg.achat.afgApprovAchat.service.stock.StockAlerteService;
 import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
@@ -60,6 +63,7 @@ public class TableauDeBordService {
     private final UtilisateurService utilisateurService;
     private final SortieAFaireService sortieAFaireService;
     private final afg.achat.afgApprovAchat.service.utilisateur.DemandeCompteService demandeCompteService;
+    private final MissionWorkflowService missionWorkflowService;
 
     // ════════════════════════════════════════════════════════════════════════
     // 1. À traiter
@@ -194,6 +198,9 @@ public class TableauDeBordService {
                     "fa-money-check-alt", nombre(r[0]), jours(r[1], maintenant),
                     "/demande/paiements-directs?statutTransmission=TRANSMISE_FINANCE");
         }
+
+        // ── Missions (per diem) : une carte par étape où l'utilisateur a la main ──
+        ajouterMissions(actions, current, auth, maintenant);
 
         // ── Stock (même périmètre que l'état de stock) ──
         if (admin || mg || role(auth, "IT")) {
@@ -437,6 +444,60 @@ public class TableauDeBordService {
                     Math.round(moyenneHeures / 24 * 10) / 10.0, (long) c[1], largeur));
         }
         return delais;
+    }
+
+    /**
+     * Missions qui attendent l'utilisateur, regroupées par étape (DRH, contrôle de gestion, S.G.,
+     * Finance, RH MAKER). Même liste que la vue « À traiter » des missions
+     * ({@link MissionWorkflowService#aTraiter}) : mêmes droits, quatre yeux compris. Les missions
+     * sont peu nombreuses, d'où une liste plutôt qu'une requête d'agrégat.
+     */
+    private void ajouterMissions(List<Action> actions, Utilisateur current, Authentication auth,
+                                 LocalDateTime maintenant) {
+        if (MissionWorkflowService.etapesATraiter(auth).isEmpty()) return;
+        Map<EtapeMission, List<Mission>> parEtape = new EnumMap<>(EtapeMission.class);
+        for (Mission m : missionWorkflowService.aTraiter(current, auth)) {
+            parEtape.computeIfAbsent(m.getStatut(), e -> new ArrayList<>()).add(m);
+        }
+        parEtape.forEach((etape, missions) -> {
+            // Ancienneté : depuis la soumission, pour les seules étapes de validation
+            LocalDateTime plusAncienne = null;
+            if (etape.estUneValidation()) {
+                for (Mission m : missions) plusAncienne = min(plusAncienne, m.getDateSoumission());
+            }
+            ajouterSiNonVide(actions, titreMission(etape), detailMission(etape), iconeMission(etape),
+                    missions.size(), jours(plusAncienne, maintenant), "/mission?vue=a_traiter");
+        });
+    }
+
+    private static String titreMission(EtapeMission etape) {
+        return switch (etape) {
+            case VALIDATION_DRH, VALIDATION_CG, VALIDATION_SG -> "Missions à valider";
+            case EMISE -> "Avances de per diem à payer";
+            case PAYEE -> "Décomptes de retour à saisir";
+            case REGULARISATION_DRH -> "Décomptes de retour à valider";
+            case SOLDE_A_REGLER -> "Soldes de per diem à régler";
+            case ANNULEE -> "Reversements de per diem";
+            default -> "Missions à traiter";
+        };
+    }
+
+    private static String detailMission(EtapeMission etape) {
+        return switch (etape) {
+            case VALIDATION_DRH -> "Ordres de mission en attente du DRH";
+            case VALIDATION_CG -> "Ordres de mission en attente du contrôle de gestion";
+            case VALIDATION_SG -> "Ordres de mission en attente du S.G.";
+            case ANNULEE -> "Missions annulées après paiement de l'avance";
+            default -> etape.getLibelle();
+        };
+    }
+
+    private static String iconeMission(EtapeMission etape) {
+        return switch (etape) {
+            case VALIDATION_DRH, VALIDATION_CG, VALIDATION_SG -> "fa-plane-departure";
+            case PAYEE, REGULARISATION_DRH -> "fa-file-invoice";
+            default -> "fa-money-bill-wave";
+        };
     }
 
     // ════════════════════════════════════════════════════════════════════════
