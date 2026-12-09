@@ -181,7 +181,7 @@
                     <label for="ouvrirFamille" class="form-label">Périmètre</label>
                     <select class="form-select mb-1" id="ouvrirFamille" name="famille">
                         <option value="">Inventaire complet (tous les articles actifs)</option>
-                        <option th:each="f : ${familles}" th:value="${f.id}" th:text="${'Famille : ' + f.description}"></option>
+                        <option th:each="f : ${familles}" th:value="${f.id}" th:text="${f.description}"></option>
                     </select>
                     <div class="form-text mb-3">
                         Un inventaire par famille permet de compter le magasin par zones (inventaire tournant).
