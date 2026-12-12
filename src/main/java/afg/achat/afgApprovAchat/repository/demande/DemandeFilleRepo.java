@@ -30,7 +30,7 @@ public interface DemandeFilleRepo extends JpaRepository<DemandeFille,Integer> {
                          @Param("statutRefuse") int statutRefuse);
 
     /**
-     * Lignes des demandes de la période (hors brouillons et lignes refusées) dont le mode
+     * Lignes des demandes de la période (hors brouillons, demandes annulées et lignes refusées) dont le mode
      * d'approvisionnement est fixé : [STOCK ou ACHAT, nombre de lignes].
      */
     @Query("""
@@ -38,6 +38,7 @@ public interface DemandeFilleRepo extends JpaRepository<DemandeFille,Integer> {
     FROM DemandeFille l
     WHERE l.demandeMere.dateDemande BETWEEN :du AND :au
       AND l.demandeMere.statut <> 2
+      AND l.demandeMere.statut <> -2
       AND l.statut <> -1
       AND l.typeApprovisionnement IS NOT NULL
     GROUP BY l.typeApprovisionnement
@@ -130,7 +131,7 @@ public interface DemandeFilleRepo extends JpaRepository<DemandeFille,Integer> {
 
     /**
      * Quantité des lignes servies depuis le stock (type STOCK) d'un article, pour les demandes
-     * de matériel non refusées, hors lignes exclues. Avec {@link #sommeSortiesLignesStock}, donne
+     * de matériel ni refusées ni annulées, hors lignes exclues. Avec {@link #sommeSortiesLignesStock}, donne
      * le stock réservé : ce qui a été promis mais pas encore sorti.
      * Les anciennes demandes (type STANDARD ou sans type) ne réservent rien : elles ne font pas
      * de bon de sortie.
@@ -142,11 +143,13 @@ public interface DemandeFilleRepo extends JpaRepository<DemandeFille,Integer> {
       AND df.typeApprovisionnement = afg.achat.afgApprovAchat.model.demande.DemandeFille.TypeApprovisionnement.STOCK
       AND df.statut <> :refuse
       AND dm.statut <> :refuse
+      AND dm.statut <> :annulee
       AND dm.typeDemande = afg.achat.afgApprovAchat.model.util.TypeDemande.FOURNITURE
       AND df.id NOT IN :exclues
 """)
     double sommeQuantiteLignesStock(@Param("codeArticle") String codeArticle,
                                     @Param("refuse") int refuse,
+                                    @Param("annulee") int annulee,
                                     @Param("exclues") Collection<Integer> exclues);
 
     /** Sorties confirmées des lignes comptées par {@link #sommeQuantiteLignesStock}. */
@@ -158,11 +161,13 @@ public interface DemandeFilleRepo extends JpaRepository<DemandeFille,Integer> {
       AND df.typeApprovisionnement = afg.achat.afgApprovAchat.model.demande.DemandeFille.TypeApprovisionnement.STOCK
       AND df.statut <> :refuse
       AND dm.statut <> :refuse
+      AND dm.statut <> :annulee
       AND dm.typeDemande = afg.achat.afgApprovAchat.model.util.TypeDemande.FOURNITURE
       AND df.id NOT IN :exclues
 """)
     double sommeSortiesLignesStock(@Param("codeArticle") String codeArticle,
                                    @Param("refuse") int refuse,
+                                   @Param("annulee") int annulee,
                                    @Param("exclues") Collection<Integer> exclues);
 
     /**

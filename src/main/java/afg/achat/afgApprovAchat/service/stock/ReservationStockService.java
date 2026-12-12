@@ -41,8 +41,10 @@ public class ReservationStockService {
         // NOT IN () est invalide en SQL : liste sentinelle si rien n'est exclu
         Collection<Integer> exclues = lignesExclues == null || lignesExclues.isEmpty()
                 ? List.of(-1) : lignesExclues;
-        double promis = demandeFilleRepo.sommeQuantiteLignesStock(codeArticle, StatutDemande.REFUSE, exclues);
-        double sorti  = demandeFilleRepo.sommeSortiesLignesStock(codeArticle, StatutDemande.REFUSE, exclues);
+        double promis = demandeFilleRepo.sommeQuantiteLignesStock(codeArticle, StatutDemande.REFUSE,
+                StatutDemande.ANNULEE, exclues);
+        double sorti  = demandeFilleRepo.sommeSortiesLignesStock(codeArticle, StatutDemande.REFUSE,
+                StatutDemande.ANNULEE, exclues);
         return Math.max(0, promis - sorti);
     }
 

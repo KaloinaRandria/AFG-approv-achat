@@ -2,6 +2,7 @@ package afg.achat.afgApprovAchat.service.demande;
 
 import afg.achat.afgApprovAchat.model.demande.DemandeMere;
 import afg.achat.afgApprovAchat.model.demande.ValidationDemande;
+import afg.achat.afgApprovAchat.model.util.StatutDemande;
 import afg.achat.afgApprovAchat.model.utilisateur.Utilisateur;
 import afg.achat.afgApprovAchat.repository.demande.ValidationDemandeRepo;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +45,11 @@ public class ValidationDemandeService {
 
     public void logRefus(DemandeMere demande, Utilisateur auteur, String commentaire, int etape) {
         enregistrer(demande, auteur, etape, ValidationDemande.DecisionValidation.REFUSE, commentaire);
+    }
+
+    /** Annulation d'une demande validée : étape propre, pour ne pas fausser les délais du circuit. */
+    public void logAnnulation(DemandeMere demande, Utilisateur auteur, String motif) {
+        enregistrer(demande, auteur, StatutDemande.ANNULEE, ValidationDemande.DecisionValidation.ANNULE, motif);
     }
 
     /** Une seule entrée d'historique pour un lot de pièces jointes ; rien si la liste est vide. */

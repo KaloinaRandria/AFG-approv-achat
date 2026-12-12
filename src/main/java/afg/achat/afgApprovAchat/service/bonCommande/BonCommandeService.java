@@ -70,6 +70,17 @@ public class BonCommandeService {
         return bonCommandeFilleRepo.lignesCommandeesDeLaDemande(demande);
     }
 
+    /**
+     * Numéros des bons de commande non annulés de la demande : bons créés depuis elle (ancien
+     * circuit) ou bons groupés qui contiennent une de ses lignes.
+     */
+    public List<String> getNumerosBonsActifs(DemandeMere demande) {
+        return getBonsCommandeDeLaDemande(demande).stream()
+                .filter(bc -> bc.getStatut() != BonCommandeMere.StatutBonCommande.ANNULE)
+                .map(bc -> bc.getNumero() != null && !bc.getNumero().isBlank() ? bc.getNumero() : bc.getId())
+                .toList();
+    }
+
     /** Critères de la liste des bons de commande ; les champs vides ou {@code null} sont ignorés. */
     public record Recherche(BonCommandeMere.StatutBonCommande statut,
                             boolean aValiderSeulement,

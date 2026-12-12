@@ -62,6 +62,7 @@ public class BonCommandeManuelService {
     private final ResponsableFournisseurService responsableFournisseurService;
     private final ArticleService articleService;
     private final DemandeFilleService demandeFilleService;
+    private final afg.achat.afgApprovAchat.service.demande.DemandeMereService demandeMereService;
     private final BesoinAchatService besoinAchatService;
     private final IdGenerator idGenerator;
     private final DeviseService deviseService;
@@ -508,6 +509,8 @@ public class BonCommandeManuelService {
         if (df == null || df.getDemandeMere() == null) {
             throw new WorkflowException("Ligne " + numero + " : ligne de demande introuvable.");
         }
+        // Une annulation simultanée de la demande attend la fin de l'enregistrement, et inversement
+        demandeMereService.verrouillerEtRelire(df.getDemandeMere());
         if (df.getDemandeMere().getTypeDemande() != TypeDemande.FOURNITURE) {
             throw new WorkflowException("Ligne " + numero + " : la demande " + df.getDemandeMere().getId()
                     + " n'est pas une demande de matériel.");

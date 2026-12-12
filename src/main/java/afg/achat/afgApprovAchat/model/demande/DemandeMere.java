@@ -130,6 +130,17 @@ public class DemandeMere implements DocumentEnDevise {
     @OneToOne(mappedBy = "demande", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private afg.achat.afgApprovAchat.model.paiement.PaiementDirect paiementDirect;
 
+    // ── Annulation après validation (statut ANNULEE) ──
+    @Column(name = "motif_annulation", columnDefinition = "TEXT")
+    String motifAnnulation;
+
+    @ManyToOne
+    @JoinColumn(name = "id_annule_par", referencedColumnName = "id_utilisateur")
+    Utilisateur annulePar;
+
+    @Column(name = "date_annulation")
+    LocalDateTime dateAnnulation;
+
 
     public enum PrioriteDemande {
         P2,

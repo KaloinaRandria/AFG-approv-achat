@@ -59,6 +59,7 @@ public class DashboardService {
         long totalDemandes = 0;
         for (Object[] row : rowsStatut) {
             int st = ((Number) row[0]).intValue();
+            if (st == StatutDemande.ANNULEE) continue; // ni en cours, ni refusée, ni terminée
             long c = ((Number) row[1]).longValue();
             parStatut.put(st, c);
             totalDemandes += c;
@@ -83,6 +84,7 @@ public class DashboardService {
         long prevTotalDemandes = 0;
         for (Object[] row : prevRowsStatut) {
             int st = ((Number) row[0]).intValue();
+            if (st == StatutDemande.ANNULEE) continue; // ni en cours, ni refusée, ni terminée
             long c = ((Number) row[1]).longValue();
             prevParStatut.put(st, c);
             prevTotalDemandes += c;
@@ -157,6 +159,7 @@ public class DashboardService {
             int annee  = ((Number) row[0]).intValue();
             int mois   = ((Number) row[1]).intValue();
             int statut = ((Number) row[2]).intValue();
+            if (statut == StatutDemande.ANNULEE) return;
             long count = ((Number) row[3]).longValue();
             String key = annee + "-" + String.format("%02d", mois);
             parMois.computeIfAbsent(key, k -> new long[3]);

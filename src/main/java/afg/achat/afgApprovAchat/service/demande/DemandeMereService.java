@@ -97,6 +97,8 @@ public class DemandeMereService {
 
     @Transactional
     public boolean transmettreAFinance(DemandeMere demande, Utilisateur transmetteur, String commentaire) {
+        // Une annulation simultanée ne doit pas laisser partir la demande à la Finance
+        verrouillerEtRelire(demande);
         if (!estPaiementDirect(demande)) return false;
         return paiementDirectService.transmettreAFinance(demande, transmetteur, commentaire);
     }

@@ -68,9 +68,10 @@ public final class DemandeMereSpec {
                 predicates.add(cb.equal(root.get("statut"), c.statut()));
             }
 
-            // ── Refusées : masquées tant qu'on ne les demande pas par le filtre Statut ──
+            // ── Refusées et annulées : masquées tant qu'on ne les demande pas par le filtre Statut ──
             if (c.masquerRefusees()) {
                 predicates.add(cb.notEqual(root.get("statut"), StatutDemande.REFUSE));
+                predicates.add(cb.notEqual(root.get("statut"), StatutDemande.ANNULEE));
             }
 
             // ── Brouillons : visibles uniquement par leur créateur ──────────
@@ -200,7 +201,7 @@ public final class DemandeMereSpec {
             public Builder myVisibleIds(List<Integer> v)  { myVisibleIds = v; return this; }
             /** Les brouillons ne sont visibles que par leur créateur (cet utilisateur). */
             public Builder brouillonsDe(Integer v)        { brouillonsDe = v; return this; }
-            /** Écarte les demandes refusées (liste des demandes sans filtre de statut). */
+            /** Écarte les demandes refusées et annulées (liste des demandes sans filtre de statut). */
             public Builder masquerRefusees(boolean v)     { masquerRefusees = v; return this; }
 
             public SearchCriteria build() {

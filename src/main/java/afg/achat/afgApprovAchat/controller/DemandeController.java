@@ -105,6 +105,8 @@ public class DemandeController {
 
     private final WorkflowService workflowService;
 
+    private final afg.achat.afgApprovAchat.service.workflow.AnnulationDemandeService annulationDemandeService;
+
     private final PieceJointeWorkflowService pieceJointeService;
 
     private final afg.achat.afgApprovAchat.service.stock.ReservationStockService reservationStockService;
@@ -604,17 +606,17 @@ public class DemandeController {
         if (isMG) {
             base = List.of(StatutDemande.VALIDATION_N1, StatutDemande.VALIDATION_N2,
                     StatutDemande.VALIDATION_N3, StatutDemande.VALIDATION_N4,
-                    StatutDemande.DECISION_CODEP, StatutDemande.VALIDE, StatutDemande.REFUSE);
+                    StatutDemande.DECISION_CODEP, StatutDemande.VALIDE, StatutDemande.REFUSE, StatutDemande.ANNULEE);
         } else if (isControleur) {
             base = List.of(StatutDemande.VALIDATION_N2, StatutDemande.VALIDATION_N3,
                     StatutDemande.VALIDATION_N4, StatutDemande.DECISION_CODEP,
-                    StatutDemande.VALIDE, StatutDemande.REFUSE);
+                    StatutDemande.VALIDE, StatutDemande.REFUSE, StatutDemande.ANNULEE);
         } else if (isDFC) {
             base = List.of(StatutDemande.VALIDATION_N3, StatutDemande.VALIDATION_N4,
-                    StatutDemande.DECISION_CODEP, StatutDemande.VALIDE, StatutDemande.REFUSE);
+                    StatutDemande.DECISION_CODEP, StatutDemande.VALIDE, StatutDemande.REFUSE, StatutDemande.ANNULEE);
         } else { // isSG
             base = List.of(StatutDemande.VALIDATION_N4, StatutDemande.DECISION_CODEP,
-                    StatutDemande.VALIDE, StatutDemande.REFUSE);
+                    StatutDemande.VALIDE, StatutDemande.REFUSE, StatutDemande.ANNULEE);
         }
 
         if (statutFilter != null) {
@@ -998,6 +1000,11 @@ public class DemandeController {
         model.addAttribute("currentStep", currentStep);
         model.addAttribute("isRefused", demande.getStatut() == StatutDemande.REFUSE);
         model.addAttribute("isValidated", demande.getStatut() == StatutDemande.VALIDE);
+        model.addAttribute("isCancelled", demande.getStatut() == StatutDemande.ANNULEE);
+        // Annulation : le bouton reste visible quand la demande est engagée, pour dire pourquoi c'est impossible
+        boolean peutAnnuler = annulationDemandeService.peutAnnuler(demande, current, auth);
+        model.addAttribute("peutAnnuler", peutAnnuler);
+        model.addAttribute("engagement", peutAnnuler ? annulationDemandeService.engagement(demande).orElse(null) : null);
         model.addAttribute("isCodepWorkflow", isCodepWorkflow);
         model.addAttribute("isValidatedCodep", isValidatedCodep);
         model.addAttribute("histoLabels", histoLabels);
@@ -1119,6 +1126,26 @@ public class DemandeController {
             redirectAttributes.addFlashAttribute("ko", e.getMessage());
         }
         return redirectFiche;
+    }
+
+    /** Les Moyens Généraux (valideur) annulent une demande validée que rien n'engage encore. */
+    @PostMapping("/fiche/{id}/annuler")
+    public String annulerDemande(@PathVariable("id") String id,
+                                 @RequestParam(value = "motif", required = false) String motif,
+                                 RedirectAttributes redirectAttributes) {
+        DemandeMere demande = demandeMereService.getDemandeMereById(id).orElse(null);
+        if (demande == null) {
+            redirectAttributes.addFlashAttribute("ko", "Demande introuvable.");
+            return "redirect:/demande/list";
+        }
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        try {
+            annulationDemandeService.annuler(demande, utilisateurCourant(auth), auth, motif);
+            redirectAttributes.addFlashAttribute("ok", "Demande annulée : le demandeur et les valideurs sont prévenus.");
+        } catch (WorkflowException e) {
+            redirectAttributes.addFlashAttribute("ko", e.getMessage());
+        }
+        return "redirect:/demande/fiche/" + id;
     }
 
     /**

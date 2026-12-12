@@ -233,10 +233,11 @@ public class TableauDeBordService {
                     EtapeWorkflow e = EtapeWorkflow.fromStatut(d.getStatut());
                     String badge = e == EtapeWorkflow.VALIDE ? "bg-success"
                             : e == EtapeWorkflow.REFUSE ? "bg-danger"
-                            : e == EtapeWorkflow.BROUILLON ? "bg-secondary" : "bg-warning text-dark";
+                            : e == EtapeWorkflow.BROUILLON || e == EtapeWorkflow.ANNULEE ? "bg-secondary" : "bg-warning text-dark";
                     String libelle = e == null ? "—"
                             : e == EtapeWorkflow.VALIDE ? "Validée"
-                            : e == EtapeWorkflow.REFUSE ? "Refusée" : e.getLibelleAttente();
+                            : e == EtapeWorkflow.REFUSE ? "Refusée"
+                            : e == EtapeWorkflow.ANNULEE ? "Annulée" : e.getLibelleAttente();
                     return new MaDemande(d.getId(), d.getDateDemande(), d.getMotifEvoque(), libelle, badge);
                 })
                 .toList();

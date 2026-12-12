@@ -407,6 +407,11 @@ public class WorkflowService {
         if (demande.estBrouillon()) {
             throw new WorkflowException("Cette demande est un brouillon : elle n'a pas encore été soumise.");
         }
+        // Une demande terminée ne se décide plus, même par l'admin : après validation, elle s'annule
+        // (AnnulationDemandeService), avec le contrôle des engagements
+        if (EtapeWorkflow.fromStatut(demande.getStatut()).estTerminale()) {
+            throw new WorkflowException("Cette demande est déjà clôturée.");
+        }
         DroitsDecision droits = calculerDroits(demande, current, auth);
         if (!droits.auMoinsUn() && !hasRole(auth, "ROLE_ADMIN")) {
             if (Habilitations.estAuteur(current, demande.getDemandeur())) {
@@ -514,7 +519,7 @@ public class WorkflowService {
     }
 
     /** Exécute l'action après le commit de la transaction courante (ou tout de suite s'il n'y en a pas). */
-    private static void apresCommit(Runnable action) {
+    static void apresCommit(Runnable action) {
         Runnable sansEchec = () -> {
             try {
                 action.run();

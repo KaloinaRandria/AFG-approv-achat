@@ -114,6 +114,8 @@ class ModelesMailTest {
                 new Cas("notificationValidateur", "", props("lienValidation", LIEN)),
                 new Cas("demandeValid", "", props("commentaire", commentaire)),
                 new Cas("refusDemande", "", props("commentaire", commentaire)),
+                new Cas("annulationDemande", "", props("auteur", checker, "motif", "Projet abandonné.",
+                        "dateAnnulation", "12/12/2026 10:00")),
                 new Cas("paiementTransmisFinance", "", props("transmetteur", maker, "montant", "1 250 000 MGA",
                         "dateTransmission", "08/12/2026 10:00", "commentaire", commentaire, "lienFiche", LIEN)),
                 new Cas("paiementEffectue", "", props("payeur", maker, "montant", "1 250 000 MGA",

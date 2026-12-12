@@ -56,6 +56,10 @@
                             </button>
                         </form>
                     </th:block>
+                    <button type="button" class="btn btn-outline-danger" th:if="${peutAnnuler}"
+                            data-bs-toggle="modal" data-bs-target="#annulerDemandeModal">
+                        <i class="fas fa-ban me-1"></i> Annuler la demande
+                    </button>
                     <a class="btn btn-outline-secondary" th:href="@{${returnUrl}}">
                         <i class="fas fa-arrow-left me-1"></i> Retour liste
                     </a>
@@ -125,6 +129,16 @@
                                     Demande refusée
                                 </span>
 
+                                <span class="badge bg-secondary" th:if="${isCancelled}">
+                                    Demande annulée
+                                </span>
+                                <div class="text-muted small mt-1" th:if="${isCancelled}">
+                                    <span th:if="${demande.annulePar != null and demande.dateAnnulation != null}"
+                                          th:text="${'Annulée par ' + demande.annulePar.prenom + ' ' + demande.annulePar.nom
+                                                   + ' le ' + #temporals.format(demande.dateAnnulation, 'dd/MM/yyyy HH:mm')}"></span>
+                                    <div th:text="${'Motif : ' + demande.motifAnnulation}"></div>
+                                </div>
+
                                 <span class="badge bg-secondary" th:if="${estBrouillon}">
                                     Brouillon — pas encore soumise
                                 </span>
@@ -146,7 +160,7 @@
                                       jours=${demande.dateSortie != null
                                               ? T(java.time.temporal.ChronoUnit).DAYS.between(T(java.time.LocalDate).now(), demande.dateSortie.toLocalDate())
                                               : null},
-                                      enCours=${!isRefused
+                                      enCours=${!isRefused and !isCancelled
                                                and demande.etatLivraison?.name() != 'SOLDEE'
                                                and demande.statutTransmissionFinance?.name() != 'PAYEE'}">
 
@@ -1382,18 +1396,18 @@
                                                           th:classappend="${
                                                               (h.decision != null and h.decision.name() == 'REFUSE')
                                                               ? ' bg-danger'
-                                                              : ' bg-success'
+                                                              : (h.decision != null and h.decision.name() == 'ANNULE' ? ' bg-secondary' : ' bg-success')
                                                           }">
                                                         <i class="fas"
                                                            th:classappend="${
                                                                (h.decision != null and h.decision.name() == 'REFUSE')
                                                                ? ' fa-times-circle'
-                                                               : ' fa-check-circle'
+                                                               : (h.decision != null and h.decision.name() == 'ANNULE' ? ' fa-ban' : ' fa-check-circle')
                                                            }"></i>
                                                         <span th:text="${
                                                             (h.decision != null and h.decision.name() == 'REFUSE')
                                                             ? 'REFUSÉE'
-                                                            : 'VALIDÉE'
+                                                            : (h.decision != null and h.decision.name() == 'ANNULE' ? 'ANNULÉE' : 'VALIDÉE')
                                                         }"></span>
                                                     </span>
                                                 </td>
@@ -1681,6 +1695,41 @@
         </div>
     </section>
 </div>
+<!-- Annulation d'une demande validée (Moyens Généraux valideur) -->
+<div class="modal fade" id="annulerDemandeModal" tabindex="-1" aria-labelledby="annulerDemandeModalLabel"
+     aria-hidden="true" th:if="${peutAnnuler}">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" th:action="@{/demande/fiche/{id}/annuler(id=${demande.id})}"
+                  data-chargement="Annulation en cours…">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="annulerDemandeModalLabel">Annuler la demande <span th:text="${demande.id}"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-warning mb-0" th:if="${engagement != null}">
+                        <strong>Annulation impossible.</strong>
+                        <span th:text="${engagement}"></span>
+                    </div>
+                    <th:block th:if="${engagement == null}">
+                        <p class="small text-muted">
+                            Le stock réservé sera libéré et la demande ne pourra plus être commandée, sortie ni payée.
+                            Le demandeur et les valideurs seront prévenus par mail. Cette annulation est définitive :
+                            si le besoin revient, il faudra une nouvelle demande.
+                        </p>
+                        <label for="motifAnnulationDemande" class="form-label fw-bold required-field">Motif de l'annulation</label>
+                        <textarea class="form-control" id="motifAnnulationDemande" name="motif" rows="3" required></textarea>
+                    </th:block>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+                    <button type="submit" class="btn btn-danger" th:if="${engagement == null}">Annuler la demande</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="previewPjModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-fullscreen-lg-down">
         <div class="modal-content rounded-4">

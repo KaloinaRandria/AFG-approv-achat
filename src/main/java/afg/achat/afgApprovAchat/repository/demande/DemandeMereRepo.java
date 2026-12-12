@@ -98,7 +98,7 @@ public interface DemandeMereRepo
     List<Object[]> delaiLivraison(@Param("du") LocalDateTime du, @Param("au") LocalDateTime au);
 
     /**
-     * Dépenses par service du demandeur sur la période (hors brouillons et refus) : nombre de
+     * Dépenses par service du demandeur sur la période (hors brouillons, refus et annulations) : nombre de
      * demandes, montant en ariary des demandes validées, puis de celles encore dans le circuit.
      */
     @Query("""
@@ -108,7 +108,7 @@ public interface DemandeMereRepo
             SUM(CASE WHEN dm.statut <> 15 THEN COALESCE(dm.totalEstimeAriary, dm.totalPrixAriary, 0.0) ELSE 0.0 END))
         FROM DemandeMere dm LEFT JOIN dm.demandeur u LEFT JOIN u.service s
         WHERE dm.dateDemande >= :from AND dm.dateDemande <= :to
-          AND dm.statut <> 2 AND dm.statut <> -1
+          AND dm.statut <> 2 AND dm.statut <> -1 AND dm.statut <> -2
         GROUP BY s.acronyme
         """)
     List<ServiceDemandeDTO> depensesParServiceAll(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
@@ -121,7 +121,7 @@ public interface DemandeMereRepo
         FROM DemandeMere dm LEFT JOIN dm.demandeur u LEFT JOIN u.service s
         WHERE u.id IN :ids
           AND dm.dateDemande >= :from AND dm.dateDemande <= :to
-          AND dm.statut <> 2 AND dm.statut <> -1
+          AND dm.statut <> 2 AND dm.statut <> -1 AND dm.statut <> -2
         GROUP BY s.acronyme
         """)
     List<ServiceDemandeDTO> depensesParServiceByDemandeurIds(@Param("ids") List<Integer> ids,
@@ -268,6 +268,7 @@ public interface DemandeMereRepo
         FROM validation_demande
     ) prev ON v.id_validation_demande = prev.id_validation_demande
     WHERE v.id_validateur = :validateurId
+      AND v.decision IS DISTINCT FROM 'ANNULE'
       AND dm.date_demande >= :from AND dm.date_demande <= :to
         AND dm.statut <> 2
     GROUP BY dm.priorite

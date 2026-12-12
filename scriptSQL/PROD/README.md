@@ -38,6 +38,7 @@ copie de la base RH).
 | 20 | `20_paiement_direct_taux_finance.sql` | `paiement_direct` : devise, montant payé, taux en ariary saisi par la Finance au paiement, date du taux, montant payé en ariary. **Avant** de déployer la version d'achat qui mappe les colonnes | **non** | **non** |
 | 21 | `21_devise_cours_propose.sql` | `devise` : cours proposé chaque jour, en attente de validation par la Finance (valeur, date, source) ; devise possible sans cours. Contrôle : documents en devise sans vrai taux. **Avant** de déployer la version d'achat qui mappe les colonnes | **non** | **non** |
 | 22 | `22_parametre_application.sql` | `parametre_application` : paramètres modifiables par l'ADMIN (écran Paramètres des documents) ; valeur initiale du pied de page des documents (`PIED_DE_PAGE_DOCUMENT`). **Avant** de déployer la version d'achat qui mappe la table | **non** | **non** |
+| 24 | `24_annulation_demande.sql` | Annulation d'une demande validée : `demande_mere.motif_annulation`, `id_annule_par`, `date_annulation` ; valeur `ANNULE` dans `validation_demande.decision`. **Avant** de déployer la version d'achat qui mappe les colonnes | **non** | **non** |
 
 Après ces scripts, en PROD seulement : premiers rôles de l'appli process,
 `AFG-process/scriptSQL/PROD/` (voir son README).

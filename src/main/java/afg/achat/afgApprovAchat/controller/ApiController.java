@@ -135,7 +135,8 @@ public class ApiController {
                 StatutDemande.VALIDATION_N4, "EN_VALIDATION",
                 StatutDemande.DECISION_CODEP, "EN_VALIDATION",
                 StatutDemande.VALIDE, "VALIDE",
-                StatutDemande.REFUSE, "REFUSE"
+                StatutDemande.REFUSE, "REFUSE",
+                StatutDemande.ANNULEE, "ANNULEE"
         );
         dto.setStatutDemande(statutLabels.getOrDefault(demandeMere.getStatut(), "INCONNU"));
 

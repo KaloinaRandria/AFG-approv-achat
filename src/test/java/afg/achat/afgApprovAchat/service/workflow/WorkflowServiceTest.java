@@ -526,6 +526,15 @@ class WorkflowServiceTest {
     }
 
     @Test
+    void lAdminNeRejettePasUneDemandeTerminee() {
+        for (int statut : new int[]{StatutDemande.VALIDE, StatutDemande.REFUSE, StatutDemande.ANNULEE}) {
+            demande.setStatut(statut);
+            assertThrows(WorkflowException.class, () -> service.rejeter(demande, current, auth("ROLE_ADMIN"), cmd()));
+        }
+        verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
+    }
+
+    @Test
     void envoiAuCodepRefuseSiUnAutreMgADejaValide() {
         demande.setStatut(StatutDemande.VALIDATION_N1);
         autreValideurPasseA(StatutDemande.VALIDATION_N2);

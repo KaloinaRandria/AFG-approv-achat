@@ -267,8 +267,8 @@ public class ApprovisionnementLigneService {
                 .orElseThrow(() -> new IllegalArgumentException("Ligne introuvable."));
         DemandeMere demande = ligne.getDemandeMere();
         if (ligne.getStatut() == StatutDemande.REFUSE || demande == null
-                || demande.getStatut() == StatutDemande.REFUSE) {
-            throw new IllegalArgumentException("Ligne ou demande refusée : rien à modifier.");
+                || demande.getStatut() == StatutDemande.REFUSE || demande.getStatut() == StatutDemande.ANNULEE) {
+            throw new IllegalArgumentException("Ligne refusée, ou demande refusée ou annulée : rien à modifier.");
         }
         return ligne;
     }

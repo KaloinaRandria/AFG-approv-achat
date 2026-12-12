@@ -70,6 +70,7 @@ class BonSortieServiceTest {
         var idGenerator = mock(IdGenerator.class);
         when(idGenerator.generateId(any(), any())).thenReturn("DM1");
         demande.setId(idGenerator);
+        demande.setStatut(afg.achat.afgApprovAchat.model.util.StatutDemande.VALIDE);
 
         // Les bons et leurs lignes sont « enregistrés » dans des listes en mémoire
         when(bsMereRepo.save(any())).thenAnswer(i -> {
@@ -91,6 +92,18 @@ class BonSortieServiceTest {
                 .thenAnswer(i -> lotStockService.getStockDisponible(i.getArgument(0)));
         // Vraie répartition (lignes STOCK d'abord), appuyée sur le stockLibre simulé ci-dessus
         when(reservationStockService.repartirStockLibre(any(), any())).thenCallRealMethod();
+    }
+
+    @Test
+    void pasDeSortieSiLaDemandeVientDEtreAnnulee() {
+        ligne(10, "ART1", 3, 5);
+        doAnswer(i -> {
+            demande.setStatut(afg.achat.afgApprovAchat.model.util.StatutDemande.ANNULEE);
+            return null;
+        }).when(demandeMereService).verrouillerEtRelire(demande);
+        assertThrows(IllegalStateException.class,
+                () -> service.creerEtConfirmer(demande, mg, null, Map.of(10, 3.0), TOUS));
+        verify(bsMereRepo, never()).save(any());
     }
 
     @Test
