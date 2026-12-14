@@ -28,7 +28,7 @@
             </a>
         </div>
         <p class="text-muted mb-0" th:if="${vueATraiter}">
-            Missions qui attendent une action de votre part : validation (DRH, contrôle de gestion, S.G.), paiement (Finance), décompte de retour (RH).
+            Missions qui attendent une action de votre part : validation (DRH, contrôle de gestion, S.G. ou D.G. pour les missions du S.G.), paiement (Finance), décompte de retour (RH).
         </p>
         <p class="text-muted mb-0" th:unless="${vueToutes or vueATraiter}">
             Missions dont vous êtes le missionnaire ou que vous avez saisies.
@@ -72,12 +72,14 @@
                         <th class="text-center">Jours</th>
                         <th class="text-end">Per diem</th>
                         <th class="text-center">Statut</th>
-                        <th></th>
                     </tr>
                     </thead>
                     <tbody>
                     <tr th:each="m : ${missions.content}">
-                        <td th:text="${m.id}"></td>
+                        <td class="text-nowrap">
+                            <a class="fw-semibold" th:href="@{/mission/{id}(id=${m.id})}" th:text="${m.id}"
+                               title="Ouvrir la fiche de la mission"></a>
+                        </td>
                         <td>
                             <div class="fw-semibold" th:text="${m.missionnaire.nom + ' ' + (m.missionnaire.prenom != null ? m.missionnaire.prenom : '')}"></div>
                             <div class="small text-muted" th:if="${m.saisiPar.id != m.missionnaire.id}"
@@ -101,11 +103,6 @@
                             </span>
                             <div class="small text-primary mt-1" th:if="${vueATraiter and m.statut.actionAttendue != null}" th:text="${m.statut.actionAttendue}"></div>
                             <div class="small text-primary mt-1" th:if="${vueATraiter and m.statut.name() == 'ANNULEE'}">Reversement à enregistrer</div>
-                        </td>
-                        <td class="text-end">
-                            <a class="btn btn-sm btn-outline-primary" th:href="@{/mission/{id}(id=${m.id})}" title="Ouvrir">
-                                <i class="fas fa-eye"></i>
-                            </a>
                         </td>
                     </tr>
                     </tbody>

@@ -81,7 +81,7 @@ class FriseMissionTest {
 
     private static Mission mission(EtapeMission statut) {
         Mission m = new Mission();
-        m.setId(7);
+        m.setId("MS00000007");
         m.setStatut(statut);
         return m;
     }

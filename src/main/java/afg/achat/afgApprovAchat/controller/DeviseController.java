@@ -145,16 +145,16 @@ public class DeviseController {
         return "redirect:/devise/devise-pages";
     }
 
-    /** Relance la récupération du matin ; les cours lus restent à valider. */
+    /** Relance la mise à jour automatique du matin : les cours lus deviennent officiels. */
     @PreAuthorize("hasAnyRole('ADMIN','FINANCE')")
     @PostMapping("/proposer-cours")
     public String proposerCours(RedirectAttributes redirectAttributes) {
         try {
             PropositionCoursService.Resultat r = propositionCoursService.proposer();
-            StringBuilder message = new StringBuilder(r.proposees().isEmpty()
-                    ? "Aucun nouveau cours à valider." : "Cours à valider : " + String.join(", ", r.proposees()) + ".");
-            if (!r.dejaValidees().isEmpty()) {
-                message.append(" Déjà validés aujourd'hui : ").append(String.join(", ", r.dejaValidees())).append(".");
+            StringBuilder message = new StringBuilder(r.misesAJour().isEmpty()
+                    ? "Aucun cours mis à jour." : "Cours mis à jour : " + String.join(", ", r.misesAJour()) + ".");
+            if (!r.dejaAJour().isEmpty()) {
+                message.append(" Déjà mis à jour aujourd'hui : ").append(String.join(", ", r.dejaAJour())).append(".");
             }
             if (!r.nonPubliees().isEmpty()) {
                 message.append(" À saisir (non publiés par la source) : ").append(String.join(", ", r.nonPubliees())).append(".");

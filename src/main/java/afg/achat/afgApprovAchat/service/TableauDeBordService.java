@@ -487,7 +487,7 @@ public class TableauDeBordService {
         return switch (etape) {
             case VALIDATION_DRH -> "Ordres de mission en attente du DRH";
             case VALIDATION_CG -> "Ordres de mission en attente du contrôle de gestion";
-            case VALIDATION_SG -> "Ordres de mission en attente du S.G.";
+            case VALIDATION_SG -> "Ordres de mission en attente du S.G. (du D.G. pour les missions du S.G.)";
             case ANNULEE -> "Missions annulées après paiement de l'avance";
             default -> etape.getLibelle();
         };

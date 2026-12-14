@@ -73,7 +73,7 @@
                 <div th:replace="~{fragment/circuit :: frise(${frise})}"></div>
                 <div th:if="${m.statut.attendUneAction()}" class="small text-muted mt-3">
                     <i class="fas fa-hourglass-half me-1"></i>
-                    <span th:text="'En attente : ' + ${m.statut.actionAttendue} + ' (' + ${m.statut.valideur} + ')'"></span>
+                    <span th:text="'En attente : ' + ${m.statut.actionAttendue} + ' (' + ${m.valideur()} + ')'"></span>
                 </div>
             </div>
         </div>
@@ -85,7 +85,7 @@
             <div class="card-header">
                 <h5 class="mb-0">
                     <i class="fas fa-gavel me-2"></i>
-                    <span th:text="'Décision — ' + ${m.statut.valideur}"></span>
+                    <span th:text="'Décision — ' + ${m.valideur()}"></span>
                 </h5>
             </div>
             <div class="card-body">
@@ -365,7 +365,7 @@
                         <li th:each="v : ${historique}" class="border-top pt-2 mt-2">
                             <i class="fas me-1" th:classappend="${v.decision.icone + ' ' + v.decision.couleur}"></i>
                             <strong th:text="${v.decision.libelle}"></strong>
-                            <span class="text-muted" th:if="${v.etape.valideur != null}" th:text="'(' + ${v.etape.valideur} + ')'"></span>
+                            <span class="text-muted" th:if="${m.valideurDe(v.etape) != null}" th:text="'(' + ${m.valideurDe(v.etape)} + ')'"></span>
                             <div class="text-muted">
                                 <span th:text="${v.acteur.nom + ' ' + (v.acteur.prenom != null ? v.acteur.prenom : '')}"></span>,
                                 <span th:text="${#temporals.format(v.dateDecision, 'dd/MM/yyyy HH:mm')}"></span>

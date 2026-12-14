@@ -78,7 +78,7 @@ class MissionReglementServiceTest {
         mga.setAcronyme("MGA");
 
         mission = new Mission();
-        mission.setId(7);
+        mission.setId("MS00000007");
         mission.setMissionnaire(missionnaire);
         mission.setSaisiPar(gestionnaireRh);
         mission.setNumeroOm("001/26");
@@ -93,9 +93,9 @@ class MissionReglementServiceTest {
         mission.setDevise(mga);
         mission.setStatut(EtapeMission.EMISE);
 
-        when(missionRepo.findById(7)).thenReturn(Optional.of(mission));
+        when(missionRepo.findById("MS00000007")).thenReturn(Optional.of(mission));
         when(missionRepo.save(any())).thenAnswer(i -> i.getArgument(0));
-        when(verrouMission.verrouiller(anyInt(), any())).thenAnswer(i -> missionRepo.findById(i.getArgument(0)).orElseThrow());
+        when(verrouMission.verrouiller(anyString(), any())).thenAnswer(i -> missionRepo.findById(i.getArgument(0)).orElseThrow());
         when(validationRepo.save(any())).thenAnswer(i -> i.getArgument(0));
         when(paiementRepo.save(any())).thenAnswer(i -> {
             PaiementMission p = i.getArgument(0);
@@ -103,8 +103,8 @@ class MissionReglementServiceTest {
             return p;
         });
         when(paiementRepo.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
-        when(paiementRepo.deLaMission(7)).thenAnswer(i -> List.copyOf(paiements));
-        when(paiementRepo.enAttente(7)).thenAnswer(i -> paiements.stream().filter(PaiementMission::estARegler).findFirst());
+        when(paiementRepo.deLaMission("MS00000007")).thenAnswer(i -> List.copyOf(paiements));
+        when(paiementRepo.enAttente("MS00000007")).thenAnswer(i -> paiements.stream().filter(PaiementMission::estARegler).findFirst());
     }
 
     // ── Actions simultanées ──────────────────────────────────────────────────
@@ -112,17 +112,17 @@ class MissionReglementServiceTest {
     @Test
     void chaqueActionVerrouilleLaMissionALEtapeVue() {
         EtapeMission vue = EtapeMission.EMISE;
-        when(verrouMission.verrouiller(7, vue)).thenThrow(new IllegalArgumentException("déjà traitée"));
+        when(verrouMission.verrouiller("MS00000007", vue)).thenThrow(new IllegalArgumentException("déjà traitée"));
 
         assertThrows(IllegalArgumentException.class,
-                () -> service.regler(7, vue, financier, financeAuth, ModeReglement.VIREMENT, null, null, null));
+                () -> service.regler("MS00000007", vue, financier, financeAuth, ModeReglement.VIREMENT, null, null, null));
         assertThrows(IllegalArgumentException.class,
-                () -> service.saisirDecompte(7, vue, gestionnaireRh, rhMakerAuth, DEPART, RETOUR, null));
-        assertThrows(IllegalArgumentException.class, () -> service.validerDecompte(7, vue, drh, drhAuth, null));
-        assertThrows(IllegalArgumentException.class, () -> service.renvoyerDecompte(7, vue, drh, drhAuth, "À revoir"));
-        assertThrows(IllegalArgumentException.class, () -> service.annuler(7, vue, gestionnaireRh, rhMakerAuth, "Reportée"));
+                () -> service.saisirDecompte("MS00000007", vue, gestionnaireRh, rhMakerAuth, DEPART, RETOUR, null));
+        assertThrows(IllegalArgumentException.class, () -> service.validerDecompte("MS00000007", vue, drh, drhAuth, null));
+        assertThrows(IllegalArgumentException.class, () -> service.renvoyerDecompte("MS00000007", vue, drh, drhAuth, "À revoir"));
+        assertThrows(IllegalArgumentException.class, () -> service.annuler("MS00000007", vue, gestionnaireRh, rhMakerAuth, "Reportée"));
 
-        verify(verrouMission, times(5)).verrouiller(7, vue);
+        verify(verrouMission, times(5)).verrouiller("MS00000007", vue);
         verify(missionRepo, never()).save(any());
         verifyNoInteractions(paiementRepo, validationRepo, notificationService);
     }
@@ -142,7 +142,7 @@ class MissionReglementServiceTest {
     void laFinancePaieLAvanceEtLaMissionPasseAPayee() {
         service.creerAvance(mission);
 
-        service.regler(7, null, financier, financeAuth, ModeReglement.VIREMENT, " VIR-123 ", AUJOURDHUI, null);
+        service.regler("MS00000007", null, financier, financeAuth, ModeReglement.VIREMENT, " VIR-123 ", AUJOURDHUI, null);
 
         PaiementMission avance = paiements.get(0);
         assertEquals(PaiementMission.Statut.REGLE, avance.getStatut());
@@ -157,13 +157,13 @@ class MissionReglementServiceTest {
     void reglementReserveALaFinanceAvecUnModeEtSansDateFuture() {
         service.creerAvance(mission);
         assertThrows(AccessDeniedException.class,
-                () -> service.regler(7, null, gestionnaireRh, rhMakerAuth, ModeReglement.VIREMENT, null, null, null));
+                () -> service.regler("MS00000007", null, gestionnaireRh, rhMakerAuth, ModeReglement.VIREMENT, null, null, null));
         assertThrows(AccessDeniedException.class,
-                () -> service.regler(7, null, financier, financeConsultAuth, ModeReglement.VIREMENT, null, null, null));
+                () -> service.regler("MS00000007", null, financier, financeConsultAuth, ModeReglement.VIREMENT, null, null, null));
         assertThrows(IllegalArgumentException.class,
-                () -> service.regler(7, null, financier, financeAuth, null, null, null, null));
+                () -> service.regler("MS00000007", null, financier, financeAuth, null, null, null, null));
         assertThrows(IllegalArgumentException.class,
-                () -> service.regler(7, null, financier, financeAuth, ModeReglement.ESPECES, null, AUJOURDHUI.plusDays(1), null));
+                () -> service.regler("MS00000007", null, financier, financeAuth, ModeReglement.ESPECES, null, AUJOURDHUI.plusDays(1), null));
         assertEquals(EtapeMission.EMISE, mission.getStatut());
     }
 
@@ -173,7 +173,7 @@ class MissionReglementServiceTest {
         mission.setMissionnaire(financier);
         assertFalse(MissionReglementService.peutRegler(mission, financier, financeAuth));
         assertThrows(AccessDeniedException.class,
-                () -> service.regler(7, null, financier, financeAuth, ModeReglement.VIREMENT, null, null, null));
+                () -> service.regler("MS00000007", null, financier, financeAuth, ModeReglement.VIREMENT, null, null, null));
     }
 
     // ── Décompte de retour ───────────────────────────────────────────────────
@@ -182,7 +182,7 @@ class MissionReglementServiceTest {
     void decompteConformeClotureLaMission() {
         avancePayee();
 
-        service.saisirDecompte(7, null, gestionnaireRh, rhMakerAuth, DEPART, RETOUR, null);
+        service.saisirDecompte("MS00000007", null, gestionnaireRh, rhMakerAuth, DEPART, RETOUR, null);
 
         assertEquals(EtapeMission.CLOTUREE, mission.getStatut());
         assertEquals(3, mission.getNbJoursReels());
@@ -195,19 +195,19 @@ class MissionReglementServiceTest {
     void missionProlongeeComplementApresValidationDuDrhPuisReglementFinance() {
         avancePayee();
 
-        service.saisirDecompte(7, null, gestionnaireRh, rhMakerAuth, DEPART, RETOUR.plusDays(1), "Prolongation d'un jour");
+        service.saisirDecompte("MS00000007", null, gestionnaireRh, rhMakerAuth, DEPART, RETOUR.plusDays(1), "Prolongation d'un jour");
         assertEquals(EtapeMission.REGULARISATION_DRH, mission.getStatut());
         assertEquals(new BigDecimal("600000.00"), mission.getMontantReel());
         assertEquals(new BigDecimal("150000.00"), mission.ecartRegularisation());
         verify(notificationService).aValider(mission);
 
-        service.validerDecompte(7, null, drh, drhAuth, null);
+        service.validerDecompte("MS00000007", null, drh, drhAuth, null);
         assertEquals(EtapeMission.SOLDE_A_REGLER, mission.getStatut());
         PaiementMission complement = paiements.get(1);
         assertEquals(Type.COMPLEMENT, complement.getType());
         assertEquals(new BigDecimal("150000.00"), complement.getMontant());
 
-        service.regler(7, null, financier, financeAuth, ModeReglement.ESPECES, null, AUJOURDHUI, null);
+        service.regler("MS00000007", null, financier, financeAuth, ModeReglement.ESPECES, null, AUJOURDHUI, null);
         assertEquals(EtapeMission.CLOTUREE, mission.getStatut());
     }
 
@@ -216,8 +216,8 @@ class MissionReglementServiceTest {
         avancePayee();
         LocalDate retourAnticipe = DEPART.plusDays(1);   // 2 jours au lieu de 3
 
-        service.saisirDecompte(7, null, gestionnaireRh, rhMakerAuth, DEPART, retourAnticipe, "Retour anticipé");
-        service.validerDecompte(7, null, drh, drhAuth, null);
+        service.saisirDecompte("MS00000007", null, gestionnaireRh, rhMakerAuth, DEPART, retourAnticipe, "Retour anticipé");
+        service.validerDecompte("MS00000007", null, drh, drhAuth, null);
 
         PaiementMission reversement = paiements.get(1);
         assertEquals(Type.REVERSEMENT, reversement.getType());
@@ -229,7 +229,7 @@ class MissionReglementServiceTest {
     void unEcartSansExplicationEstRefuse() {
         avancePayee();
         assertThrows(IllegalArgumentException.class,
-                () -> service.saisirDecompte(7, null, gestionnaireRh, rhMakerAuth, DEPART, RETOUR.plusDays(1), "  "));
+                () -> service.saisirDecompte("MS00000007", null, gestionnaireRh, rhMakerAuth, DEPART, RETOUR.plusDays(1), "  "));
         assertEquals(EtapeMission.PAYEE, mission.getStatut());
     }
 
@@ -239,27 +239,27 @@ class MissionReglementServiceTest {
         mission.setDateDepartAller(AUJOURDHUI.plusDays(2));
         assertFalse(MissionReglementService.peutRegulariser(mission, gestionnaireRh, rhMakerAuth, AUJOURDHUI));
         assertThrows(IllegalArgumentException.class,
-                () -> service.saisirDecompte(7, null, gestionnaireRh, rhMakerAuth, DEPART, RETOUR, null));
+                () -> service.saisirDecompte("MS00000007", null, gestionnaireRh, rhMakerAuth, DEPART, RETOUR, null));
 
         mission.setDateDepartAller(DEPART);
         assertThrows(IllegalArgumentException.class,
-                () -> service.saisirDecompte(7, null, gestionnaireRh, rhMakerAuth, DEPART, AUJOURDHUI.plusDays(1), "x"));
+                () -> service.saisirDecompte("MS00000007", null, gestionnaireRh, rhMakerAuth, DEPART, AUJOURDHUI.plusDays(1), "x"));
     }
 
     @Test
     void seulUnRhMakerSaisitLeDecompte() {
         avancePayee();
         assertThrows(AccessDeniedException.class,
-                () -> service.saisirDecompte(7, null, drh, drhAuth, DEPART, RETOUR, null));
+                () -> service.saisirDecompte("MS00000007", null, drh, drhAuth, DEPART, RETOUR, null));
     }
 
     @Test
     void leDrhRenvoieLeDecompteAuRhMaker() {
         avancePayee();
-        service.saisirDecompte(7, null, gestionnaireRh, rhMakerAuth, DEPART, RETOUR.plusDays(1), "Prolongation");
+        service.saisirDecompte("MS00000007", null, gestionnaireRh, rhMakerAuth, DEPART, RETOUR.plusDays(1), "Prolongation");
 
-        assertThrows(IllegalArgumentException.class, () -> service.renvoyerDecompte(7, null, drh, drhAuth, null));
-        service.renvoyerDecompte(7, null, drh, drhAuth, "Joindre l'attestation de présence");
+        assertThrows(IllegalArgumentException.class, () -> service.renvoyerDecompte("MS00000007", null, drh, drhAuth, null));
+        service.renvoyerDecompte("MS00000007", null, drh, drhAuth, "Joindre l'attestation de présence");
 
         assertEquals(EtapeMission.PAYEE, mission.getStatut());
         verify(notificationService).decision(eq(mission), argThat(v -> v.getDecision() == Decision.RENVOI));
@@ -268,11 +268,11 @@ class MissionReglementServiceTest {
     @Test
     void leDrhNeValidePasUnDecomptequIlASaisiNiSaPropreMission() {
         avancePayee();
-        service.saisirDecompte(7, null, gestionnaireRh, rhMakerAuth, DEPART, RETOUR.plusDays(1), "Prolongation");
+        service.saisirDecompte("MS00000007", null, gestionnaireRh, rhMakerAuth, DEPART, RETOUR.plusDays(1), "Prolongation");
 
         mission.setRegularisePar(drh);
         assertFalse(MissionReglementService.peutValiderDecompte(mission, drh, drhAuth));
-        assertThrows(AccessDeniedException.class, () -> service.validerDecompte(7, null, drh, drhAuth, null));
+        assertThrows(AccessDeniedException.class, () -> service.validerDecompte("MS00000007", null, drh, drhAuth, null));
 
         mission.setRegularisePar(gestionnaireRh);
         mission.setMissionnaire(drh);
@@ -286,7 +286,7 @@ class MissionReglementServiceTest {
     void annulationAvantPaiementAnnuleLAvance() {
         service.creerAvance(mission);
 
-        service.annuler(7, null, gestionnaireRh, rhMakerAuth, "Mission reportée");
+        service.annuler("MS00000007", null, gestionnaireRh, rhMakerAuth, "Mission reportée");
 
         assertEquals(EtapeMission.ANNULEE, mission.getStatut());
         assertEquals("Mission reportée", mission.getMotifAnnulation());
@@ -301,7 +301,7 @@ class MissionReglementServiceTest {
     void annulationApresPaiementCreeUnReversementQueLaFinanceEnregistre() {
         avancePayee();
 
-        service.annuler(7, null, gestionnaireRh, rhMakerAuth, "Mission annulée par la direction");
+        service.annuler("MS00000007", null, gestionnaireRh, rhMakerAuth, "Mission annulée par la direction");
 
         assertEquals(EtapeMission.ANNULEE, mission.getStatut());
         PaiementMission reversement = paiements.get(1);
@@ -310,7 +310,7 @@ class MissionReglementServiceTest {
         verify(notificationService).reversementARegler(mission);
 
         assertTrue(MissionReglementService.peutRegler(mission, financier, financeAuth));
-        service.regler(7, null, financier, financeAuth, ModeReglement.VIREMENT, "REMB-1", AUJOURDHUI, null);
+        service.regler("MS00000007", null, financier, financeAuth, ModeReglement.VIREMENT, "REMB-1", AUJOURDHUI, null);
         assertEquals(PaiementMission.Statut.REGLE, reversement.getStatut());
         assertEquals(EtapeMission.ANNULEE, mission.getStatut());
     }
@@ -318,11 +318,11 @@ class MissionReglementServiceTest {
     @Test
     void annulationAvecMotifParUnRhMakerAvantLeDecompte() {
         service.creerAvance(mission);
-        assertThrows(IllegalArgumentException.class, () -> service.annuler(7, null, gestionnaireRh, rhMakerAuth, " "));
-        assertThrows(AccessDeniedException.class, () -> service.annuler(7, null, drh, drhAuth, "x"));
+        assertThrows(IllegalArgumentException.class, () -> service.annuler("MS00000007", null, gestionnaireRh, rhMakerAuth, " "));
+        assertThrows(AccessDeniedException.class, () -> service.annuler("MS00000007", null, drh, drhAuth, "x"));
 
         mission.setStatut(EtapeMission.REGULARISATION_DRH);
-        assertThrows(IllegalArgumentException.class, () -> service.annuler(7, null, gestionnaireRh, rhMakerAuth, "x"));
+        assertThrows(IllegalArgumentException.class, () -> service.annuler("MS00000007", null, gestionnaireRh, rhMakerAuth, "x"));
     }
 
     // ── Outils ───────────────────────────────────────────────────────────────
@@ -330,7 +330,7 @@ class MissionReglementServiceTest {
     /** Avance créée puis payée par la Finance : mission PAYEE. */
     private void avancePayee() {
         service.creerAvance(mission);
-        service.regler(7, null, financier, financeAuth, ModeReglement.VIREMENT, "VIR-1", AUJOURDHUI, null);
+        service.regler("MS00000007", null, financier, financeAuth, ModeReglement.VIREMENT, "VIR-1", AUJOURDHUI, null);
         clearInvocations(notificationService);
     }
 

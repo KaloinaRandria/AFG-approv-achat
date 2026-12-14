@@ -52,6 +52,7 @@ class MissionServiceTest {
     @Mock afg.achat.afgApprovAchat.repository.perdiem.ValidationMissionRepo validationRepo;
     @Mock MissionNotificationService notificationService;
     @Mock VerrouMission verrouMission;
+    @Mock afg.achat.afgApprovAchat.service.util.IdGenerator idGenerator;
 
     @InjectMocks MissionService service;
 
@@ -77,6 +78,7 @@ class MissionServiceTest {
 
     @BeforeEach
     void setUp() {
+        when(idGenerator.generateId(Mission.PREFIXE_ID, Mission.SEQUENCE_ID)).thenReturn("MS00000001");
         collaborateur = utilisateur(1, poste(100, "Chef de service Logistique   "));
         collegue = utilisateur(2, poste(200, "Agent"));
         gestionnaireRh = utilisateur(3, poste(300, "Gestionnaire RH"));
@@ -102,7 +104,7 @@ class MissionServiceTest {
         when(baremeService.tauxApplicable(eq(6), eq(1), any())).thenReturn(Optional.of(taux150000));
         when(missionRepo.findChevauchements(anyInt(), any(), any(), any(), any())).thenReturn(List.of());
         when(missionRepo.save(any())).thenAnswer(i -> i.getArgument(0));
-        when(verrouMission.verrouiller(anyInt(), any())).thenAnswer(i -> missionRepo.findById(i.getArgument(0)).orElseThrow());
+        when(verrouMission.verrouiller(anyString(), any())).thenAnswer(i -> missionRepo.findById(i.getArgument(0)).orElseThrow());
     }
 
     // ── Droit de saisie : RH MAKER seulement ─────────────────────────────────
@@ -145,6 +147,7 @@ class MissionServiceTest {
     void leRhMakerSaisitUneMissionCalculeeCommeLOrdre093_26() {
         Mission m = service.enregistrerBrouillon(null, saisie(1, null), gestionnaireRh, rhMakerAuth);
 
+        assertEquals("MS00000001", m.getId());
         assertEquals(EtapeMission.BROUILLON, m.getStatut());
         assertSame(collaborateur, m.getMissionnaire());
         assertSame(gestionnaireRh, m.getSaisiPar());
@@ -212,7 +215,7 @@ class MissionServiceTest {
     @Test
     void chevauchementRefuse() {
         Mission autre = mission(9, collaborateur, EtapeMission.VALIDATION_DRH);
-        when(missionRepo.findChevauchements(eq(1), isNull(), eq(DEPART), eq(RETOUR), any())).thenReturn(List.of(autre));
+        when(missionRepo.findChevauchements(eq(1), eq("MS00000001"), eq(DEPART), eq(RETOUR), any())).thenReturn(List.of(autre));
 
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> service.enregistrerBrouillon(null, saisie(1, null), gestionnaireRh, rhMakerAuth));
@@ -222,7 +225,7 @@ class MissionServiceTest {
     @Test
     void leChevauchementIgnoreLesMissionsRefuseesEtAnnulees() {
         service.enregistrerBrouillon(null, saisie(1, null), gestionnaireRh, rhMakerAuth);
-        verify(missionRepo).findChevauchements(eq(1), isNull(), eq(DEPART), eq(RETOUR),
+        verify(missionRepo).findChevauchements(eq(1), eq("MS00000001"), eq(DEPART), eq(RETOUR),
                 argThat(exclus -> exclus.contains(EtapeMission.REFUSEE) && exclus.contains(EtapeMission.ANNULEE)
                         && !exclus.contains(EtapeMission.VALIDATION_DRH)));
     }
@@ -238,15 +241,15 @@ class MissionServiceTest {
     @Test
     void unNouveauTauxNeChangePasUneMissionSoumise() {
         Mission m = brouillon();
-        when(missionRepo.findById(7)).thenReturn(Optional.of(m));
-        service.soumettre(7, gestionnaireRh, rhMakerAuth);
+        when(missionRepo.findById("MS00000007")).thenReturn(Optional.of(m));
+        service.soumettre("MS00000007", gestionnaireRh, rhMakerAuth);
         assertEquals(new BigDecimal("450000.00"), m.getMontantPerDiem());
 
         // Revalorisation validée ensuite : la mission soumise n'est plus recalculée
         when(baremeService.tauxApplicable(eq(6), eq(1), any()))
                 .thenReturn(Optional.of(bareme(51, cadreMoyen, new BigDecimal("200000.00"))));
         assertThrows(IllegalArgumentException.class,
-                () -> service.enregistrerBrouillon(7, saisie(1, null), gestionnaireRh, rhMakerAuth));
+                () -> service.enregistrerBrouillon("MS00000007", saisie(1, null), gestionnaireRh, rhMakerAuth));
         assertEquals(new BigDecimal("450000.00"), m.getMontantPerDiem());
     }
 
@@ -267,9 +270,9 @@ class MissionServiceTest {
     @Test
     void lAuteurSoumetSonBrouillonAuDrh() {
         Mission m = brouillon();
-        when(missionRepo.findById(7)).thenReturn(Optional.of(m));
+        when(missionRepo.findById("MS00000007")).thenReturn(Optional.of(m));
 
-        service.soumettre(7, gestionnaireRh, rhMakerAuth);
+        service.soumettre("MS00000007", gestionnaireRh, rhMakerAuth);
 
         assertEquals(EtapeMission.VALIDATION_DRH, m.getStatut());
         assertNotNull(m.getDateSoumission());
@@ -294,10 +297,10 @@ class MissionServiceTest {
         Mission m = brouillon();
         m.setCategorie(null);
         when(posteCategorieRepo.findById(100)).thenReturn(Optional.empty());
-        when(missionRepo.findById(7)).thenReturn(Optional.of(m));
+        when(missionRepo.findById("MS00000007")).thenReturn(Optional.of(m));
 
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> service.soumettre(7, gestionnaireRh, rhMakerAuth));
+                () -> service.soumettre("MS00000007", gestionnaireRh, rhMakerAuth));
         assertTrue(e.getMessage().contains("per diem non calculé"));
         verify(missionRepo, never()).save(any());
     }
@@ -305,11 +308,11 @@ class MissionServiceTest {
     @Test
     void soumissionSansTauxValideRefusee() {
         Mission m = brouillon();
-        when(missionRepo.findById(7)).thenReturn(Optional.of(m));
+        when(missionRepo.findById("MS00000007")).thenReturn(Optional.of(m));
         when(baremeService.tauxApplicable(eq(6), eq(1), any())).thenReturn(Optional.empty());
 
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> service.soumettre(7, gestionnaireRh, rhMakerAuth));
+                () -> service.soumettre("MS00000007", gestionnaireRh, rhMakerAuth));
         assertTrue(e.getMessage().contains("Aucun taux validé"));
         verify(missionRepo, never()).save(any());
     }
@@ -317,16 +320,16 @@ class MissionServiceTest {
     @Test
     void seulLAuteurDuBrouillonLeModifieSoumetOuSupprime() {
         Mission m = brouillon();
-        when(missionRepo.findById(7)).thenReturn(Optional.of(m));
+        when(missionRepo.findById("MS00000007")).thenReturn(Optional.of(m));
 
         // Un autre RH MAKER
-        assertThrows(AccessDeniedException.class, () -> service.soumettre(7, autreGestionnaireRh, rhMakerAuth));
-        assertThrows(AccessDeniedException.class, () -> service.supprimer(7, autreGestionnaireRh, rhMakerAuth));
+        assertThrows(AccessDeniedException.class, () -> service.soumettre("MS00000007", autreGestionnaireRh, rhMakerAuth));
+        assertThrows(AccessDeniedException.class, () -> service.supprimer("MS00000007", autreGestionnaireRh, rhMakerAuth));
         assertThrows(AccessDeniedException.class,
-                () -> service.enregistrerBrouillon(7, saisie(1, null), autreGestionnaireRh, rhMakerAuth));
+                () -> service.enregistrerBrouillon("MS00000007", saisie(1, null), autreGestionnaireRh, rhMakerAuth));
         // Le missionnaire lui-même
-        assertThrows(AccessDeniedException.class, () -> service.soumettre(7, collaborateur, collaborateurAuth));
-        assertThrows(AccessDeniedException.class, () -> service.supprimer(7, collaborateur, collaborateurAuth));
+        assertThrows(AccessDeniedException.class, () -> service.soumettre("MS00000007", collaborateur, collaborateurAuth));
+        assertThrows(AccessDeniedException.class, () -> service.supprimer("MS00000007", collaborateur, collaborateurAuth));
         assertFalse(MissionService.peutModifier(m, collaborateur, collaborateurAuth));
         assertTrue(MissionService.peutModifier(m, gestionnaireRh, rhMakerAuth));
         verify(missionRepo, never()).delete(any());
@@ -335,26 +338,26 @@ class MissionServiceTest {
     @Test
     void leRhQuiAPerduLeRoleMakerNeModifiePlusSonBrouillon() {
         Mission m = brouillon();
-        when(missionRepo.findById(7)).thenReturn(Optional.of(m));
-        assertThrows(AccessDeniedException.class, () -> service.soumettre(7, gestionnaireRh, rhSeulAuth));
+        when(missionRepo.findById("MS00000007")).thenReturn(Optional.of(m));
+        assertThrows(AccessDeniedException.class, () -> service.soumettre("MS00000007", gestionnaireRh, rhSeulAuth));
         assertFalse(MissionService.peutModifier(m, gestionnaireRh, rhSeulAuth));
     }
 
     @Test
     void uneMissionSoumiseNestPlusModifiableNiSupprimable() {
         Mission m = mission(7, collaborateur, EtapeMission.VALIDATION_DRH);
-        when(missionRepo.findById(7)).thenReturn(Optional.of(m));
+        when(missionRepo.findById("MS00000007")).thenReturn(Optional.of(m));
 
-        assertThrows(IllegalArgumentException.class, () -> service.supprimer(7, gestionnaireRh, rhMakerAuth));
-        assertThrows(IllegalArgumentException.class, () -> service.soumettre(7, gestionnaireRh, rhMakerAuth));
+        assertThrows(IllegalArgumentException.class, () -> service.supprimer("MS00000007", gestionnaireRh, rhMakerAuth));
+        assertThrows(IllegalArgumentException.class, () -> service.soumettre("MS00000007", gestionnaireRh, rhMakerAuth));
         assertFalse(MissionService.peutModifier(m, gestionnaireRh, rhMakerAuth));
     }
 
     @Test
     void lAuteurSupprimeSonBrouillon() {
         Mission m = brouillon();
-        when(missionRepo.findById(7)).thenReturn(Optional.of(m));
-        service.supprimer(7, gestionnaireRh, rhMakerAuth);
+        when(missionRepo.findById("MS00000007")).thenReturn(Optional.of(m));
+        service.supprimer("MS00000007", gestionnaireRh, rhMakerAuth);
         verify(missionRepo).delete(m);
     }
 
@@ -387,7 +390,7 @@ class MissionServiceTest {
     /** Mission du missionnaire donné, saisie par le gestionnaire RH. */
     private Mission mission(int id, Utilisateur missionnaire, EtapeMission statut) {
         Mission m = new Mission();
-        m.setId(id);
+        m.setId(String.format("MS%08d", id));
         m.setMissionnaire(missionnaire);
         m.setCivilite(afg.achat.afgApprovAchat.model.perdiem.Civilite.MADAME);
         m.setSaisiPar(gestionnaireRh);

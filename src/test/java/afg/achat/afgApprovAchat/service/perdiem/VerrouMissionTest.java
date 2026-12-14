@@ -33,19 +33,19 @@ class VerrouMissionTest {
     @BeforeEach
     void setUp() {
         mission = new Mission();
-        mission.setId(7);
+        mission.setId("MS00000007");
         mission.setStatut(EtapeMission.VALIDATION_CG);
-        when(missionRepo.verrouiller(7)).thenReturn(Optional.of(7));
-        when(missionRepo.findById(7)).thenReturn(Optional.of(mission));
+        when(missionRepo.verrouiller("MS00000007")).thenReturn(Optional.of("MS00000007"));
+        when(missionRepo.findById("MS00000007")).thenReturn(Optional.of(mission));
     }
 
     @Test
     void verrouilleAvantDeRelire() {
-        assertSame(mission, verrou.verrouiller(7, EtapeMission.VALIDATION_CG));
+        assertSame(mission, verrou.verrouiller("MS00000007", EtapeMission.VALIDATION_CG));
 
         InOrder ordre = inOrder(missionRepo, entityManager);
-        ordre.verify(missionRepo).verrouiller(7);
-        ordre.verify(missionRepo).findById(7);
+        ordre.verify(missionRepo).verrouiller("MS00000007");
+        ordre.verify(missionRepo).findById("MS00000007");
         ordre.verify(entityManager).refresh(mission);
     }
 
@@ -57,20 +57,20 @@ class VerrouMissionTest {
             return null;
         }).when(entityManager).refresh(mission);
 
-        var e = assertThrows(IllegalArgumentException.class, () -> verrou.verrouiller(7, EtapeMission.VALIDATION_CG));
+        var e = assertThrows(IllegalArgumentException.class, () -> verrou.verrouiller("MS00000007", EtapeMission.VALIDATION_CG));
         assertTrue(e.getMessage().contains(EtapeMission.VALIDATION_SG.getLibelle()));
     }
 
     @Test
     void sansEtapeVueLeVerrouSuffit() {
-        assertSame(mission, verrou.verrouiller(7, null));
+        assertSame(mission, verrou.verrouiller("MS00000007", null));
         verify(entityManager).refresh(mission);
     }
 
     @Test
     void missionIntrouvable() {
-        when(missionRepo.verrouiller(8)).thenReturn(Optional.empty());
-        assertThrows(IllegalArgumentException.class, () -> verrou.verrouiller(8, null));
+        when(missionRepo.verrouiller("MS00000008")).thenReturn(Optional.empty());
+        assertThrows(IllegalArgumentException.class, () -> verrou.verrouiller("MS00000008", null));
         verifyNoInteractions(entityManager);
     }
 }

@@ -109,7 +109,9 @@ public final class FriseMission {
                 etat = FriseCircuit.etatSelonPosition(i, enCours);
             }
             ValidationMission v = etat == Etat.FAIT ? derniere[i] : (i == arret ? decisionArret : null);
-            frise.add(new Etape(ETAPES[i][0], ETAPES[i][1], ETAPES[i][2], etat,
+            // Mission du S.G. : l'étape S.G. est tenue par le D.G.
+            String libelle = i == 3 && m.missionnaireEstSG() ? "Validation D.G." : ETAPES[i][0];
+            frise.add(new Etape(libelle, ETAPES[i][1], ETAPES[i][2], etat,
                     v != null ? v.getActeur() : null, v != null ? v.getDateDecision() : null));
         }
         return frise;

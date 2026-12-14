@@ -24,7 +24,7 @@ public record GroupeRoles(String libelle, String aide, String icone, List<Role> 
             new Type("Service", "Domaine métier de la personne.",
                     "fa-building", Set.of("MOYENS_GENERAUX", "IT", "FINANCE", "FINANCE_CONSULT", Habilitations.RH)),
             new Type("Circuit de validation", "Étape tenue dans le circuit des demandes d'achat.",
-                    "fa-route", Set.of("CONTROLEUR", "DFC", "SG")),
+                    "fa-route", Set.of("CONTROLEUR", "DFC", "SG", "DG")),
             new Type("Maker / checker", "Saisit (MAKER) ou valide (CHECKER) dans son service.",
                     "fa-user-check", Set.of(Habilitations.MAKER, Habilitations.CHECKER)),
             new Type("Administration et contrôle", "Accès étendu à toute l'application.",

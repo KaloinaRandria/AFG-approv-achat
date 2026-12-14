@@ -24,8 +24,8 @@
                     <i class="fas fa-coins icon-gradient-blue"></i> Devises et cours
                 </h1>
                 <div class="text-muted small">
-                    Cours de chaque devise en Ariary, fixés par la Finance. Un cours est proposé chaque matin ;
-                    il ne devient officiel qu'une fois validé. Les cours officiels donnent le taux indicatif des
+                    Cours de chaque devise en Ariary, mis à jour automatiquement chaque matin ; la Finance peut
+                    les corriger à tout moment. Les cours officiels donnent le taux indicatif des
                     demandes, bons de commande et bons de livraison saisis en devise ; le taux réel d'un paiement
                     direct est saisi par la Finance au moment du paiement. La comptabilité, le budget et le stock
                     restent en Ariary.
@@ -34,7 +34,7 @@
             <div th:if="${peutModifier}" class="d-flex gap-2 flex-wrap">
                 <form th:action="@{/devise/proposer-cours}" method="post">
                     <button type="submit" class="btn btn-outline-primary">
-                        <i class="fas fa-cloud-download-alt me-1"></i> Récupérer les cours du jour
+                        <i class="fas fa-cloud-download-alt me-1"></i> Mettre à jour les cours du jour
                     </button>
                 </form>
                 <button type="button" class="btn btn-gradient-green"
@@ -238,11 +238,11 @@
                         <ul class="ps-3 mb-0">
                             <li class="mb-1">Le cours est la valeur de <strong>1 unité</strong> de la devise en Ariary.</li>
                             <li class="mb-1">Le cours est figé à la validation des Moyens Généraux pour une demande, à la
-                                soumission pour un bon de commande. Sans cours validé récent, le document attend.</li>
+                                soumission pour un bon de commande. Sans cours récent (source injoignable), le document attend que la Finance le saisisse.</li>
                             <li class="mb-1">Une mise à jour ne modifie pas les documents dont le cours est figé.</li>
                             <li>Chaque changement de cours est tracé (ancien cours, nouveau cours, auteur, date).</li>
                         </ul>
-                        <div class="mt-2">Cours proposés :
+                        <div class="mt-2">Mise à jour automatique :
                             <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates By Exchange Rate API</a>
                             (marché, pas le cours de la Banque centrale).</div>
                     </div>

@@ -85,7 +85,7 @@ class ModelesMailTest {
 
     private static Mission mission(boolean complete) {
         Mission m = new Mission();
-        m.setId(12);
+        m.setId("MS00000012");
         m.setMissionnaire(personne(null, "MISSIONNAIRE"));
         m.setDestination("Toamasina");
         m.setObjet("Contrôle de l'agence");

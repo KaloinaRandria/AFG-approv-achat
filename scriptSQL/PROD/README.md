@@ -39,6 +39,8 @@ copie de la base RH).
 | 21 | `21_devise_cours_propose.sql` | `devise` : cours proposé chaque jour, en attente de validation par la Finance (valeur, date, source) ; devise possible sans cours. Contrôle : documents en devise sans vrai taux. **Avant** de déployer la version d'achat qui mappe les colonnes | **non** | **non** |
 | 22 | `22_parametre_application.sql` | `parametre_application` : paramètres modifiables par l'ADMIN (écran Paramètres des documents) ; valeur initiale du pied de page des documents (`PIED_DE_PAGE_DOCUMENT`). **Avant** de déployer la version d'achat qui mappe la table | **non** | **non** |
 | 24 | `24_annulation_demande.sql` | Annulation d'une demande validée : `demande_mere.motif_annulation`, `id_annule_par`, `date_annulation` ; valeur `ANNULE` dans `validation_demande.decision`. **Avant** de déployer la version d'achat qui mappe les colonnes | **non** | **non** |
+| 25 | `25_mission_id_prefixe.sql` | Identifiant de mission préfixé (`MS` + 8 chiffres) : `mission.id_mission`, `validation_mission.id_mission`, `paiement_mission.id_mission` passent en `VARCHAR(20)`, reprise `12` → `MS00000012`, numéro tiré de `mission_id_mission_seq` par l'appli. Les liens déjà envoyés par mail ne fonctionnent plus. **Avant** de déployer la version d'achat qui mappe l'id en chaîne | **non** | **non** |
+| 26 | `26_role_dg.sql` | Rôle `DG` (Directeur Général) : valide les missions dont le S.G. est le missionnaire (étape « En attente S.G. »). Attribuer ensuite le rôle au compte du D.G. Facultatif pour démarrer l'appli, nécessaire pour valider une mission du S.G. | **non** | **non** |
 
 Après ces scripts, en PROD seulement : premiers rôles de l'appli process,
 `AFG-process/scriptSQL/PROD/` (voir son README).
