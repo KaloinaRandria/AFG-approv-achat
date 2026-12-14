@@ -81,76 +81,55 @@
                                 <span>Réference : <strong th:text="${demande.id}">-</strong></span>
                             </div>
                         </div>
-                        <!-- STEPPER VALIDATION -->
+                        <!-- CIRCUIT DE VALIDATION (même frise que le bon de commande et la mission) -->
                         <div class="px-3 pb-2">
-                            <div class="approval-stepper">
+                            <div class="card mb-0">
+                                <div class="card-header">Circuit de validation</div>
+                                <div class="card-body">
+                                    <div th:replace="~{fragment/circuit :: frise(${frise})}"></div>
 
-                                <th:block th:each="step, iStat : ${steps}">
+                                    <!-- BADGES -->
+                                    <div class="mt-3 text-center">
 
-                                    <!-- STEP -->
-                                    <div class="step"
-                                         th:classappend="
-                                        ${currentStep == -1} ? 'is-disabled' :
-                                        (${currentStep > iStat.index} ? 'is-done' :
-                                        (${currentStep == iStat.index} ? 'is-current' : ''))">
+                                        <span class="badge bg-success" th:if="${isValidated}">
+                                            <!-- Dernier validateur selon le type : contrôleur de gestion pour le matériel,
+                                                 S.G. pour les anciennes demandes (circuit standard) -->
+                                            <span th:text="${isCodepWorkflow ?
+                                                            'Demande validée par le Comité de dépense' :
+                                                            (demande.typeDemandeEffectif.derniereValidation.name() == 'VALIDATION_N2'
+                                                                ? 'Demande validée par le contrôleur de gestion'
+                                                                : 'Demande validée par le S.G.')}">
+                                            </span>
+                                        </span>
 
-                                        <div class="dot">
-                                            <span th:text="${iStat.index}"></span>
+                                        <span class="badge bg-danger" th:if="${isRefused}">
+                                            Demande refusée
+                                        </span>
+
+                                        <span class="badge bg-secondary" th:if="${isCancelled}">
+                                            Demande annulée
+                                        </span>
+                                        <div class="text-muted small mt-1" th:if="${isCancelled}">
+                                            <span th:if="${demande.annulePar != null and demande.dateAnnulation != null}"
+                                                  th:text="${'Annulée par ' + demande.annulePar.prenom + ' ' + demande.annulePar.nom
+                                                           + ' le ' + #temporals.format(demande.dateAnnulation, 'dd/MM/yyyy HH:mm')}"></span>
+                                            <div th:text="${'Motif : ' + demande.motifAnnulation}"></div>
                                         </div>
 
-                                        <div class="label" th:text="${step}"></div>
+                                        <span class="badge bg-secondary" th:if="${estBrouillon}">
+                                            Brouillon — pas encore soumise
+                                        </span>
+
+                                        <!-- Étape en cours : on n'affiche que si currentStep est dans les bornes -->
+                                        <span class="text-muted small"
+                                              th:if="${!estBrouillon and !isValidated and !isRefused and currentStep >= 0 and currentStep < steps.size()}">
+                                            <i class="fas fa-info-circle me-1"></i>
+                                            Étape en cours :
+                                            <b th:text="${steps[currentStep]}"></b>
+                                        </span>
+
                                     </div>
-
-                                    <!-- LINE (sauf dernière étape) -->
-                                    <div class="line"
-                                         th:if="${!iStat.last}"
-                                         th:classappend="${currentStep > iStat.index ? 'is-done' : ''}">
-                                    </div>
-
-                                </th:block>
-
-                            </div>
-
-                            <!-- BADGES -->
-                            <div class="mt-2 text-center">
-
-                                <span class="badge bg-success" th:if="${isValidated}">
-                                    <!-- Dernier validateur selon le type : contrôleur de gestion pour le matériel,
-                                         S.G. pour les anciennes demandes (circuit standard) -->
-                                    <span th:text="${isCodepWorkflow ?
-                                                    'Demande validée par le Comité de dépense' :
-                                                    (demande.typeDemandeEffectif.derniereValidation.name() == 'VALIDATION_N2'
-                                                        ? 'Demande validée par le contrôleur de gestion'
-                                                        : 'Demande validée par le S.G.')}">
-                                    </span>
-                                </span>
-
-                                <span class="badge bg-danger" th:if="${isRefused}">
-                                    Demande refusée
-                                </span>
-
-                                <span class="badge bg-secondary" th:if="${isCancelled}">
-                                    Demande annulée
-                                </span>
-                                <div class="text-muted small mt-1" th:if="${isCancelled}">
-                                    <span th:if="${demande.annulePar != null and demande.dateAnnulation != null}"
-                                          th:text="${'Annulée par ' + demande.annulePar.prenom + ' ' + demande.annulePar.nom
-                                                   + ' le ' + #temporals.format(demande.dateAnnulation, 'dd/MM/yyyy HH:mm')}"></span>
-                                    <div th:text="${'Motif : ' + demande.motifAnnulation}"></div>
                                 </div>
-
-                                <span class="badge bg-secondary" th:if="${estBrouillon}">
-                                    Brouillon — pas encore soumise
-                                </span>
-
-                                <!-- Étape en cours : on n'affiche que si currentStep est dans les bornes -->
-                                <span class="text-muted small"
-                                      th:if="${!estBrouillon and !isValidated and !isRefused and currentStep >= 0 and currentStep < steps.size()}">
-                                    <i class="fas fa-info-circle me-1"></i>
-                                    Étape en cours :
-                                    <b th:text="${steps[currentStep]}"></b>
-                                </span>
-
                             </div>
                         </div>
 

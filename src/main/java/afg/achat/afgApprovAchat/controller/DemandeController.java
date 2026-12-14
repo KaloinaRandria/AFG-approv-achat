@@ -25,6 +25,7 @@ import afg.achat.afgApprovAchat.service.util.ModeTraitementService;
 import afg.achat.afgApprovAchat.service.util.PrixArticleService;
 import afg.achat.afgApprovAchat.service.workflow.DecisionDemande;
 import afg.achat.afgApprovAchat.service.workflow.DroitsDecision;
+import afg.achat.afgApprovAchat.service.workflow.FriseDemande;
 import afg.achat.afgApprovAchat.service.workflow.PieceJointeWorkflowService;
 import afg.achat.afgApprovAchat.service.workflow.WorkflowException;
 import afg.achat.afgApprovAchat.service.workflow.WorkflowService;
@@ -991,6 +992,7 @@ public class DemandeController {
         model.addAttribute("canVoirPrix", canVoirPrix);
 
         model.addAttribute("steps", steps);
+        model.addAttribute("frise", FriseDemande.construire(demande, historiques, isCodepWorkflow, typeCircuit));
         model.addAttribute("historiques", historiques);
         model.addAttribute("historiquesFinance", historiquesFinance);
         // Règlement de la Finance (taux réel du paiement) ; vide hors paiement direct

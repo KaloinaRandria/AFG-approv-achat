@@ -4,53 +4,26 @@ import afg.achat.afgApprovAchat.model.perdiem.EtapeMission;
 import afg.achat.afgApprovAchat.model.perdiem.Mission;
 import afg.achat.afgApprovAchat.model.perdiem.ValidationMission;
 import afg.achat.afgApprovAchat.model.perdiem.ValidationMission.Decision;
-import afg.achat.afgApprovAchat.model.utilisateur.Utilisateur;
+import afg.achat.afgApprovAchat.service.workflow.FriseCircuit;
+import afg.achat.afgApprovAchat.service.workflow.FriseCircuit.Etape;
+import afg.achat.afgApprovAchat.service.workflow.FriseCircuit.Etat;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Frise du circuit d'une mission, affichée sur la fiche (même rendu que les demandes d'achat :
- * {@code .approval-stepper}) :
+ * Frise du circuit d'une mission, affichée sur la fiche avec le rendu commun des circuits
+ * ({@link FriseCircuit}, fragment {@code fragment/circuit :: frise}) :
  *
  * <pre>
  * Saisie RH ─ DRH ─ Contrôle de gestion ─ S.G. ─ Avance (Finance) ─ Décompte de retour ─ Clôture
  * </pre>
  *
  * <p>Chaque étape est faite, en cours, à venir, refusée ou annulée ; une étape faite porte l'acteur et
- * la date de la dernière décision correspondante de l'historique.</p>
+ * la date de la dernière décision correspondante de l'historique, une étape refusée ou annulée ceux
+ * de la décision qui a arrêté la mission.</p>
  */
 public final class FriseMission {
-
-    public enum Etat {
-        FAIT("is-done", "fa-check"), EN_COURS("is-current", null), A_VENIR("", null),
-        /** Étape où la mission a été refusée. */
-        REFUSE("is-refused", "fa-times"),
-        /** Étape où la mission a été annulée. */
-        ANNULEE_ICI("is-refused", "fa-ban"),
-        /** Étape jamais atteinte d'une mission refusée ou annulée. */
-        ABANDONNE("is-disabled", null);
-
-        private final String classe;
-        private final String icone;
-
-        Etat(String classe, String icone) {
-            this.classe = classe;
-            this.icone = icone;
-        }
-
-        /** Icône qui remplace celle de l'étape ({@code null} : icône de l'étape). */
-        public String getIcone() { return icone; }
-
-        /** Classe CSS de l'étape dans {@code .approval-stepper}. */
-        public String getClasse() { return classe; }
-    }
-
-    /** Une étape de la frise. {@code acteur} et {@code date} : dernière décision de l'étape, si elle est faite. */
-    public record Etape(String libelle, String qui, String icone, Etat etat, Utilisateur acteur, LocalDateTime date) {
-        public boolean estFaite() { return etat == Etat.FAIT; }
-    }
 
     private static final String[][] ETAPES = {
             // libellé                      qui                       icône
@@ -102,11 +75,18 @@ public final class FriseMission {
         // Mission refusée ou annulée : où le circuit s'est arrêté
         int arret = -1;
         Etat etatArret = null;
+        ValidationMission decisionArret = null;
         if (m.getStatut() == EtapeMission.REFUSEE || m.getStatut() == EtapeMission.ANNULEE) {
             etatArret = m.getStatut() == EtapeMission.REFUSEE ? Etat.REFUSE : Etat.ANNULEE_ICI;
             for (ValidationMission v : historique) {
-                if (v.getDecision() == Decision.REFUS) arret = indexDe(v);
-                if (v.getDecision() == Decision.ANNULATION) arret = v.getEtape() == EtapeMission.EMISE ? 4 : 5;
+                if (v.getDecision() == Decision.REFUS) {
+                    arret = indexDe(v);
+                    decisionArret = v;
+                }
+                if (v.getDecision() == Decision.ANNULATION) {
+                    arret = v.getEtape() == EtapeMission.EMISE ? 4 : 5;
+                    decisionArret = v;
+                }
             }
             if (arret < 0) arret = 0;
         }
@@ -125,14 +105,10 @@ public final class FriseMission {
             Etat etat;
             if (arret >= 0) {
                 etat = i < arret ? Etat.FAIT : (i == arret ? etatArret : Etat.ABANDONNE);
-            } else if (i < enCours) {
-                etat = Etat.FAIT;
-            } else if (i == enCours) {
-                etat = Etat.EN_COURS;
             } else {
-                etat = Etat.A_VENIR;
+                etat = FriseCircuit.etatSelonPosition(i, enCours);
             }
-            ValidationMission v = etat == Etat.FAIT ? derniere[i] : null;
+            ValidationMission v = etat == Etat.FAIT ? derniere[i] : (i == arret ? decisionArret : null);
             frise.add(new Etape(ETAPES[i][0], ETAPES[i][1], ETAPES[i][2], etat,
                     v != null ? v.getActeur() : null, v != null ? v.getDateDecision() : null));
         }

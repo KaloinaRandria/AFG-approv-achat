@@ -94,6 +94,21 @@ public enum EtapeWorkflow {
         return suivante();
     }
 
+    /** Icône Font Awesome du validateur de cette étape (frise de la fiche). */
+    public String getIcone() {
+        return switch (this) {
+            case BROUILLON, CREE -> "fa-user-check";
+            case VALIDATION_N1  -> "fa-clipboard-check";
+            case DECISION_CODEP -> "fa-users";
+            case VALIDATION_N2  -> "fa-coins";
+            case VALIDATION_N3  -> "fa-file-invoice-dollar";
+            case VALIDATION_N4  -> "fa-stamp";
+            case VALIDE         -> "fa-check";
+            case REFUSE         -> "fa-times";
+            case ANNULEE        -> "fa-ban";
+        };
+    }
+
     public static EtapeWorkflow fromStatut(int statut) {
         for (EtapeWorkflow e : values()) {
             if (e.statut == statut) return e;

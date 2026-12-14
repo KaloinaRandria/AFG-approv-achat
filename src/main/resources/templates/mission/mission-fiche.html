@@ -8,7 +8,6 @@
     <th:block th:insert="~{fragment/font :: font}"></th:block>
     <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
     <meta name="context-path" th:content="@{/}" />
-    <link rel="stylesheet" th:href="@{/css/mission/mission-fiche.css}"/>
 </head>
 <body>
 
@@ -68,25 +67,15 @@
         </div>
 
         <!-- ===================== FRISE DU CIRCUIT ===================== -->
-        <div class="approval-stepper frise-mission mt-2">
-            <th:block th:each="e, it : ${frise}">
-                <div class="step" th:classappend="${e.etat.classe}">
-                    <div class="dot">
-                        <i class="fas" th:classappend="${e.etat.icone != null ? e.etat.icone : e.icone}"></i>
-                    </div>
-                    <div class="label" th:text="${e.libelle}"></div>
-                    <div class="qui" th:if="${e.acteur != null}">
-                        <span th:text="${e.acteur.nom}"></span><br>
-                        <span th:text="${#temporals.format(e.date, 'dd/MM/yyyy')}"></span>
-                    </div>
-                    <div class="qui" th:if="${e.acteur == null and e.etat.name() == 'EN_COURS'}"
-                         th:text="${m.statut.actionAttendue != null ? m.statut.actionAttendue : e.qui}"></div>
-                    <div class="qui" th:if="${e.acteur == null and e.etat.name() == 'A_VENIR'}" th:text="${e.qui}"></div>
-                    <div class="qui text-danger" th:if="${e.etat.name() == 'REFUSE'}">Refusée</div>
-                    <div class="qui text-danger" th:if="${e.etat.name() == 'ANNULEE_ICI'}">Annulée</div>
+        <div class="card mt-2">
+            <div class="card-header">Circuit de validation</div>
+            <div class="card-body">
+                <div th:replace="~{fragment/circuit :: frise(${frise})}"></div>
+                <div th:if="${m.statut.attendUneAction()}" class="small text-muted mt-3">
+                    <i class="fas fa-hourglass-half me-1"></i>
+                    <span th:text="'En attente : ' + ${m.statut.actionAttendue} + ' (' + ${m.statut.valideur} + ')'"></span>
                 </div>
-                <div class="line" th:if="${!it.last}" th:classappend="${e.estFaite() and frise[it.index + 1].etat.name() != 'ABANDONNE'} ? 'is-done' : ''"></div>
-            </th:block>
+            </div>
         </div>
     </section>
 
@@ -364,7 +353,7 @@
 
             <div class="card shadow-sm border-0">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-history me-2"></i> Circuit</h5>
+                    <h5 class="mb-0"><i class="fas fa-history me-2"></i> Historique</h5>
                 </div>
                 <div class="card-body small">
                     <div class="mb-2">
@@ -384,10 +373,6 @@
                             <div th:if="${v.commentaire != null}" class="fst-italic texte-pre-line" th:text="${v.commentaire}"></div>
                         </li>
                     </ul>
-                    <div th:if="${m.statut.attendUneAction()}" class="border-top pt-2 mt-2 text-primary">
-                        <i class="fas fa-hourglass-half me-1"></i>
-                        <span th:text="'En attente : ' + ${m.statut.actionAttendue} + ' (' + ${m.statut.valideur} + ')'"></span>
-                    </div>
                 </div>
             </div>
 
