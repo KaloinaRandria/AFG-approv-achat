@@ -3,6 +3,8 @@
 | Dossier | Contenu | Quand |
 |---|---|---|
 | [`PROD/`](PROD/README.md) | Série numérotée de la **base commune** (`public` achat, `referentiel`, `process`, `rh`) : seul historique du schéma, pour les trois applis | dev → PREPROD → PROD, dans l'ordre des numéros |
+| [`FLYWAY.md`](FLYWAY.md) | **Mode d'emploi de Flyway**, qui joue la série `PROD/` (configuration : `pom.xml`, `flyway.conf`) | à chaque mise en production |
+| [`copie-rh/`](copie-rh/) | Script 13, à jouer par psql sur une **copie** de la base RH, jamais sur la base commune | première mise en production |
 | [`ponctuel/`](ponctuel/) | Scripts de **données** facultatifs, à lancer seulement sur décision métier | à la demande |
 
 Ailleurs :

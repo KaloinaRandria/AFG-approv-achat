@@ -11,8 +11,10 @@ arrière) : `afg-rh/docs/guide-centralisation-utilisateurs.md`.
 
 ## Ordre d'exécution
 
-Tous les scripts s'exécutent par `postgres`, connecté à la base commune, **sauf le 13** (sur une
-copie de la base RH).
+La série est jouée par **Flyway**, lancé par `postgres` : mode d'emploi dans
+[`../FLYWAY.md`](../FLYWAY.md). Exception : le 13, joué par psql sur une copie de la base RH, est dans
+[`../copie-rh/`](../copie-rh/). `afterMigrate.sql` n'est pas un script de la série : Flyway le lance
+après chaque passage pour fermer son historique aux logins applicatifs.
 
 | N° | Script | Contenu | PREPROD | PROD |
 |----|--------|---------|---------|------|
@@ -28,7 +30,7 @@ copie de la base RH).
 | 10 | `10_per_diem_missions.sql` | Per diem (lot 2) : `poste_categorie_personnel`, `mission`, modes de transport. Prérequis : 08 et 09 | oui (30/11/2026) | **non** |
 | 11 | `11_per_diem_circuit_ordre_mission.sql` | Per diem (lots 3 et 4) : circuit de validation, numéro d'ordre de mission `NNN/AA`. Renseigner le dernier numéro papier de l'année (fin du script) | oui (30/11/2026) | **non** |
 | 12 | `12_per_diem_paiement_regularisation.sql` | Per diem (lot 5) : paiements, décompte réel, annulation, régularisation | oui (30/11/2026) | **non** |
-| 13 | `13_copie_rh_vers_schema_rh.sql` | **Sur une copie de la base RH** (nom contenant `EXPORT`, `MIGR` ou `COPIE`) : `public` → `rh`. Puis `pg_dump -n rh` de la copie, restauré dans la base commune (voir plus bas) | oui (02/12/2026) | **non** |
+| 13 | `../copie-rh/13_copie_rh_vers_schema_rh.sql` | **Hors Flyway.** **Sur une copie de la base RH** (nom contenant `EXPORT`, `MIGR` ou `COPIE`) : `public` → `rh`. Puis `pg_dump -n rh` de la copie, restauré dans la base commune (voir plus bas) | oui (02/12/2026) | **non** |
 | 14 | `14_schema_rh_droits.sql` | Login de l'appli afg-rh (`rh_<env>_app`) et ses droits (`rh` + `referentiel`), `poste.categorie`, `collaborateur.id_utilisateur`, tables de correspondance | oui (02/12/2026) | **non** |
 | 15 | `15_reprise_referentiel.sql` | Reprise : afg-rh devient la source du référentiel (directions, postes, utilisateurs ; RH fait foi). **Une seule fois**, applis arrêtées ; lire les contrôles | oui (02/12/2026) | **non** |
 | 16 | `16_achat_lecture_seule.sql` | Achat en lecture seule sur `utilisateur`, `poste`, `service`. **Après** le déploiement de la version d'achat qui ne les modifie plus | oui (02/12/2026) | **non** |
@@ -38,9 +40,11 @@ copie de la base RH).
 | 20 | `20_paiement_direct_taux_finance.sql` | `paiement_direct` : devise, montant payé, taux en ariary saisi par la Finance au paiement, date du taux, montant payé en ariary. **Avant** de déployer la version d'achat qui mappe les colonnes | **non** | **non** |
 | 21 | `21_devise_cours_propose.sql` | `devise` : cours proposé chaque jour, en attente de validation par la Finance (valeur, date, source) ; devise possible sans cours. Contrôle : documents en devise sans vrai taux. **Avant** de déployer la version d'achat qui mappe les colonnes | **non** | **non** |
 | 22 | `22_parametre_application.sql` | `parametre_application` : paramètres modifiables par l'ADMIN (écran Paramètres des documents) ; valeur initiale du pied de page des documents (`PIED_DE_PAGE_DOCUMENT`). **Avant** de déployer la version d'achat qui mappe la table | **non** | **non** |
+| 23 | `23_process_formation.sql` | AFG-process : suivi des formations (`process.formation`, `process.formation_participant`). Prérequis : 07. **Avant** de déployer la version de process qui mappe ces tables | **non** | **non** |
 | 24 | `24_annulation_demande.sql` | Annulation d'une demande validée : `demande_mere.motif_annulation`, `id_annule_par`, `date_annulation` ; valeur `ANNULE` dans `validation_demande.decision`. **Avant** de déployer la version d'achat qui mappe les colonnes | **non** | **non** |
 | 25 | `25_mission_id_prefixe.sql` | Identifiant de mission préfixé (`MS` + 8 chiffres) : `mission.id_mission`, `validation_mission.id_mission`, `paiement_mission.id_mission` passent en `VARCHAR(20)`, reprise `12` → `MS00000012`, numéro tiré de `mission_id_mission_seq` par l'appli. Les liens déjà envoyés par mail ne fonctionnent plus. **Avant** de déployer la version d'achat qui mappe l'id en chaîne | **non** | **non** |
 | 26 | `26_role_dg.sql` | Rôle `DG` (Directeur Général) : valide les missions dont le S.G. est le missionnaire (étape « En attente S.G. »). Attribuer ensuite le rôle au compte du D.G. Facultatif pour démarrer l'appli, nécessaire pour valider une mission du S.G. | **non** | **non** |
+| 27 | `27_role_user.sql` | Rôle `USER` (accès minimal), créé s'il manque : un compte sans rôle ne peut plus se connecter à l'appli achat. **Avant** de déployer cette version, puis habiliter les comptes sans rôle (écran Utilisateurs). Côté process, l'appli crée elle-même son rôle `USER` au démarrage | **non** | **non** |
 
 Après ces scripts, en PROD seulement : premiers rôles de l'appli process,
 `AFG-process/scriptSQL/PROD/` (voir son README).
@@ -59,20 +63,21 @@ psql -h 10.25.10.151 -U postgres -d ACHAT_APPROV_PROD -v ON_ERROR_STOP=1 -f rh.s
 ## Mode d'emploi
 
 1. Sauvegarder la base (`pg_dump -Fc`) et arrêter les applis concernées.
-2. Exécuter les scripts **dans l'ordre des numéros**, chacun en entier
-   (`psql -v ON_ERROR_STOP=1 -f`, ou pgAdmin en une seule exécution). Chaque script est dans une
-   transaction : en cas d'erreur, rien n'est appliqué ; corriger puis relancer le même script.
+2. Lancer `flyway:info` puis `flyway:migrate` ([`../FLYWAY.md`](../FLYWAY.md)). Chaque script est dans
+   une transaction : en cas d'erreur, il n'est pas appliqué ; corriger puis relancer. Ne plus jouer
+   ces scripts par psql ou pgAdmin sur une base suivie par Flyway : il ne le saurait pas.
 3. Lire les contrôles affichés en fin de script.
 4. Lancer `SchemaValidationTest` de chaque appli, déployer, démarrer.
 5. Mettre à jour les colonnes PREPROD / PROD ci-dessus (date).
 
 ## Règles pour un nouveau script
 
-- Numéro suivant (`18_<sujet>.sql`), nom explicite.
+- Numéro suivant (`NN_<sujet>.sql`), nom explicite ; pas de commande propre à psql (`\i`, `\copy`…).
 - Toujours préfixer les tables : `public.`, `referentiel.`, `rh.`, `process.`.
 - Tout dans `BEGIN; … COMMIT;`, rejouable (`IF NOT EXISTS`, `CREATE OR REPLACE VIEW`…).
 - D'abord sur la base de dev `ACHAT_APPROV_DEV` (`afg-rh/scriptSQL/DEV/`), puis PREPROD, puis PROD.
 - Toute nouvelle entité ou colonne Java a son script ici : aucune appli ne crée rien elle-même.
-- Ne plus modifier un script déjà exécuté en PROD : en écrire un nouveau.
+- Ne plus modifier un script déjà passé sur une base suivie par Flyway, même un commentaire : en
+  écrire un nouveau.
 - Les colonnes ajoutées au référentiel sont nullables ou ont une valeur par défaut (les trois
   applis mappent ces tables).

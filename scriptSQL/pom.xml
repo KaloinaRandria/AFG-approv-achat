@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Flyway : joue la série scriptSQL/PROD sur la base commune (schémas public, referentiel, process
+  et rh), pour les trois applis Procure, Process et SIRH. Mode d'emploi : scriptSQL/FLYWAY.md.
+
+  Pom volontairement séparé de celui de l'appli achat : rien n'est ajouté au WAR, aucune appli ne
+  modifie la base à son démarrage. Se lance à la main, par postgres, depuis la racine du dépôt :
+    .\mvnw -f scriptSQL/pom.xml flyway:info
+
+  La base, l'utilisateur et le mot de passe viennent des variables d'environnement FLYWAY_URL,
+  FLYWAY_USER et FLYWAY_PASSWORD. Aucune valeur par défaut : on choisit toujours la base visée.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>afg</groupId>
+    <artifactId>base-commune-flyway</artifactId>
+    <version>1</version>
+    <packaging>pom</packaging>
+    <name>Base commune AFG (Flyway)</name>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <flyway-maven.version>12.11.0</flyway-maven.version>
+        <postgresql.version>42.7.14</postgresql.version>
+    </properties>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.flywaydb</groupId>
+                <artifactId>flyway-maven-plugin</artifactId>
+                <version>${flyway-maven.version}</version>
+                <configuration>
+                    <locations>
+                        <location>filesystem:${project.basedir}/PROD</location>
+                    </locations>
+                    <encoding>UTF-8</encoding>
+                    <!-- Nommage des scripts (préfixe vide : Maven ne sait pas le passer d'ici) -->
+                    <configFiles>
+                        <configFile>${project.basedir}/flyway.conf</configFile>
+                    </configFiles>
+                    <validateMigrationNaming>true</validateMigrationNaming>
+                    <!-- Historique unique : public.flyway_schema_history -->
+                    <defaultSchema>public</defaultSchema>
+                    <createSchemas>false</createSchemas>
+                    <placeholderReplacement>false</placeholderReplacement>
+                    <!-- Un script plus ancien que le dernier joué est refusé : numéro suivant obligatoire -->
+                    <outOfOrder>false</outOfOrder>
+                    <!-- flyway:clean effacerait toute la base -->
+                    <cleanDisabled>true</cleanDisabled>
+                    <!-- Le point de départ se pose à la main (flyway:baseline), base par base -->
+                    <baselineOnMigrate>false</baselineOnMigrate>
+                </configuration>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.flywaydb</groupId>
+                        <artifactId>flyway-database-postgresql</artifactId>
+                        <version>${flyway-maven.version}</version>
+                    </dependency>
+                    <dependency>
+                        <groupId>org.postgresql</groupId>
+                        <artifactId>postgresql</artifactId>
+                        <version>${postgresql.version}</version>
+                    </dependency>
+                </dependencies>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -96,6 +96,11 @@ public class MyAuthenticationProvider implements AuthenticationProvider{
 		if (!user.isActif()) {
 			throw new DisabledException("Compte désactivé : contactez l'administrateur.");
 		}
+		// Accès sur habilitation : USER au minimum, ou tout autre rôle (écran Utilisateurs)
+		if (user.getRoles().isEmpty()) {
+			throw new DisabledException(
+					"Compte non habilité dans l'application : demandez l'attribution du rôle USER.");
+		}
 		Collection<GrantedAuthority> authorities = user.getRoles().stream()
 				.map(role -> (GrantedAuthority) new SimpleGrantedAuthority("ROLE_" + role.getRole()))
 				.toList();
