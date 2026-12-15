@@ -3,6 +3,10 @@ package afg.achat.afgApprovAchat.service.extraction;
 import afg.achat.afgApprovAchat.model.Article;
 import afg.achat.afgApprovAchat.model.Famille;
 import afg.achat.afgApprovAchat.model.VEtatStock;
+import afg.achat.afgApprovAchat.model.audit.DomaineAudit;
+import afg.achat.afgApprovAchat.model.audit.EvenementConnexion;
+import afg.achat.afgApprovAchat.model.audit.JournalConnexion;
+import afg.achat.afgApprovAchat.model.audit.PisteAudit;
 import afg.achat.afgApprovAchat.model.audit.TypeExtraction;
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeMere;
 import afg.achat.afgApprovAchat.model.bonLivraison.BonLivraisonMere;
@@ -28,6 +32,12 @@ import afg.achat.afgApprovAchat.repository.utilisateur.UtilisateurSpecification;
 import afg.achat.afgApprovAchat.service.ArticleService;
 import afg.achat.afgApprovAchat.service.BonSortieService;
 import afg.achat.afgApprovAchat.service.VEtatStockService;
+import afg.achat.afgApprovAchat.service.audit.Constat;
+import afg.achat.afgApprovAchat.service.audit.ControleAudit;
+import afg.achat.afgApprovAchat.service.audit.ControleAuditService;
+import afg.achat.afgApprovAchat.service.audit.JournalConnexionService;
+import afg.achat.afgApprovAchat.service.audit.Periode;
+import afg.achat.afgApprovAchat.service.audit.PisteAuditService;
 import afg.achat.afgApprovAchat.service.bonCommande.BonCommandeService;
 import afg.achat.afgApprovAchat.service.bonlivraison.BonLivraisonMereService;
 import afg.achat.afgApprovAchat.service.demande.DemandeMereService;
@@ -83,6 +93,9 @@ public class ExtractionListeService {
     private final FournisseurService fournisseurService;
     private final MissionService missionService;
     private final UtilisateurRepo utilisateurRepo;
+    private final PisteAuditService pisteAuditService;
+    private final JournalConnexionService journalConnexionService;
+    private final ControleAuditService controleAuditService;
     private final EntityManager entityManager;
 
     // ── Demandes ─────────────────────────────────────────────────────────────
@@ -330,6 +343,60 @@ public class ExtractionListeService {
                         .avec("Rôle", cherche(Role.class, roleId, Role::getRole))
                         .avec("Comptes", actif == null ? "actifs et inactifs" : actif ? "actifs" : "inactifs"),
                 utilisateurs.size(), x -> x.feuille("Utilisateurs", colonnes, utilisateurs));
+    }
+
+    // ── Piste d'audit, connexions, contrôles ─────────────────────────────────
+
+    public Extraction piste(DomaineAudit domaine, String auteur, String texte, Periode periode, Utilisateur auditeur) {
+        List<PisteAudit> actions = tout(TypeExtraction.PISTE_AUDIT,
+                pisteAuditService.rechercher(domaine, auteur, texte, periode, page()));
+        List<Colonne<PisteAudit>> colonnes = List.of(
+                new Colonne<>("Date", PisteAudit::getDate),
+                new Colonne<>("Domaine", a -> a.getDomaine().getLibelle()),
+                new Colonne<>("Référence", PisteAudit::getReference),
+                new Colonne<>("Action", PisteAudit::getAction),
+                new Colonne<>("Auteur", PisteAudit::getAuteur),
+                new Colonne<>("Détail", PisteAudit::getDetail));
+        return fichier(TypeExtraction.PISTE_AUDIT, auditeur,
+                new Filtres().avec("Domaine", si(domaine, DomaineAudit::getLibelle)).avec("Auteur", auteur)
+                        .avec("Recherche", texte).avec("Du", date(periode.du())).avec("Au", date(periode.au())),
+                actions.size(), x -> x.feuille("Piste d'audit", colonnes, actions));
+    }
+
+    public Extraction connexions(EvenementConnexion evenement, String texte, Periode periode, Utilisateur auditeur) {
+        List<JournalConnexion> lignes = tout(TypeExtraction.CONNEXIONS,
+                journalConnexionService.rechercher(evenement, texte, periode, page()));
+        List<Colonne<JournalConnexion>> colonnes = List.of(
+                new Colonne<>("Date", JournalConnexion::getDate),
+                new Colonne<>("Événement", c -> c.getEvenement().getLibelle()),
+                new Colonne<>("Adresse saisie", JournalConnexion::getIdentifiant),
+                new Colonne<>("Compte", c -> nom(c.getUtilisateur())),
+                new Colonne<>("Motif de l'échec", JournalConnexion::getMotif),
+                new Colonne<>("Adresse IP", JournalConnexion::getAdresseIp),
+                new Colonne<>("Navigateur", JournalConnexion::getNavigateur));
+        return fichier(TypeExtraction.CONNEXIONS, auditeur,
+                new Filtres().avec("Événement", si(evenement, EvenementConnexion::getLibelle)).avec("Recherche", texte)
+                        .avec("Du", date(periode.du())).avec("Au", date(periode.au())),
+                lignes.size(), x -> x.feuille("Connexions", colonnes, lignes));
+    }
+
+    /** Constats d'un contrôle. */
+    public Extraction controle(ControleAudit controle, Periode periode, Utilisateur auditeur) {
+        if (controle == null) {
+            throw new ExtractionImpossibleException(TypeExtraction.CONTROLES, "Choisissez un contrôle à extraire.");
+        }
+        List<Constat> constats = tout(TypeExtraction.CONTROLES, controleAuditService.rechercher(controle, periode, page()));
+        List<Colonne<Constat>> colonnes = List.of(
+                new Colonne<>("Date", Constat::date),
+                new Colonne<>("Domaine", c -> c.domaine().getLibelle()),
+                new Colonne<>("Référence", Constat::reference),
+                new Colonne<>("Personne", Constat::personne),
+                new Colonne<>("Constat", Constat::detail),
+                new Colonne<>("Montant (Ar)", Constat::montant));
+        Filtres filtres = new Filtres().avec("Contrôle", controle.getLibelle());
+        if (controle.isPeriode()) filtres.avec("Du", date(periode.du())).avec("Au", date(periode.au()));
+        return fichier(TypeExtraction.CONTROLES, auditeur, filtres, constats.size(),
+                x -> x.feuille("Constats", colonnes, constats));
     }
 
     // ── Outils ───────────────────────────────────────────────────────────────

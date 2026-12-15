@@ -1,5 +1,7 @@
 package afg.achat.afgApprovAchat.controller;
 
+import afg.achat.afgApprovAchat.model.audit.DomaineAudit;
+import afg.achat.afgApprovAchat.model.audit.EvenementConnexion;
 import afg.achat.afgApprovAchat.model.audit.JournalExtraction;
 import afg.achat.afgApprovAchat.model.audit.TypeExtraction;
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeMere;
@@ -8,6 +10,8 @@ import afg.achat.afgApprovAchat.model.demande.DemandeMere;
 import afg.achat.afgApprovAchat.model.perdiem.EtapeMission;
 import afg.achat.afgApprovAchat.model.stock.inventaire.Inventaire;
 import afg.achat.afgApprovAchat.model.utilisateur.Utilisateur;
+import afg.achat.afgApprovAchat.service.audit.ControleAudit;
+import afg.achat.afgApprovAchat.service.audit.Periode;
 import afg.achat.afgApprovAchat.service.bonCommande.BonCommandeService;
 import afg.achat.afgApprovAchat.service.bonlivraison.BonLivraisonMereService;
 import afg.achat.afgApprovAchat.service.extraction.*;
@@ -208,6 +212,38 @@ public class ExtractionController {
         return remettre(listes.utilisateurs(q, serviceId, roleId, actif, moi(auth)), auth);
     }
 
+    // ── Piste d'audit, connexions, contrôles ─────────────────────────────────
+
+    @PreAuthorize("hasRole('AUDIT')")
+    @GetMapping("/piste")
+    public ResponseEntity<byte[]> piste(@RequestParam(required = false) String domaine,
+                                        @RequestParam(required = false) String auteur,
+                                        @RequestParam(required = false) String texte,
+                                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate du,
+                                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate au,
+                                        Authentication auth) {
+        return remettre(listes.piste(valeur(DomaineAudit.class, domaine), auteur, texte, new Periode(du, au), moi(auth)), auth);
+    }
+
+    @PreAuthorize("hasRole('AUDIT')")
+    @GetMapping("/connexions")
+    public ResponseEntity<byte[]> connexions(@RequestParam(required = false) String evenement,
+                                             @RequestParam(required = false) String texte,
+                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate du,
+                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate au,
+                                             Authentication auth) {
+        return remettre(listes.connexions(valeur(EvenementConnexion.class, evenement), texte, new Periode(du, au), moi(auth)), auth);
+    }
+
+    @PreAuthorize("hasRole('AUDIT')")
+    @GetMapping("/controles")
+    public ResponseEntity<byte[]> controles(@RequestParam(required = false) String controle,
+                                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate du,
+                                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate au,
+                                            Authentication auth) {
+        return remettre(listes.controle(valeur(ControleAudit.class, controle), new Periode(du, au), moi(auth)), auth);
+    }
+
     // ── Dossier d'une demande ────────────────────────────────────────────────
 
     @PreAuthorize("hasRole('AUDIT')")
@@ -240,7 +276,7 @@ public class ExtractionController {
     }
 
     /** Valeur inconnue ou vide : pas de filtre, comme sur les listes. */
-    private static <E extends Enum<E>> E valeur(Class<E> type, String texte) {
+    static <E extends Enum<E>> E valeur(Class<E> type, String texte) {
         if (texte == null || texte.isBlank()) return null;
         try {
             return Enum.valueOf(type, texte.trim().toUpperCase());

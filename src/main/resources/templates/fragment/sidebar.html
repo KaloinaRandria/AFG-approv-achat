@@ -612,13 +612,56 @@
             </div>
         </div>
 
-        <!-- Fichiers extraits par l'audit : qui, quand, quoi -->
+        <!-- AUDIT : contrôles (AUDIT seul, l'administrateur en fait l'objet), piste d'audit et journaux -->
         <div class="accordion-item bg-transparent border-0" sec:authorize="hasAnyRole('ADMIN','AUDIT')">
-            <a class="nav-link text-white d-flex align-items-center sidebar-link"
-               th:href="@{/audit/extractions}"
-               th:classappend="${currentUri.startsWith('/audit/extractions') ? 'active' : ''}">
-                <i class="fas fa-history me-3"></i> Journal des extractions
-            </a>
+            <h2 class="accordion-header">
+                <button class="accordion-button bg-transparent text-start text-white sidebar-button collapsed"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#collapseAudit"
+                        aria-expanded="false"
+                        aria-controls="collapseAudit"
+                        th:classappend="${currentUri.startsWith('/audit') ? '' : 'collapsed'}">
+                    <i class="fas fa-search me-3"></i> Audit
+                </button>
+            </h2>
+            <div id="collapseAudit"
+                 class="accordion-collapse collapse"
+                 data-bs-parent="#sidebarAccordion"
+                 th:classappend="${currentUri.startsWith('/audit') ? 'show' : ''}">
+                <div class="accordion-body p-0">
+                    <ul class="nav flex-column px-3">
+                        <li sec:authorize="hasRole('AUDIT')">
+                            <a class="nav-link text-white sidebar-sub"
+                               th:href="@{/audit/controles}"
+                               th:classappend="${currentUri.startsWith('/audit/controles') ? 'active' : ''}">
+                                Contrôles
+                            </a>
+                        </li>
+                        <li>
+                            <a class="nav-link text-white sidebar-sub"
+                               th:href="@{/audit/piste}"
+                               th:classappend="${currentUri.startsWith('/audit/piste') ? 'active' : ''}">
+                                Piste d'audit
+                            </a>
+                        </li>
+                        <li>
+                            <a class="nav-link text-white sidebar-sub"
+                               th:href="@{/audit/connexions}"
+                               th:classappend="${currentUri.startsWith('/audit/connexions') ? 'active' : ''}">
+                                Journal des connexions
+                            </a>
+                        </li>
+                        <li>
+                            <a class="nav-link text-white sidebar-sub"
+                               th:href="@{/audit/extractions}"
+                               th:classappend="${currentUri.startsWith('/audit/extractions') ? 'active' : ''}">
+                                Journal des extractions
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
         </div>
 
         <!-- CONFIGURATION MAIL -->

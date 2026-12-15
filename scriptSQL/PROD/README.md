@@ -47,6 +47,7 @@ après chaque passage pour fermer son historique aux logins applicatifs.
 | 27 | `27_role_user.sql` | Rôle `USER` (accès minimal), créé s'il manque : un compte sans rôle ne peut plus se connecter à l'appli achat. **Avant** de déployer cette version, puis habiliter les comptes sans rôle (écran Utilisateurs). Côté process, l'appli crée elle-même son rôle `USER` au démarrage | **non** | **non** |
 | 28 | `28_role_audit.sql` | Rôle `AUDIT` (consultation sans écriture), créé s'il manque. Liste les comptes AUDIT qui ont aussi un rôle opérationnel : cumul désormais refusé par l'appli, à corriger dans l'écran Utilisateurs. Facultatif pour démarrer l'appli | **non** | **non** |
 | 29 | `29_journal_extraction.sql` | `journal_extraction` : trace des fichiers extraits par l'audit (qui, quand, filtres, empreinte) ; le login de l'appli achat peut ajouter et lire, pas modifier ni supprimer. **Avant** de déployer la version d'achat qui mappe la table | **non** | **non** |
+| 30 | `30_piste_audit_connexions.sql` | `journal_connexion` : connexions, échecs et déconnexions (ajout et lecture seulement pour le login de l'appli achat) ; vue `v_piste_audit` : tous les historiques réunis. **Avant** de déployer la version d'achat qui mappe la table | **non** | **non** |
 
 Après ces scripts, en PROD seulement : premiers rôles de l'appli process,
 `AFG-process/scriptSQL/PROD/` (voir son README).

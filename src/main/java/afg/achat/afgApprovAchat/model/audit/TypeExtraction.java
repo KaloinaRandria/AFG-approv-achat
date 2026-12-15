@@ -13,6 +13,9 @@ public enum TypeExtraction {
     FOURNISSEURS("Fournisseurs", "fournisseurs", "/fournisseur/list"),
     MISSIONS("Missions", "missions", "/mission/liste"),
     UTILISATEURS("Utilisateurs", "utilisateurs", "/user/list"),
+    PISTE_AUDIT("Piste d'audit", "piste", "/audit/piste"),
+    CONNEXIONS("Connexions", "connexions", "/audit/connexions"),
+    CONTROLES("Contrôles", "controles", "/audit/controles"),
     DOSSIER_DEMANDE("Dossier d'une demande", "dossier-demande", "/demande/list");
 
     private final String libelle;
