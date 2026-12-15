@@ -60,6 +60,12 @@
                             data-bs-toggle="modal" data-bs-target="#annulerDemandeModal">
                         <i class="fas fa-ban me-1"></i> Annuler la demande
                     </button>
+                    <!-- Audit : demande, validations, commandes, livraisons, paiement et pièces jointes, en ZIP -->
+                    <a class="btn btn-outline-success" sec:authorize="hasRole('AUDIT')"
+                       th:href="@{/audit/extractions/demandes/{id}/dossier(id=${demande.id})}"
+                       title="Classeur Excel et pièces jointes. L'extraction est inscrite au journal.">
+                        <i class="fas fa-file-archive me-1"></i> Extraire le dossier
+                    </a>
                     <a class="btn btn-outline-secondary" th:href="@{${returnUrl}}">
                         <i class="fas fa-arrow-left me-1"></i> Retour liste
                     </a>

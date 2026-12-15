@@ -3,7 +3,7 @@
 --
 -- Chaque fichier extrait par le rôle AUDIT (liste Excel, dossier d'une demande) est tracé avant
 -- d'être remis : qui, quand, quelles données, quels filtres, empreinte SHA-256 du fichier.
--- Écran : menu Audit → Journal des extractions (AUDIT, ADMIN).
+-- Écran : menu Administration → Journal des extractions (AUDIT, ADMIN).
 --
 -- Le login de l'application achat peut ajouter et lire des lignes, pas les modifier ni les supprimer.
 --

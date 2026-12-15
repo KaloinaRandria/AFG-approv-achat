@@ -22,6 +22,7 @@
                 <i class="fas fa-box me-3 icon-gradient-blue"></i> Liste des Articles
             </h1>
             <div>
+                <a th:replace="~{fragment/extraction :: bouton('articles', ${urlPagination})}"></a>
                 <!-- Dans votre HTML -->
                 <a th:href="@{/stock/etat-stock}" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','IT','AUDIT')" class="btn btn-gradient-blue me-2">
                     <i class="fas fa-warehouse me-3"></i>État de stock

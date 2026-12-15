@@ -21,6 +21,7 @@
                 <i class="fas fa-money-check-alt me-2 icon-gradient-blue"></i> Paiements directs
             </h1>
             <div>
+                <a th:replace="~{fragment/extraction :: bouton('paiements-directs', ${urlPagination})}"></a>
                 <a th:href="@{/demande/list}" class="btn btn-outline-secondary">
                     <i class="fas fa-list-ul me-1"></i> Liste des demandes
                 </a>

@@ -60,7 +60,7 @@ class AccesAuditTest {
         }
         // Demandes, paiements directs et missions : contrôlés dans le code, pas par annotation
         assertEquals(new TreeSet<>(Set.of("Api", "BonCommande", "BonLivraison", "BonSortie", "CategorieDepense", "Devise",
-                "Famille", "Fournisseur", "Inventaire", "LigneBudgetaire", "Numerotation", "Organisation",
+                "Extraction", "Famille", "Fournisseur", "Inventaire", "LigneBudgetaire", "Numerotation", "Organisation",
                 "ParametreApplication", "PerDiem", "Stock", "Udm", "Utilisateur")), ouverts);
     }
 }

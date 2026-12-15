@@ -24,6 +24,7 @@
             </h1>
 
             <div>
+                <a th:replace="~{fragment/extraction :: bouton('etat-stock', ${urlPagination})}"></a>
                 <!-- Bouton pour voir les notifications dans un modal -->
                 <button type="button" class="btn btn-gradient-orange me-2 position-relative notification-btn-main"
                         data-bs-toggle="modal" data-bs-target="#notificationsModal">

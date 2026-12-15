@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Journal des extractions</title>
+    <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
+    <th:block th:insert="~{fragment/font :: font}"></th:block>
+    <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
+</head>
+<body>
+<div th:replace="~{fragment/sidebar :: sidebar}"></div>
+<div class="main-content">
+    <section>
+        <div th:replace="~{fragment/load_pop_up :: pop_up}"></div>
+
+        <div class="mb-4">
+            <h1 class="fw-bold text-gradient-blue mb-1">
+                <i class="fas fa-history icon-gradient-blue"></i> Journal des extractions
+            </h1>
+            <div class="text-muted small">
+                Fichiers extraits par l'audit. Ce journal ne se modifie pas ; l'empreinte SHA-256 permet de
+                vérifier qu'un fichier n'a pas été changé depuis son extraction.
+            </div>
+        </div>
+
+        <div class="card shadow-lg border-0 mb-3">
+            <div class="card-body">
+                <form method="get" th:action="@{/audit/extractions}" class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label mb-1" for="fAuteur">Extrait par</label>
+                        <input class="form-control" type="text" id="fAuteur" name="auteur" th:value="${auteur}"
+                               placeholder="Nom ou prénom">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label mb-1" for="fType">Données</label>
+                        <select class="form-select" id="fType" name="type">
+                            <option value="">Toutes</option>
+                            <option th:each="t : ${types}" th:value="${t.name()}" th:text="${t.libelle}"
+                                    th:selected="${type == t.name()}"></option>
+                        </select>
+                    </div>
+                    <div th:replace="~{fragment/pagination :: taille(${size})}"></div>
+                    <div class="col-md-4 d-flex gap-2 align-items-end">
+                        <button class="btn btn-gradient-blue" type="submit">
+                            <i class="fas fa-filter me-1"></i>Filtrer
+                        </button>
+                        <a class="btn btn-outline-secondary" th:href="@{/audit/extractions}">Réinitialiser</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-lg border-0">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Extrait par</th>
+                            <th>Données</th>
+                            <th>Filtres</th>
+                            <th class="text-end">Lignes</th>
+                            <th>Fichier</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${lignes.totalElements == 0}">
+                            <td colspan="6" class="text-center text-muted py-4">Aucune extraction.</td>
+                        </tr>
+                        <tr th:each="l : ${lignes.content}">
+                            <td class="text-nowrap" th:text="${#temporals.format(l.dateExtraction, 'dd/MM/yyyy HH:mm')}"></td>
+                            <td th:text="${l.utilisateur.nom + ' ' + l.utilisateur.prenom}"></td>
+                            <td>
+                                <span th:text="${l.type.libelle}"></span>
+                                <a th:if="${l.reference != null}" th:href="@{/demande/fiche/{id}(id=${l.reference})}"
+                                   th:text="${l.reference}"></a>
+                            </td>
+                            <td class="small" th:text="${l.filtres != null ? l.filtres : '—'}"></td>
+                            <td class="text-end"
+                                th:text="${l.type.name() == 'DOSSIER_DEMANDE' ? l.nbLignes + ' pièce(s)' : l.nbLignes}"></td>
+                            <td class="small">
+                                <div th:text="${l.nomFichier}"></div>
+                                <code class="text-muted text-break" th:text="${l.empreinte}"></code>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div th:replace="~{fragment/pagination :: pagination(${lignes}, ${urlPagination})}"></div>
+            </div>
+        </div>
+    </section>
+</div>
+</body>
+</html>

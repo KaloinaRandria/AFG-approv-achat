@@ -20,6 +20,7 @@
                 <i class="fas fa-building icon-gradient-blue"></i> Liste des fournisseurs
             </h1>
             <div>
+                <a th:replace="~{fragment/extraction :: bouton('fournisseurs', ${urlPagination})}"></a>
                 <a th:href="@{/fournisseur/add}" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')" class="btn btn-gradient-green">
                     <i class="fas fa-plus-circle me-1"></i> Nouveau fournisseur
                 </a>

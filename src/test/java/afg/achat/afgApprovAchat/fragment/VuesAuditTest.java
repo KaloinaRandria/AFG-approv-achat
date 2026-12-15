@@ -1,5 +1,7 @@
 package afg.achat.afgApprovAchat.fragment;
 
+import afg.achat.afgApprovAchat.model.audit.JournalExtraction;
+import afg.achat.afgApprovAchat.model.audit.TypeExtraction;
 import afg.achat.afgApprovAchat.model.demande.CategorieDepense;
 import afg.achat.afgApprovAchat.model.Famille;
 import afg.achat.afgApprovAchat.model.fournisseur.Fournisseur;
@@ -25,6 +27,7 @@ import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import org.thymeleaf.web.servlet.JakartaServletWebApplication;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -86,7 +89,7 @@ class VuesAuditTest {
                 "/bon-sortie/list", "/stock/etat-stock", "/stock/inventaires", "/famille", "/fournisseur/list",
                 "/devise/devise-pages", "/mission/liste?vue=toutes", "/perdiem/bareme", "/perdiem/referentiels",
                 "/udm/udm-pages", "/categorie-depense", "/organisation", "/numerotation", "/admin/parametres",
-                "/ligne-budgetaire/ligne-budgetaire-pages", "/user/list", "/user/demandes")) {
+                "/ligne-budgetaire/ligne-budgetaire-pages", "/user/list", "/user/demandes", "/audit/extractions")) {
             assertTrue(menu.contains("href=\"" + lien + "\""), lien);
         }
         for (String lien : List.of("/admin/mail-config", "/bon-commande/manuel/nouveau", "/bon-commande/lignes-a-acheter",
@@ -141,5 +144,29 @@ class VuesAuditTest {
         reserve("parametre/parametres-documents", "ROLE_ADMIN",
                 Map.of("piedDePageSaisi", "CAPITAL", "lignesMax", 6, "longueurLigneMax", 250),
                 "readonly", "btn-gradient-blue ms-auto");
+    }
+
+    /** Le bouton reprend les filtres de la page, et seul l'audit le voit. */
+    @Test
+    void boutonExtraction() {
+        Map<String, Object> modele = Map.of("fournisseurs", new PageImpl<>(List.of()),
+                "urlPagination", "/fournisseur/list?nom=a%26b&amp;size=20", "size", 20);
+        String lien = "/audit/extractions/fournisseurs?nom=a%26b";
+        assertTrue(rendre("fournisseur/fournisseur-liste", "ROLE_AUDIT", modele).contains(lien));
+        assertFalse(rendre("fournisseur/fournisseur-liste", "ROLE_ADMIN", modele).contains("/audit/extractions/fournisseurs"));
+    }
+
+    @Test
+    void journalDesExtractions() {
+        Utilisateur u = new Utilisateur();
+        u.setNom("RABE");
+        u.setPrenom("Soa");
+        var l = new JournalExtraction(1L, LocalDateTime.of(2026, 12, 15, 9, 30), u, TypeExtraction.DOSSIER_DEMANDE,
+                "DM00000012", null, 3, "audit-dossier-DM00000012.zip", "abc123");
+        String page = rendre("audit/journal-extractions", "ROLE_AUDIT", Map.of("lignes", new PageImpl<>(List.of(l)),
+                "types", TypeExtraction.values(), "type", "", "auteur", "", "size", 10, "urlPagination", "/audit/extractions"));
+        for (String t : List.of("15/12/2026 09:30", "RABE Soa", "DM00000012", "3 pièce(s)", "abc123")) {
+            assertTrue(page.contains(t), t);
+        }
     }
 }

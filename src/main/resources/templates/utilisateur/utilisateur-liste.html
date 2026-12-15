@@ -23,6 +23,7 @@
                 <i class="fas fa-users me-3 icon-gradient-blue"></i> Utilisateurs
             </h1>
             <div class="d-flex gap-2">
+                <a th:replace="~{fragment/extraction :: bouton('utilisateurs', ${urlPagination})}"></a>
                 <a th:href="@{/user/demandes}" class="btn btn-outline-gradient-blue">
                     <i class="fas fa-user-check me-1"></i> Demandes de compte
                     <span class="badge bg-warning text-dark ms-1" th:if="${nbDemandesEnAttente > 0}"

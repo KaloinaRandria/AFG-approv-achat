@@ -22,6 +22,7 @@
                 <span th:text="${titreListe}">Liste des demandes</span>
             </h1>
             <div>
+                <a th:replace="~{fragment/extraction :: bouton('demandes', ${urlPagination})}"></a>
                 <!-- Liste des demandes autres : création d'une demande autre ; sinon demande de matériel -->
                 <a th:if="${typeDemande == 'AUTRE'}" th:href="@{/demande/add(type='AUTRE')}" class="btn btn-gradient-green">
                     <i class="fas fa-plus-circle me-1"></i> Nouvelle demande autre

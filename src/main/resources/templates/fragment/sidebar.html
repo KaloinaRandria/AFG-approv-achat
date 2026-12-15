@@ -612,6 +612,15 @@
             </div>
         </div>
 
+        <!-- Fichiers extraits par l'audit : qui, quand, quoi -->
+        <div class="accordion-item bg-transparent border-0" sec:authorize="hasAnyRole('ADMIN','AUDIT')">
+            <a class="nav-link text-white d-flex align-items-center sidebar-link"
+               th:href="@{/audit/extractions}"
+               th:classappend="${currentUri.startsWith('/audit/extractions') ? 'active' : ''}">
+                <i class="fas fa-history me-3"></i> Journal des extractions
+            </a>
+        </div>
+
         <!-- CONFIGURATION MAIL -->
         <div class="accordion-item bg-transparent border-0" sec:authorize="hasAnyRole('ADMIN','IT')">
             <h2 class="accordion-header">
