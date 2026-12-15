@@ -132,7 +132,7 @@ public class ExtractionListeService {
     public Extraction paiementsDirects(RechercheDemande r, DemandeMere.StatutTransmissionFinance statut, Utilisateur auditeur) {
         List<DemandeMere.StatutTransmissionFinance> visibles = List.of(DemandeMere.StatutTransmissionFinance.A_TRANSMETTRE,
                 DemandeMere.StatutTransmissionFinance.TRANSMISE_FINANCE, DemandeMere.StatutTransmissionFinance.PAYEE);
-        DemandeMere.StatutTransmissionFinance filtre = visibles.contains(statut) ? statut : null;
+        DemandeMere.StatutTransmissionFinance filtre = statut != null && visibles.contains(statut) ? statut : null;
         List<DemandeMere> demandes = tout(TypeExtraction.PAIEMENTS_DIRECTS, demandeMereService.search(
                 r.criteres().statut(StatutDemande.VALIDE).paiementDirectOnly(true)
                         .statutTransmissionFinance(filtre)
@@ -192,7 +192,7 @@ public class ExtractionListeService {
     public Extraction bonsSortie(BonSortieMere.StatutBonSortie statut, LocalDate du, LocalDate au, String numero,
                                  String demandeur, String article, Utilisateur auditeur) {
         // Même règle que la liste : un statut qu'elle ne propose pas est ignoré
-        BonSortieMere.StatutBonSortie filtre = BonSortieService.STATUTS_LISTE.contains(statut) ? statut : null;
+        BonSortieMere.StatutBonSortie filtre = statut != null && BonSortieService.STATUTS_LISTE.contains(statut) ? statut : null;
         List<BonSortieMere> bons = tout(TypeExtraction.BONS_SORTIE, bonSortieService.rechercher(
                 filtre, du, au, numero, demandeur, article, DomaineSortie.TOUS, page()));
         return fichier(TypeExtraction.BONS_SORTIE, auditeur,
