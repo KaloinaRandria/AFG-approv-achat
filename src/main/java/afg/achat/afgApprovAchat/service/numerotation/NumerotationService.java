@@ -1,5 +1,6 @@
 package afg.achat.afgApprovAchat.service.numerotation;
 
+import afg.achat.afgApprovAchat.service.securite.Habilitations;
 import afg.achat.afgApprovAchat.model.bonCommande.CompteurBonCommande;
 import afg.achat.afgApprovAchat.model.perdiem.CompteurOrdreMission;
 import afg.achat.afgApprovAchat.repository.bonCommande.CompteurBonCommandeRepo;
@@ -43,12 +44,12 @@ public class NumerotationService {
      */
     public record Etat(TypeNumerotation type, int annee, int prochain, int minimum, int dernierUtilise, String apercu) {}
 
-    /** Numérotations que l'utilisateur peut régler. */
+    /** Numérotations que l'utilisateur peut régler ; toutes pour l'audit, en lecture seule. */
     @Transactional(readOnly = true)
     public List<Etat> etats(Authentication auth) {
         LocalDate aujourdhui = LocalDate.now();
         return Arrays.stream(TypeNumerotation.values())
-                .filter(t -> t.peutParametrer(auth))
+                .filter(t -> t.peutParametrer(auth) || Habilitations.estAudit(auth))
                 .map(t -> etat(t, aujourdhui))
                 .toList();
     }

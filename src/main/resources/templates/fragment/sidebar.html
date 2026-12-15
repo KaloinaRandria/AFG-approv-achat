@@ -122,7 +122,7 @@
 
         <!-- Bon de commande : consultation, création manuelle (Moyens Généraux) et validation (Moyens Généraux + CHECKER, SG) -->
         <div class="accordion-item bg-transparent border-0"
-             sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','SG')">
+             sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','SG','AUDIT')">
             <h2 class="accordion-header">
                 <button class="accordion-button bg-transparent text-start text-white sidebar-button collapsed"
                         type="button"
@@ -168,7 +168,7 @@
 
         <!-- Paiements directs : MG (consultation), validateur MG (transmission), finance (paiement) -->
         <div class="accordion-item bg-transparent border-0"
-             sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','FINANCE','FINANCE_CONSULT')">
+             sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','FINANCE','FINANCE_CONSULT','AUDIT')">
             <a class="nav-link text-white d-flex align-items-center sidebar-link"
                th:href="@{/demande/paiements-directs}"
                th:classappend="${currentUri == '/demande/paiements-directs' ? 'active' : ''}">
@@ -178,7 +178,7 @@
         </div>
 
         <!-- ═══════════════════ STOCK ET LIVRAISONS ═══════════════════ -->
-        <div class="sidebar-groupe-menu groupe-stock" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','IT')">
+        <div class="sidebar-groupe-menu groupe-stock" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','IT','AUDIT')">
         <div class="sidebar-categorie"><span>Stock et livraisons</span></div>
         <!-- Bon de Livraison -->
         <div class="accordion-item bg-transparent border-0">
@@ -189,7 +189,7 @@
                         data-bs-target="#collapseBL"
                         aria-expanded="false"
                         aria-controls="collapseBL"
-                        sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')"
+                        sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')"
                         th:classappend="${currentUri.contains('/bonlivraison') ? '' : 'collapsed'}">
                     <i class="fas fa-clipboard-list me-3"></i> Bon de livraison
                 </button>
@@ -227,7 +227,7 @@
 
         <!-- Bons de sortie : historique des sorties de stock (Moyens Généraux ; IT : matériel informatique) -->
         <!-- Dans l'accordéon : même retrait que les boutons voisins (règle #sidebar .sidebar-link de datatables.css) -->
-        <div class="accordion-item bg-transparent border-0" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','IT')">
+        <div class="accordion-item bg-transparent border-0" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','IT','AUDIT')">
             <a class="nav-link text-white d-flex align-items-center sidebar-link"
                th:href="@{/bon-sortie/list}"
                th:classappend="${currentUri.startsWith('/bon-sortie') and !currentUri.startsWith('/bon-sortie/a-faire') ? 'active' : ''}">
@@ -243,7 +243,7 @@
         </div>
 
         <!-- STOCK -->
-        <div class="accordion-item bg-transparent border-0" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','IT')">
+        <div class="accordion-item bg-transparent border-0" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','IT','AUDIT')">
             <h2 class="accordion-header">
                 <button class="accordion-button bg-transparent text-start text-white sidebar-button collapsed"
                         type="button"
@@ -269,7 +269,7 @@
                                 État de stock
                             </a>
                         </li>
-                        <li sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')">
+                        <li sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')">
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/stock/inventaires}"
                                th:classappend="${currentUri.startsWith('/stock/inventaire') ? 'active' : ''}">
@@ -326,7 +326,7 @@
                                 Ajouter un article
                             </a>
                         </li>
-                        <li sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')">
+                        <li sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')">
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/famille}"
                                th:classappend="${currentUri.startsWith('/famille') ? 'active' : ''}">
@@ -347,7 +347,7 @@
                         data-bs-target="#collapseFournisseurs"
                         aria-expanded="false"
                         aria-controls="collapseFournisseurs"
-                        sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')"
+                        sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')"
                         th:classappend="${currentUri.contains('/fournisseur') ? '' : 'collapsed'}">
                     <i class="fas fa-building me-3"></i> Fournisseurs
                 </button>
@@ -380,7 +380,7 @@
 
         <!-- Devise et cours -->
         <div class="accordion-item bg-transparent border-0"
-             sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','FINANCE','FINANCE_CONSULT')">
+             sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','FINANCE','FINANCE_CONSULT','AUDIT')">
             <a class="nav-link text-white d-flex align-items-center sidebar-link"
                th:href="@{/devise/devise-pages}"
                th:classappend="${currentUri == '/devise/devise-pages' ? 'active' : ''}">
@@ -419,6 +419,12 @@
                                 Mes missions
                             </a>
                         </li>
+                        <li sec:authorize="hasRole('AUDIT')">
+                            <a class="nav-link text-white sidebar-sub"
+                               th:href="@{/mission/liste(vue='toutes')}">
+                                Toutes les missions
+                            </a>
+                        </li>
                         <li sec:authorize="hasAnyRole('ADMIN','CONTROLEUR','SG','FINANCE') or (hasRole('RH') and (hasRole('CHECKER') or hasRole('MAKER')))">
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/mission/liste(vue='a_traiter')}">
@@ -440,7 +446,7 @@
 
         <!-- ═══════════════════ RESSOURCES HUMAINES : missions et per diem ═══════════════════ -->
         <!-- RH consulte, RH + MAKER propose (barème, référentiels), RH + CHECKER (DRH) valide -->
-        <div class="sidebar-groupe-menu groupe-rh" sec:authorize="hasAnyRole('ADMIN','RH')">
+        <div class="sidebar-groupe-menu groupe-rh" sec:authorize="hasAnyRole('ADMIN','RH','AUDIT')">
         <div class="sidebar-categorie"><span>Ressources humaines</span></div>
         <div class="accordion-item bg-transparent border-0">
             <h2 class="accordion-header">
@@ -482,11 +488,11 @@
 
         <!-- ═══════════════════ ADMINISTRATION ═══════════════════ -->
         <div class="sidebar-groupe-menu groupe-administration"
-             sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','CONTROLEUR','DFC','IT') or (hasRole('RH') and hasRole('MAKER'))">
+             sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','CONTROLEUR','DFC','IT','AUDIT') or (hasRole('RH') and hasRole('MAKER'))">
         <div class="sidebar-categorie"><span>Administration</span></div>
         <!-- OPERATION UTILISATEUR -->
         <div class="accordion-item bg-transparent border-0"
-             sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','CONTROLEUR','DFC') or (hasRole('RH') and hasRole('MAKER'))">
+             sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','CONTROLEUR','DFC','AUDIT') or (hasRole('RH') and hasRole('MAKER'))">
 
             <h2 class="accordion-header">
                 <button class="accordion-button bg-transparent text-start text-white sidebar-button collapsed"
@@ -509,7 +515,7 @@
                     <ul class="nav flex-column px-3">
 
                         <!-- ADMIN + MOYENS GENERAUX -->
-                        <li sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')">
+                        <li sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')">
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/udm/udm-pages}"
                                th:classappend="${currentUri == '/udm/udm-pages' ? 'active' : ''}">
@@ -518,7 +524,7 @@
                         </li>
 
                         <!-- ADMIN + MOYENS GENERAUX : catégories proposées dans les demandes autres -->
-                        <li sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')">
+                        <li sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')">
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/categorie-depense}"
                                th:classappend="${currentUri.startsWith('/categorie-depense') ? 'active' : ''}">
@@ -527,7 +533,7 @@
                         </li>
 
                         <!-- ADMIN + MOYENS GENERAUX : directions et postes attribués aux utilisateurs -->
-                        <li sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')">
+                        <li sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')">
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/organisation}"
                                th:classappend="${currentUri.startsWith('/organisation') ? 'active' : ''}">
@@ -536,7 +542,7 @@
                         </li>
 
                         <!-- Numéro de départ : bons de commande (MOYENS GENERAUX), ordres de mission (RH + MAKER) -->
-                        <li sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX') or (hasRole('RH') and hasRole('MAKER'))">
+                        <li sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT') or (hasRole('RH') and hasRole('MAKER'))">
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/numerotation}"
                                th:classappend="${currentUri.startsWith('/numerotation') ? 'active' : ''}">
@@ -545,7 +551,7 @@
                         </li>
 
                         <!-- ADMIN : pied de page des documents imprimés -->
-                        <li sec:authorize="hasRole('ADMIN')">
+                        <li sec:authorize="hasAnyRole('ADMIN','AUDIT')">
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/admin/parametres}"
                                th:classappend="${currentUri.startsWith('/admin/parametres') ? 'active' : ''}">
@@ -554,7 +560,7 @@
                         </li>
 
                         <!-- DFC + CONTROLEUR -->
-                        <li sec:authorize="hasAnyRole('ADMIN','DFC','CONTROLEUR')">
+                        <li sec:authorize="hasAnyRole('ADMIN','DFC','CONTROLEUR','AUDIT')">
                             <a class="nav-link text-white sidebar-sub"
                                th:href="@{/ligne-budgetaire/ligne-budgetaire-pages}"
                                th:classappend="${currentUri == '/ligne-budgetaire/ligne-budgetaire-pages' ? 'active' : ''}">
@@ -568,7 +574,7 @@
         </div>
 
         <!-- GESTION UTILISATEURS : IT consulte, IT + MAKER soumet, IT + CHECKER valide (maker / checker) -->
-        <div class="accordion-item bg-transparent border-0" sec:authorize="hasAnyRole('ADMIN','IT')">
+        <div class="accordion-item bg-transparent border-0" sec:authorize="hasAnyRole('ADMIN','IT','AUDIT')">
             <h2 class="accordion-header">
                 <button class="accordion-button bg-transparent text-start text-white sidebar-button collapsed"
                         type="button"

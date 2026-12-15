@@ -22,6 +22,7 @@ public class NumerotationController {
 
     private final NumerotationService numerotationService;
 
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT') or (hasRole('RH') and hasRole('MAKER'))")
     @GetMapping
     public String page(Model model, Authentication auth) {
         model.addAttribute("numerotations", numerotationService.etats(auth));

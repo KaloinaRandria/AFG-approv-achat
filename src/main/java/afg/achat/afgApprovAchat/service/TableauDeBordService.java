@@ -172,7 +172,9 @@ public class TableauDeBordService {
         // ── Bons de sortie à faire (Moyens Généraux ; IT pour le matériel informatique) ──
         // Demandes de matériel validées dont des articles à sortir sont de nouveau en stock
         // (après réception des achats, par exemple)
-        Set<DomaineSortie> domainesSortie = DomaineSortie.visibles(auth);
+        // L'audit consulte les sorties de stock, mais n'a rien à y faire
+        Set<DomaineSortie> domainesSortie = afg.achat.afgApprovAchat.service.securite.Habilitations.estAudit(auth)
+                ? Set.of() : DomaineSortie.visibles(auth);
         if (!domainesSortie.isEmpty()) {
             ajouterSiNonVide(actions, "Bons de sortie à faire",
                     domainesSortie.equals(Set.of(DomaineSortie.IT))

@@ -67,6 +67,7 @@ public class BonCommandeController {
 
     // ── Liste ────────────────────────────────────────────────────────────────
 
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','SG','AUDIT')")
     @GetMapping("/list")
     public String bonCommandeList(@RequestParam(defaultValue = "0") int page,
                                   @RequestParam(defaultValue = "10") int size,
@@ -228,6 +229,7 @@ public class BonCommandeController {
 
     // ── Fiche ────────────────────────────────────────────────────────────────
 
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','SG','AUDIT')")
     @GetMapping("/{id}")
     public String afficherBonCommande(@PathVariable String id, Model model, RedirectAttributes redirectAttributes) {
         BonCommandeMere bonCommandeMere = bonCommandeService.getBonCommandeMereById(id).orElse(null);

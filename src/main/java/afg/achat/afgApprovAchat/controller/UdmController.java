@@ -19,6 +19,7 @@ public class UdmController {
     @Autowired
     UdmService udmService;
 
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')")
     @GetMapping("/udm-pages")
     public String goToUdmPage(Model model) {
         Udm[] listeUdms = udmService.getAllUdms();

@@ -66,7 +66,7 @@ public class ApiController {
                 .toList();
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX')")
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')")
     @GetMapping("/bonlivraison/{id}/details")
     public BonLivraisonDetailDTO getBonLivraisonDetails(@PathVariable String id) {
         BonLivraisonMere bonLivraisonMere = this.bonLivraisonMereService.getBonLivraisonMereById(id)

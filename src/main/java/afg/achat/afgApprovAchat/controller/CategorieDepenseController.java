@@ -20,6 +20,7 @@ public class CategorieDepenseController {
 
     private final CategorieDepenseService categorieDepenseService;
 
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')")
     @GetMapping
     public String page(Model model) {
         model.addAttribute("categories", categorieDepenseService.getToutes());

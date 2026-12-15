@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"
-      xmlns:th="http://www.thymeleaf.org">
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <title>Catégories des demandes autres</title>
@@ -39,7 +40,7 @@
                             <th class="text-center"><i class="fas fa-user-tag me-2 icon-gradient-light-blue"></i>Bénéficiaire</th>
                             <th class="text-end"><i class="fas fa-file-alt me-2 icon-gradient-light-blue"></i>Demandes</th>
                             <th class="text-center"><i class="fas fa-toggle-on me-2 icon-gradient-light-blue"></i>Statut</th>
-                            <th class="text-center largeur-14"><i class="fas fa-cog me-2 icon-gradient-light-blue"></i>Actions</th>
+                            <th class="text-center largeur-14" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')"><i class="fas fa-cog me-2 icon-gradient-light-blue"></i>Actions</th>
                         </tr>
                         </thead>
                         <tbody>
@@ -54,7 +55,7 @@
                                 <span th:if="${c.estActive()}" class="badge bg-success">Active</span>
                                 <span th:unless="${c.estActive()}" class="badge bg-secondary">Inactive</span>
                             </td>
-                            <td class="text-center text-nowrap">
+                            <td class="text-center text-nowrap" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')">
                                 <button type="button" class="btn btn-sm btn-outline-primary"
                                         data-bs-toggle="modal" data-bs-target="#editCategorieModal"
                                         th:data-id="${c.id}"
@@ -93,7 +94,7 @@
     <section>
         <div class="row">
             <!-- Ajout -->
-            <div class="col-lg-6">
+            <div class="col-lg-6" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')">
                 <div class="card shadow">
                     <div class="card-header btn-gradient-green text-white">
                         <h5 class="mb-0">Ajouter une catégorie</h5>

@@ -20,15 +20,17 @@ public record GroupeRoles(String libelle, String aide, String icone, List<Role> 
     /** Types de rôles, dans l'ordre d'affichage. */
     private static final List<Type> TYPES = List.of(
             new Type("Accès", "Connexion à l'application, saisie de ses propres demandes.",
-                    "fa-user", Set.of("USER")),
+                    "fa-user", Set.of(Habilitations.USER)),
             new Type("Service", "Domaine métier de la personne.",
                     "fa-building", Set.of("MOYENS_GENERAUX", "IT", "FINANCE", "FINANCE_CONSULT", Habilitations.RH)),
             new Type("Circuit de validation", "Étape tenue dans le circuit des demandes d'achat.",
                     "fa-route", Set.of("CONTROLEUR", "DFC", "SG", "DG")),
             new Type("Maker / checker", "Saisit (MAKER) ou valide (CHECKER) dans son service.",
                     "fa-user-check", Set.of(Habilitations.MAKER, Habilitations.CHECKER)),
-            new Type("Administration et contrôle", "Accès étendu à toute l'application.",
-                    "fa-user-shield", Set.of(Habilitations.ADMIN, "AUDIT"))
+            new Type("Audit", "Consulte toute l'application sans rien modifier. Ne se cumule qu'avec USER.",
+                    "fa-search", Set.of(Habilitations.AUDIT)),
+            new Type("Administration", "Accès étendu à toute l'application.",
+                    "fa-user-shield", Set.of(Habilitations.ADMIN))
     );
 
     public static List<GroupeRoles> grouper(List<Role> roles) {

@@ -34,7 +34,7 @@ public class DeviseController {
     @Autowired
     PropositionCoursService propositionCoursService;
 
-    @PreAuthorize("hasAnyRole('ADMIN','FINANCE','FINANCE_CONSULT','MOYENS_GENERAUX')")
+    @PreAuthorize("hasAnyRole('ADMIN','FINANCE','FINANCE_CONSULT','MOYENS_GENERAUX','AUDIT')")
     @GetMapping("/devise-pages")
     public String goToDevisePage(Model model, HttpServletRequest request) {
 

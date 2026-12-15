@@ -20,6 +20,7 @@ public class FamilleController {
 
     private final FamilleService familleService;
 
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')")
     @GetMapping
     public String page(Model model) {
         model.addAttribute("familles", familleService.getFamillesTriees());

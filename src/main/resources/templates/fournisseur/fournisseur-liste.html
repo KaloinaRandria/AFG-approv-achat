@@ -97,7 +97,7 @@
                             <td th:text="${fr.getMail()}"></td>
                             <td th:text="${fr.getContact()}"></td>
                             <td>
-                                <button type="button"
+                                <button type="button" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')"
                                         class="btn btn-sm btn-view-bl"
                                         data-bs-toggle="modal"
                                         data-bs-target="#modifierFournisseurModal"
@@ -123,6 +123,7 @@
         </div>
     </section>
 </div>
+<span id="peutGererFournisseurs" class="d-none" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')"></span>
 <!-- Modal pour la modification de fournisseur -->
 <div class="modal fade" id="modifierFournisseurModal" tabindex="-1"
      aria-labelledby="modifierFournisseurModalLabel" aria-hidden="true">
@@ -254,6 +255,9 @@
             }, DELAI);
         }
 
+        // Absent pour l'audit, qui consulte seulement
+        const peutModifier = document.getElementById('peutGererFournisseurs') !== null;
+
         function afficherLignes(data) {
             const tbody = document.getElementById('fournisseurBody');
             if (!data.content.length) {
@@ -269,7 +273,7 @@
                 <td>${esc(f.nom)} (${esc(f.acronyme || '---')})</td>
                 <td>${esc(f.mail)}</td>
                 <td>${esc(f.contact)}</td>
-                <td>
+                <td>${!peutModifier ? '' : `
                     <button type="button" class="btn btn-sm btn-view-bl"
                             data-bs-toggle="modal" data-bs-target="#modifierFournisseurModal"
                             data-id="${esc(f.id)}" data-nom="${esc(f.nom)}" data-acronyme="${esc(f.acronyme)}"
@@ -277,7 +281,7 @@
                             data-description="${esc(f.description)}"
                             title="Modifier le fournisseur">
                         <i class="fas fa-edit"></i>
-                    </button>
+                    </button>`}
                 </td>
             </tr>`).join('');
         }

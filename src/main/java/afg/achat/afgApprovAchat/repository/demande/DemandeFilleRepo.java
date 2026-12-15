@@ -210,4 +210,8 @@ public interface DemandeFilleRepo extends JpaRepository<DemandeFille,Integer> {
             @Param("type") DemandeFille.TypeApprovisionnement type,
             @Param("refuse") int refuse
     );
+
+    /** Lignes de plusieurs demandes (extraction de l'audit). */
+    @Query("SELECT l FROM DemandeFille l WHERE l.demandeMere IN :demandes ORDER BY l.demandeMere.id, l.id")
+    List<DemandeFille> lignesDesDemandes(@Param("demandes") java.util.Collection<DemandeMere> demandes);
 }

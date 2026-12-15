@@ -42,4 +42,8 @@ public interface BonSortieFilleRepo extends JpaRepository<BonSortieFille, Intege
         GROUP BY f.bonSortieMere.id
     """)
     List<Object[]> totauxParBon(@Param("bons") List<BonSortieMere> bons);
+
+    /** Lignes de plusieurs bons de sortie (extraction de l'audit). */
+    @Query("SELECT l FROM BonSortieFille l WHERE l.bonSortieMere IN :bons ORDER BY l.bonSortieMere.id, l.id")
+    List<BonSortieFille> lignesDesBons(@Param("bons") java.util.Collection<BonSortieMere> bons);
 }

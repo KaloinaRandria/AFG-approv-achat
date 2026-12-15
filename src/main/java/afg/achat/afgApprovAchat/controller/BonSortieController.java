@@ -213,7 +213,7 @@ public class BonSortieController {
     }
 
     // ── Liste des bons de sortie (Moyens Généraux, IT : ceux de leurs articles) ──
-    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','IT')")
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','IT','AUDIT')")
     @GetMapping("/list")
     public String listeBonsSortie(@RequestParam(defaultValue = "0") int page,
                                   @RequestParam(defaultValue = "10") int size,

@@ -50,6 +50,7 @@ public class BonLivraisonController {
 
     // ── Fiche ────────────────────────────────────────────────────────────────
 
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')")
     @GetMapping("/fiche/{id}")
     public String ficheBonLivraison(@PathVariable String id, Model model, RedirectAttributes redirectAttributes) {
         BonLivraisonMere bl = bonLivraisonMereService.getBonLivraisonMereById(id).orElse(null);
@@ -68,6 +69,7 @@ public class BonLivraisonController {
         return "bl/bl-fiche";
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')")
     @GetMapping("/list")
     public String bonLivraisonMereListe(@RequestParam(defaultValue = "0") int page,
                                         @RequestParam(defaultValue = "10") int size,

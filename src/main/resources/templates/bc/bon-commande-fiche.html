@@ -218,8 +218,8 @@
                                 <span class="bc-bl-icon"><i class="fas fa-clipboard-list"></i></span>
                                 <div class="min-w-0">
                                     <a th:href="@{/bonlivraison/fiche/{id}(id=${bl.id})}" th:text="${bl.id}"
-                                       sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')"></a>
-                                    <span class="bc-bl-num" th:text="${bl.id}" sec:authorize="!hasAnyRole('ADMIN','MOYENS_GENERAUX')"></span>
+                                       sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')"></a>
+                                    <span class="bc-bl-num" th:text="${bl.id}" sec:authorize="!hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')"></span>
                                     <div class="text-muted small">
                                         <span th:text="${#temporals.format(bl.dateReception, 'dd/MM/yyyy HH:mm')}"></span>
                                         <span th:if="${bl.description != null and !#strings.isEmpty(bl.description)}"

@@ -132,9 +132,9 @@ public class MissionService {
                 && (m.getStatut().estApresEmission() || m.getNumeroOm() != null);
     }
 
-    /** Liste de toutes les missions : rôle RH ou administrateur. */
+    /** Liste de toutes les missions : rôle RH, administrateur, ou audit (lecture seule). */
     public static boolean peutVoirToutes(Authentication auth) {
-        return Habilitations.estAdmin(auth) || Habilitations.aRole(auth, Habilitations.RH);
+        return Habilitations.estAdmin(auth) || Habilitations.aRole(auth, Habilitations.RH) || Habilitations.estAudit(auth);
     }
 
     // ── Lecture ──────────────────────────────────────────────────────────────
@@ -158,7 +158,7 @@ public class MissionService {
 
     public Page<Mission> toutes(Authentication auth, Utilisateur u, EtapeMission statut, Pageable pageable) {
         if (!peutVoirToutes(auth)) {
-            throw new AccessDeniedException("La liste de toutes les missions est réservée aux RH.");
+            throw new AccessDeniedException("La liste de toutes les missions est réservée aux RH et à l'audit.");
         }
         return missionRepo.findToutes(u.getId(), statut, pageable);
     }

@@ -517,6 +517,9 @@ public class DemandeController {
         // ── 3. Filtre statut normalisé ───────────────────────────────────────────
         Integer statutFilter = (statut == null || statut == 0) ? null : statut;
 
+        // L'audit voit toutes les demandes, refusées et annulées comprises, sans avoir à filtrer
+        boolean refuseesMasquees = !isAudit;
+
         // ── 4. Construction du SearchCriteria selon le rôle ─────────────────────
         DemandeMereSpec.SearchCriteria.Builder criteriaBuilder = DemandeMereSpec.SearchCriteria.builder()
                 .num(num)
@@ -526,7 +529,7 @@ public class DemandeController {
                 .priorite(priorite)
                 .motif(motif)
                 .statut(statutFilter)
-                .masquerRefusees(statutFilter == null)
+                .masquerRefusees(refuseesMasquees && statutFilter == null)
                 .brouillonsDe(current.getId())
                 .dateFrom(DemandeMereService.toFrom(dateFrom))
                 .dateTo(DemandeMereService.toTo(dateTo));
@@ -571,6 +574,7 @@ public class DemandeController {
         model.addAttribute("nbUtilisateursAValider",  idsAValider.size());
         model.addAttribute("hasDemandesAValider",     !idsAValider.isEmpty());
         model.addAttribute("StatutValide",            StatutDemande.VALIDE);
+        model.addAttribute("refuseesMasquees",        refuseesMasquees);
 
         return "demande/demande-liste";
     }
@@ -1153,7 +1157,7 @@ public class DemandeController {
     /**
      * Liste unique des paiements directs (Moyens Généraux + Finance).
      * Les statuts visibles dépendent du rôle :
-     *  - MG / Admin : à transmettre, transmise à la finance, payée
+     *  - MG / Admin / Audit (lecture) : à transmettre, transmise à la finance, payée
      *  - Finance (lecture) : transmise à la finance, payée
      */
     @GetMapping("/paiements-directs")
@@ -1251,7 +1255,8 @@ public class DemandeController {
     }
 
     private static List<DemandeMere.StatutTransmissionFinance> statutsPaiementDirectVisibles(Authentication auth) {
-        if (WorkflowService.peutTransmettreFinance(auth) || hasRole(auth, "ROLE_MOYENS_GENERAUX")) {
+        if (WorkflowService.peutTransmettreFinance(auth) || hasRole(auth, "ROLE_MOYENS_GENERAUX")
+                || hasRole(auth, "ROLE_AUDIT")) {
             return List.of(
                     DemandeMere.StatutTransmissionFinance.A_TRANSMETTRE,
                     DemandeMere.StatutTransmissionFinance.TRANSMISE_FINANCE,
