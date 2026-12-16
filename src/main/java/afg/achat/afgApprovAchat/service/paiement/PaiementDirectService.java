@@ -106,7 +106,8 @@ public class PaiementDirectService {
      * Enregistre le paiement de la demande au taux saisi par la Finance.
      *
      * @return faux si la demande n'est pas validée ou pas transmise à la Finance
-     * @throws IllegalArgumentException si le montant ou le taux saisi n'est pas valable (message
+     * @throws IllegalArgumentException si une annulation attend la réponse de la Finance, ou si le
+     *                                  montant ou le taux saisi n'est pas valable (message
      *                                  à afficher)
      */
     @Transactional
@@ -119,6 +120,11 @@ public class PaiementDirectService {
         PaiementDirect pd = creerPaiementDirectPourDemande(demande);
         if (pd == null || pd.getStatut() != PaiementDirect.StatutPaiementDirect.TRANSMISE_FINANCE) {
             return false;
+        }
+
+        if (pd.isAnnulationEnAttente()) {
+            throw new IllegalArgumentException("Les Moyens Généraux ont demandé l'annulation de cette demande : "
+                    + "confirmez-la ou refusez-la avant d'enregistrer un paiement.");
         }
 
         Reglement r = reglement != null ? reglement : new Reglement(null, null, null);
@@ -155,6 +161,32 @@ public class PaiementDirectService {
         demande.setStatutTransmissionFinance(DemandeMere.StatutTransmissionFinance.PAYEE);
 
         return true;
+    }
+
+    /** Demande d'annulation d'un paiement transmis : il est bloqué jusqu'à la réponse de la Finance. */
+    @Transactional
+    public void demanderAnnulation(DemandeMere demande, Utilisateur auteur, String motif) {
+        PaiementDirect pd = paiementDirectRepo.findByDemande(demande)
+                .filter(p -> p.getStatut() == PaiementDirect.StatutPaiementDirect.TRANSMISE_FINANCE)
+                .orElseThrow(() -> new IllegalStateException("Paiement direct non transmis : " + demande.getId()));
+        pd.setAnnulationDemandeePar(auteur);
+        pd.setDateAnnulationDemandee(LocalDateTime.now());
+        pd.setMotifAnnulationDemandee(motif);
+        paiementDirectRepo.save(pd);
+    }
+
+    /** Annulation refusée par la Finance : le paiement redevient à faire. */
+    @Transactional
+    public void refuserAnnulation(PaiementDirect pd) {
+        pd.setAnnulationDemandeePar(null);
+        pd.setDateAnnulationDemandee(null);
+        pd.setMotifAnnulationDemandee(null);
+        paiementDirectRepo.save(pd);
+    }
+
+    /** Paiement transmis dont l'annulation attend la réponse de la Finance. */
+    public Optional<PaiementDirect> getAnnulationEnAttente(DemandeMere demande) {
+        return getPaiementDirectParDemande(demande).filter(PaiementDirect::isAnnulationEnAttente);
     }
 
     /**

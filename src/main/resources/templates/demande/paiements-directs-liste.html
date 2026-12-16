@@ -237,6 +237,9 @@
                                       th:if="${demande.statutTransmissionFinance != null and demande.statutTransmissionFinance.name() == 'TRANSMISE_FINANCE'}">
                                     <i class="fas fa-paper-plane me-1"></i>Transmise à la finance
                                 </span>
+                                <span class="badge bg-danger" th:if="${demande.paiementDirect != null and demande.paiementDirect.annulationEnAttente}">
+                                    <i class="fas fa-ban me-1"></i>Annulation à confirmer
+                                </span>
                                 <span class="badge bg-success"
                                       th:if="${demande.statutTransmissionFinance != null and demande.statutTransmissionFinance.name() == 'PAYEE'}">
                                     <i class="fas fa-check-circle me-1"></i>Payée

@@ -337,6 +337,14 @@ public interface DemandeMereRepo
     List<Object[]> compterStatutPourDemandeurs(@Param("statut") int statut,
                                                @Param("demandeurIds") java.util.Collection<Integer> demandeurIds);
 
+    /** Annulations de paiements transmis qui attendent la Finance : [nombre, plus ancienne date]. */
+    @Query("""
+        SELECT COUNT(p), MIN(p.dateAnnulationDemandee) FROM PaiementDirect p
+        WHERE p.dateAnnulationDemandee IS NOT NULL
+          AND p.statut = afg.achat.afgApprovAchat.model.paiement.PaiementDirect.StatutPaiementDirect.TRANSMISE_FINANCE
+        """)
+    List<Object[]> compterAnnulationsAConfirmer();
+
     /** Paiements directs validés à un stade donné : [nombre, plus ancienne date de référence]. */
     @Query("""
         SELECT COUNT(d), MIN(COALESCE(d.dateTransmissionFinance, d.dateDemande)) FROM DemandeMere d

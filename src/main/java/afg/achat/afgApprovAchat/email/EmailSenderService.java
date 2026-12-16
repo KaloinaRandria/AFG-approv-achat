@@ -279,8 +279,8 @@ public class EmailSenderService {
         }
     }
 
-    /** Prévient la Finance qu'un paiement direct qui lui avait été transmis est annulé : ne pas payer. */
-    public void envoyerMailPaiementAnnule(DemandeMere demande, Utilisateur auteur, String motif,
+    /** Demande à la Finance de confirmer l'annulation d'un paiement direct transmis : ne pas payer d'ici là. */
+    public void envoyerMailAnnulationAConfirmer(DemandeMere demande, Utilisateur auteur, String motif,
                                           List<Utilisateur> financeUsers) {
         if (financeUsers == null) return;
         DateTimeFormatter format = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
@@ -292,7 +292,6 @@ public class EmailSenderService {
             props.put("demandeur",        demande.getDemandeur());
             props.put("auteur",           auteur);
             props.put("destinataire",     destinataire);
-            props.put("dateAnnulation",   demande.getDateAnnulation().format(format));
             props.put("dateTransmission", demande.getDateTransmissionFinance() == null ? "—"
                     : demande.getDateTransmissionFinance().format(format));
             props.put("montant",          afg.achat.afgApprovAchat.service.util.FormatNumber.montant(
@@ -302,12 +301,29 @@ public class EmailSenderService {
             props.put("lienFiche",        baseUrl + "/demande/fiche/" + demande.getId());
 
             this.sendEmail(new Mail(
-                    "paiementAnnuleFinance",
+                    "annulationAConfirmer",
                     destinataire.getMail(),
-                    "[AFG Bank - Demande Achat - Paiement Direct] - Ne pas payer : demande N°" + demande.getId() + " annulée",
+                    "[AFG Bank - Demande Achat - Paiement Direct] - Ne pas payer : annulation de la demande N°"
+                            + demande.getId() + " à confirmer",
                     props
             ));
         }
+    }
+
+    /** Prévient l'auteur d'une demande d'annulation que la Finance l'a refusée. */
+    public void envoyerMailAnnulationRefusee(DemandeMere demande, Utilisateur financier, String motif,
+                                             Utilisateur destinataire) {
+        if (destinataire == null || destinataire.getMail() == null || destinataire.getMail().isBlank()) return;
+        Map<String, Object> props = new HashMap<>();
+        props.put("id",           demande.getId());
+        props.put("demandeur",    demande.getDemandeur());
+        props.put("auteur",       financier);
+        props.put("destinataire", destinataire);
+        props.put("motif",        motif);
+        props.put("lienFiche",    baseUrl + "/demande/fiche/" + demande.getId());
+        this.sendEmail(new Mail("annulationRefusee", destinataire.getMail(),
+                "[AFG Bank - Demande Achat - Paiement Direct] - Annulation de la demande N°" + demande.getId() + " refusée",
+                props));
     }
 
     /**

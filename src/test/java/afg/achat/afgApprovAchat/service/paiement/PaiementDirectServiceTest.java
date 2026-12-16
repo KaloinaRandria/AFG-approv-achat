@@ -77,6 +77,21 @@ class PaiementDirectServiceTest {
     }
 
     @Test
+    void lAnnulationDemandeeBloqueLePaiementJusquAuRefus() {
+        service.demanderAnnulation(demande, finance, "Doublon");
+
+        assertThat(service.getAnnulationEnAttente(demande)).containsSame(paiement);
+        assertThatThrownBy(() -> service.marquerCommePayee(demande, finance, null, null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("annulation");
+        assertThat(paiement.getStatut()).isEqualTo(PaiementDirect.StatutPaiementDirect.TRANSMISE_FINANCE);
+
+        service.refuserAnnulation(paiement);
+
+        assertThat(service.getAnnulationEnAttente(demande)).isEmpty();
+        assertThat(service.marquerCommePayee(demande, finance, null, null)).isTrue();
+    }
+
+    @Test
     void unPaiementFaitNeSAnnulePas() {
         paiement.setStatut(PaiementDirect.StatutPaiementDirect.PAYEE);
 

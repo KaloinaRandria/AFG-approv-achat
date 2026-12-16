@@ -1049,8 +1049,10 @@ public class DemandeController {
         model.addAttribute("canTransmitFinance", canTransmitFinance);
         boolean isFinance = hasFinanceAccess(auth);
         boolean canPayFinance = isFinance
-                && demande.getStatutTransmissionFinance() == DemandeMere.StatutTransmissionFinance.TRANSMISE_FINANCE;
+                && demande.getStatutTransmissionFinance() == DemandeMere.StatutTransmissionFinance.TRANSMISE_FINANCE
+                && paiementDirectService.getAnnulationEnAttente(demande).isEmpty();
         model.addAttribute("canPayFinance", canPayFinance);
+        model.addAttribute("peutRepondreAnnulation", annulationDemandeService.peutRepondre(demande, current, auth));
         // Bons de commande de la demande (lecture seule) : créés depuis la demande (ancien circuit)
         // ou bons groupés qui contiennent au moins une de ses lignes
         model.addAttribute("bonsCommande", bonCommandeService.getBonsCommandeDeLaDemande(demande));
@@ -1146,8 +1148,36 @@ public class DemandeController {
         }
         var auth = SecurityContextHolder.getContext().getAuthentication();
         try {
-            annulationDemandeService.annuler(demande, utilisateurCourant(auth), auth, motif);
-            redirectAttributes.addFlashAttribute("ok", "Demande annulée : le demandeur et les valideurs sont prévenus.");
+            boolean annulee = annulationDemandeService.annuler(demande, utilisateurCourant(auth), auth, motif);
+            redirectAttributes.addFlashAttribute("ok", annulee
+                    ? "Demande annulée : le demandeur et les valideurs sont prévenus."
+                    : "Annulation demandée à la Finance : le paiement est bloqué jusqu'à sa réponse.");
+        } catch (WorkflowException e) {
+            redirectAttributes.addFlashAttribute("ko", e.getMessage());
+        }
+        return "redirect:/demande/fiche/" + id;
+    }
+
+    /** La Finance confirme ou refuse l'annulation d'un paiement direct qui lui était transmis. */
+    @PostMapping("/fiche/{id}/annulation-finance")
+    public String repondreAnnulation(@PathVariable("id") String id,
+                                     @RequestParam("confirmer") boolean confirmer,
+                                     @RequestParam(value = "motif", required = false) String motif,
+                                     RedirectAttributes redirectAttributes) {
+        DemandeMere demande = demandeMereService.getDemandeMereById(id).orElse(null);
+        if (demande == null) {
+            redirectAttributes.addFlashAttribute("ko", "Demande introuvable.");
+            return "redirect:/demande/paiements-directs";
+        }
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        try {
+            if (confirmer) {
+                annulationDemandeService.confirmerParFinance(demande, utilisateurCourant(auth), auth);
+                redirectAttributes.addFlashAttribute("ok", "Annulation confirmée : la demande est annulée.");
+            } else {
+                annulationDemandeService.refuserParFinance(demande, utilisateurCourant(auth), auth, motif);
+                redirectAttributes.addFlashAttribute("ok", "Annulation refusée : la demande reste à payer.");
+            }
         } catch (WorkflowException e) {
             redirectAttributes.addFlashAttribute("ko", e.getMessage());
         }

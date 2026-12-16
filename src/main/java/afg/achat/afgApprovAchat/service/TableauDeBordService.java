@@ -201,6 +201,14 @@ public class TableauDeBordService {
                     "/demande/paiements-directs?statutTransmission=TRANSMISE_FINANCE");
         }
 
+        // ── Finance : annulations demandées par les M.G. après transmission ──
+        if (WorkflowService.hasFinanceAccess(auth)) {
+            Object[] r = premiere(demandeMereRepo.compterAnnulationsAConfirmer());
+            ajouterSiNonVide(actions, "Annulations de paiements à confirmer", "Demandées par les Moyens Généraux, paiement bloqué",
+                    "fa-ban", nombre(r[0]), jours(r[1], maintenant),
+                    "/demande/paiements-directs?statutTransmission=TRANSMISE_FINANCE");
+        }
+
         // ── Missions (per diem) : une carte par étape où l'utilisateur a la main ──
         ajouterMissions(actions, current, auth, maintenant);
 

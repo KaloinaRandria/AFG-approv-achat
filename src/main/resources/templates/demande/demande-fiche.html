@@ -336,6 +336,36 @@
                                 </button>
                             </div>
                         </div>
+
+                        <!-- Annulation demandée par les M.G. après transmission : la Finance répond -->
+                        <div class="px-3 pb-3" th:if="${paiementDirect != null and paiementDirect.annulationEnAttente}">
+                            <div class="alert alert-danger mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div>
+                                    <div><i class="fas fa-ban me-2"></i><strong>Annulation demandée, en attente de la Finance.</strong> Le paiement est bloqué.</div>
+                                    <div class="small mt-1"
+                                         th:text="${(paiementDirect.annulationDemandeePar != null ? 'Par ' + paiementDirect.annulationDemandeePar.nom + ' ' + paiementDirect.annulationDemandeePar.prenom + ' le ' : 'Le ')
+                                                  + #temporals.format(paiementDirect.dateAnnulationDemandee, 'dd/MM/yyyy HH:mm')}"></div>
+                                    <div class="small" th:text="${'Motif : ' + paiementDirect.motifAnnulationDemandee}"></div>
+                                </div>
+                                <div class="d-flex gap-2" th:if="${peutRepondreAnnulation}">
+                                    <form method="post" th:action="@{/demande/fiche/{id}/annulation-finance(id=${demande.id})}"
+                                          data-confirmer="Confirmer l'annulation ?"
+                                          data-confirmer-texte="Vous certifiez qu'aucun paiement n'est parti. La demande sera annulée définitivement."
+                                          data-confirmer-bouton="Confirmer l'annulation"
+                                          data-confirmer-type="danger"
+                                          data-chargement="Annulation en cours…">
+                                        <input type="hidden" name="confirmer" value="true">
+                                        <button type="submit" class="btn btn-sm btn-danger text-nowrap">
+                                            <i class="fas fa-check me-1"></i> Confirmer l'annulation
+                                        </button>
+                                    </form>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap"
+                                            data-bs-toggle="modal" data-bs-target="#refuserAnnulationModal">
+                                        Refuser
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                         <!-- PIECES JOINTES -->
                         <div class="px-3 pb-2">
                             <div class="p-3 border rounded bg-light">
@@ -1466,6 +1496,14 @@
                                                           th:if="${h.actionFinance != null and h.actionFinance.name() == 'PAIEMENT_ANNULE'}">
                                                         Paiement annulé
                                                     </span>
+                                                    <span class="badge bg-warning text-dark"
+                                                          th:if="${h.actionFinance != null and h.actionFinance.name() == 'ANNULATION_DEMANDEE'}">
+                                                        Annulation demandée
+                                                    </span>
+                                                    <span class="badge bg-danger"
+                                                          th:if="${h.actionFinance != null and h.actionFinance.name() == 'ANNULATION_REFUSEE'}">
+                                                        Annulation refusée
+                                                    </span>
                                                 </td>
                                                 <td th:text="${h.commentaire != null && !h.commentaire.isBlank() ? h.commentaire : '-'}">-</td>
                                             </tr>
@@ -1691,6 +1729,36 @@
         </div>
     </section>
 </div>
+<!-- Refus par la Finance d'une annulation demandée après transmission -->
+<div class="modal fade" id="refuserAnnulationModal" tabindex="-1" aria-labelledby="refuserAnnulationModalLabel"
+     aria-hidden="true" th:if="${peutRepondreAnnulation}">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" th:action="@{/demande/fiche/{id}/annulation-finance(id=${demande.id})}"
+                  data-chargement="Refus en cours…">
+                <input type="hidden" name="confirmer" value="false">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="refuserAnnulationModalLabel">Refuser l'annulation</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted">
+                        La demande reste validée et son paiement peut de nouveau être enregistré.
+                        L'auteur de la demande d'annulation sera prévenu par mail.
+                    </p>
+                    <label for="motifRefusAnnulation" class="form-label fw-bold required-field">Motif du refus</label>
+                    <textarea class="form-control" id="motifRefusAnnulation" name="motif" rows="3" required
+                              placeholder="Ex. virement déjà envoyé à la banque"></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+                    <button type="submit" class="btn btn-danger">Refuser l'annulation</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <!-- Annulation d'une demande validée (Moyens Généraux valideur) -->
 <div class="modal fade" id="annulerDemandeModal" tabindex="-1" aria-labelledby="annulerDemandeModalLabel"
      aria-hidden="true" th:if="${peutAnnuler}">
@@ -1711,8 +1779,8 @@
                         <div class="alert alert-warning"
                              th:if="${demande.statutTransmissionFinance?.name() == 'TRANSMISE_FINANCE'}">
                             <strong>Demande déjà transmise à la Finance.</strong>
-                            Vérifiez avec elle que le paiement n'est pas parti avant d'annuler.
-                            Elle sera prévenue par mail de ne pas payer.
+                            Elle devra confirmer qu'aucun paiement n'est parti. D'ici là, le paiement est bloqué
+                            et la demande reste validée.
                         </div>
                         <p class="small text-muted">
                             Le stock réservé sera libéré et la demande ne pourra plus être commandée, sortie ni payée.
@@ -1725,7 +1793,8 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
-                    <button type="submit" class="btn btn-danger" th:if="${engagement == null}">Annuler la demande</button>
+                    <button type="submit" class="btn btn-danger" th:if="${engagement == null}"
+                            th:text="${demande.statutTransmissionFinance?.name() == 'TRANSMISE_FINANCE' ? 'Demander l''annulation' : 'Annuler la demande'}">Annuler la demande</button>
                 </div>
             </form>
         </div>

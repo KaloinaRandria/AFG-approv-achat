@@ -5,6 +5,7 @@ import afg.achat.afgApprovAchat.email.Mail;
 import afg.achat.afgApprovAchat.model.demande.DemandeMere;
 import afg.achat.afgApprovAchat.model.demande.DemandeMere.StatutTransmissionFinance;
 import afg.achat.afgApprovAchat.model.demande.ValidationDemande;
+import afg.achat.afgApprovAchat.model.paiement.PaiementDirect;
 import afg.achat.afgApprovAchat.model.util.StatutDemande;
 import afg.achat.afgApprovAchat.model.utilisateur.Utilisateur;
 import afg.achat.afgApprovAchat.service.BonSortieService;
@@ -36,8 +37,9 @@ import java.util.Optional;
  * qu'il faut défaire d'abord. Elle est prononcée par le valideur des Moyens Généraux
  * (MOYENS_GENERAUX + CHECKER), jamais pour sa propre demande (quatre yeux, sauf ADMIN).</p>
  *
- * <p>Un paiement direct s'annule jusqu'à son paiement, même transmis à la Finance : elle est alors
- * prévenue par mail de ne pas payer.</p>
+ * <p>Un paiement direct s'annule jusqu'à son paiement. Une fois transmis à la Finance, les Moyens
+ * Généraux ne font que demander l'annulation : la Finance la confirme ({@link #confirmerParFinance})
+ * ou la refuse ({@link #refuserParFinance}), et le paiement est bloqué en attendant.</p>
  *
  * <p>Une annulation est définitive et distincte d'un refus : la demande garde son numéro et ses
  * validations, avec le motif, l'auteur et la date de l'annulation.</p>
@@ -66,6 +68,13 @@ public class AnnulationDemandeService {
         if (demande.getStatutTransmissionFinance() == StatutTransmissionFinance.PAYEE) {
             return Optional.of("La demande est déjà payée par la Finance.");
         }
+        if (paiementDirectService.getAnnulationEnAttente(demande).isPresent()) {
+            return Optional.of("Son annulation est déjà demandée : elle attend la réponse de la Finance.");
+        }
+        return engagementHorsFinance(demande);
+    }
+
+    private Optional<String> engagementHorsFinance(DemandeMere demande) {
         if (bonSortieService.aDesSorties(demande)) {
             return Optional.of("Des articles sont déjà sortis du stock : annulez d'abord les bons de sortie.");
         }
@@ -77,8 +86,13 @@ public class AnnulationDemandeService {
         return Optional.empty();
     }
 
+    /**
+     * Annule la demande, ou demande à la Finance de confirmer si le paiement lui est déjà transmis.
+     *
+     * @return vrai si la demande est annulée, faux si l'annulation attend la réponse de la Finance
+     */
     @Transactional
-    public void annuler(DemandeMere demande, Utilisateur current, Authentication auth, String motif) {
+    public boolean annuler(DemandeMere demande, Utilisateur current, Authentication auth, String motif) {
         // Verrou partagé avec la création des bons, la transmission à la Finance et le paiement : les contrôles
         // ci-dessous voient tout engagement enregistré juste avant
         demandeMereService.verrouillerEtRelire(demande);
@@ -97,35 +111,109 @@ public class AnnulationDemandeService {
             throw new WorkflowException("Annulation impossible. " + e);
         });
 
-        demande.setMotifAnnulation(raison);
-        demande.setAnnulePar(current);
+        // Déjà transmise : seule la Finance sait si le paiement est parti, elle confirme ou refuse
+        if (demande.getStatutTransmissionFinance() == StatutTransmissionFinance.TRANSMISE_FINANCE) {
+            paiementDirectService.demanderAnnulation(demande, current, raison);
+            historiqueFinanceDemandeService.logAnnulationDemandee(demande, current, raison);
+            List<Utilisateur> financeUsers = utilisateurService.getUtilisateursByRole("FINANCE").stream()
+                    .filter(u -> !Habilitations.estAuteur(u, current, demande.getDemandeur()))
+                    .toList();
+            WorkflowService.apresCommit(() -> ess.envoyerMailAnnulationAConfirmer(demande, current, raison, financeUsers));
+            return false;
+        }
+        prononcer(demande, current, raison, current, raison);
+        return true;
+    }
+
+    // ── Réponse de la Finance ────────────────────────────────────────────────
+
+    /** Annulation en attente, et utilisateur Finance autre que son auteur et que le demandeur (sauf ADMIN). */
+    public boolean peutRepondre(DemandeMere demande, Utilisateur current, Authentication auth) {
+        return paiementDirectService.getAnnulationEnAttente(demande)
+                .filter(pd -> peutRepondre(pd, demande, current, auth))
+                .isPresent();
+    }
+
+    private static boolean peutRepondre(PaiementDirect pd, DemandeMere demande, Utilisateur current, Authentication auth) {
+        return WorkflowService.hasFinanceAccess(auth)
+                && Habilitations.respecteQuatreYeux(auth, current, pd.getAnnulationDemandeePar(), demande.getDemandeur());
+    }
+
+    /** La Finance certifie que rien n'est payé : la demande est annulée, au nom de qui l'a demandé. */
+    @Transactional
+    public void confirmerParFinance(DemandeMere demande, Utilisateur current, Authentication auth) {
+        PaiementDirect pd = annulationARepondre(demande, current, auth);
+        engagementHorsFinance(demande).ifPresent(e -> {
+            throw new WorkflowException("Annulation impossible. " + e);
+        });
+        prononcer(demande, pd.getAnnulationDemandeePar(), pd.getMotifAnnulationDemandee(), current,
+                "Annulation confirmée, aucun paiement fait");
+    }
+
+    /** La Finance refuse (par exemple : déjà payé) ; le paiement redevient à faire. Motif obligatoire. */
+    @Transactional
+    public void refuserParFinance(DemandeMere demande, Utilisateur current, Authentication auth, String motif) {
+        PaiementDirect pd = annulationARepondre(demande, current, auth);
+        String raison = motif == null ? "" : motif.trim();
+        if (raison.isEmpty()) {
+            throw new WorkflowException("Le motif du refus est obligatoire.");
+        }
+        Utilisateur auteur = pd.getAnnulationDemandeePar();
+        paiementDirectService.refuserAnnulation(pd);
+        historiqueFinanceDemandeService.logAnnulationRefusee(demande, current, raison);
+        WorkflowService.apresCommit(() -> ess.envoyerMailAnnulationRefusee(demande, current, raison, auteur));
+    }
+
+    private PaiementDirect annulationARepondre(DemandeMere demande, Utilisateur current, Authentication auth) {
+        demandeMereService.verrouillerEtRelire(demande);
+        PaiementDirect pd = paiementDirectService.getAnnulationEnAttente(demande)
+                .filter(p -> demande.getStatut() == StatutDemande.VALIDE)
+                .orElseThrow(() -> new WorkflowException("Aucune annulation n'attend de réponse pour cette demande."));
+        if (!peutRepondre(pd, demande, current, auth)) {
+            throw new WorkflowException("La réponse est réservée à la Finance, hors l'auteur de la demande "
+                    + "d'annulation et le demandeur.");
+        }
+        return pd;
+    }
+
+    /**
+     * Annule la demande et son paiement direct éventuel.
+     *
+     * @param auteur           valideur M.G. qui a voulu l'annulation, avec son motif
+     * @param acteur           auteur de la dernière action : le même, ou la Finance qui confirme
+     * @param commentaireFinance texte de l'historique Finance
+     */
+    private void prononcer(DemandeMere demande, Utilisateur auteur, String motif, Utilisateur acteur,
+                           String commentaireFinance) {
+        demande.setMotifAnnulation(motif);
+        demande.setAnnulePar(auteur);
         demande.setDateAnnulation(LocalDateTime.now());
         // Un paiement direct quitte la liste des paiements à faire ; son historique reste visible
         StatutTransmissionFinance finance = demande.getStatutTransmissionFinance();
-        boolean transmise = finance == StatutTransmissionFinance.TRANSMISE_FINANCE;
-        if (transmise || finance == StatutTransmissionFinance.A_TRANSMETTRE) {
+        if (finance == StatutTransmissionFinance.TRANSMISE_FINANCE || finance == StatutTransmissionFinance.A_TRANSMETTRE) {
             paiementDirectService.annuler(demande);
-            historiqueFinanceDemandeService.logPaiementAnnule(demande, current, raison);
+            historiqueFinanceDemandeService.logPaiementAnnule(demande, acteur, commentaireFinance);
         }
         demandeMereService.appliquerDecisionGlobale(demande, StatutDemande.ANNULEE);
 
-        List<Utilisateur> destinataires = destinataires(demande, current);
-        // La Finance n'est prévenue que si elle avait la demande à payer
-        List<Utilisateur> financeUsers = transmise ? utilisateurService.getUtilisateursByRole("FINANCE") : List.of();
-        validationDemandeService.logAnnulation(demande, current, raison);
-        WorkflowService.apresCommit(() -> ess.envoyerMailPaiementAnnule(demande, current, raison, financeUsers));
-        WorkflowService.apresCommit(() -> destinataires.forEach(u -> envoyerMail(demande, current, raison, u)));
+        List<Utilisateur> destinataires = destinataires(demande, auteur, acteur);
+        validationDemandeService.logAnnulation(demande, auteur, motif);
+        WorkflowService.apresCommit(() -> destinataires.forEach(u -> envoyerMail(demande, auteur, motif, u)));
     }
 
-    /** Le demandeur et ceux qui sont intervenus dans la validation, une fois chacun, sauf l'auteur. */
-    private List<Utilisateur> destinataires(DemandeMere demande, Utilisateur auteur) {
+    /**
+     * Le demandeur, ceux qui sont intervenus dans la validation et l'auteur de l'annulation, une fois
+     * chacun, sauf la personne qui vient d'agir.
+     */
+    private List<Utilisateur> destinataires(DemandeMere demande, Utilisateur auteur, Utilisateur acteur) {
         Map<Integer, Utilisateur> parId = new LinkedHashMap<>();
         if (demande.getDemandeur() != null) parId.put(demande.getDemandeur().getId(), demande.getDemandeur());
         for (ValidationDemande v : validationDemandeService.getHistorique(demande)) {
             if (v.getValidateur() != null) parId.putIfAbsent(v.getValidateur().getId(), v.getValidateur());
         }
+        if (auteur != null) parId.putIfAbsent(auteur.getId(), auteur);
         return parId.values().stream()
-                .filter(u -> !Habilitations.estLaMemePersonne(u, auteur))
+                .filter(u -> !Habilitations.estLaMemePersonne(u, acteur))
                 .filter(u -> u.getMail() != null && !u.getMail().isBlank())
                 .toList();
     }

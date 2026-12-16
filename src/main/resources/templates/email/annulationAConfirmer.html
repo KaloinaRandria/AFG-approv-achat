@@ -1,23 +1,22 @@
 <!DOCTYPE html>
 <html lang="fr" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragment/email :: page('Paiement direct annulé', 'ko', 'Ne pas payer', ~{::contenu})}">
+      th:replace="~{fragment/email :: page('Annulation à confirmer', 'attente', 'Ne pas payer', ~{::contenu})}">
 <body>
 <th:block th:fragment="contenu">
     <th:block th:replace="~{fragment/email :: bonjour(${destinataire})}"></th:block>
     <p style="margin: 0 0 16px;">
-        Cette demande de <strong>paiement direct</strong>, qui vous avait été transmise, a été annulée par les
-        Moyens Généraux : <strong>ne la payez pas</strong>. Si le paiement est déjà parti, prévenez-les sans attendre.
+        Les Moyens Généraux demandent l'annulation de ce <strong>paiement direct</strong>, qui vous avait été transmis.
+        <strong>Ne le payez pas</strong> : vérifiez qu'aucun paiement n'est parti, puis confirmez ou refusez l'annulation.
     </p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px; border-top: 1px solid #e6e9f0;">
         <tr th:replace="~{fragment/email :: ligne('Référence', ${id})}"></tr>
         <tr th:replace="~{fragment/email :: lignePersonne('Demandeur', ${demandeur})}"></tr>
         <tr th:replace="~{fragment/email :: ligne('Montant', ${montant})}"></tr>
         <tr th:replace="~{fragment/email :: ligne('Transmise le', ${dateTransmission})}"></tr>
-        <tr th:replace="~{fragment/email :: lignePersonne('Annulée par', ${auteur})}"></tr>
-        <tr th:replace="~{fragment/email :: ligne('Le', ${dateAnnulation})}"></tr>
+        <tr th:replace="~{fragment/email :: lignePersonne('Annulation demandée par', ${auteur})}"></tr>
     </table>
-    <th:block th:replace="~{fragment/email :: encadre('Motif', ${motif}, 'ko')}"></th:block>
-    <th:block th:replace="~{fragment/email :: bouton(${lienFiche}, 'Ouvrir la demande')}"></th:block>
+    <th:block th:replace="~{fragment/email :: encadre('Motif', ${motif}, 'info')}"></th:block>
+    <th:block th:replace="~{fragment/email :: bouton(${lienFiche}, 'Répondre')}"></th:block>
 </th:block>
 </body>
 </html>

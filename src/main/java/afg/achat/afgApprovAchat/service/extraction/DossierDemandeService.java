@@ -175,6 +175,8 @@ public class DossierDemandeService {
                 case TRANSMISSION_FINANCE -> "Transmission à la finance";
                 case PAIEMENT_EFFECTUE -> "Paiement effectué";
                 case PAIEMENT_ANNULE -> "Paiement annulé";
+                case ANNULATION_DEMANDEE -> "Annulation demandée";
+                case ANNULATION_REFUSEE -> "Annulation refusée";
             })),
             new Colonne<>("Utilisateur", h -> nom(h.getUtilisateur())),
             new Colonne<>("Commentaire", HistoriqueFinanceDemande::getCommentaire));

@@ -163,6 +163,7 @@ public class ExtractionListeService {
                 new Colonne<>("Taux du paiement", d -> si(p.apply(d), PaiementDirect::getTauxChange)),
                 new Colonne<>("Montant payé (Ar)", d -> si(p.apply(d), PaiementDirect::getMontantPayeAriary)),
                 new Colonne<>("Commentaire du paiement", d -> si(p.apply(d), PaiementDirect::getCommentairePaiement)),
+                new Colonne<>("Annulation demandée le", d -> si(p.apply(d), PaiementDirect::getDateAnnulationDemandee)),
                 new Colonne<>("Annulé par", d -> nom(d.getAnnulePar())),
                 new Colonne<>("Annulé le", DemandeMere::getDateAnnulation),
                 new Colonne<>("Motif de l'annulation", DemandeMere::getMotifAnnulation));
