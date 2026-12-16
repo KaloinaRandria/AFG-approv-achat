@@ -42,6 +42,7 @@ public class HistoriqueFinanceDemande {
 
     public enum ActionFinance {
         TRANSMISSION_FINANCE,
-        PAIEMENT_EFFECTUE
+        PAIEMENT_EFFECTUE,
+        PAIEMENT_ANNULE
     }
 }

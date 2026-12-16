@@ -95,6 +95,11 @@ public final class DemandeMereSpec {
                 predicates.add(cb.equal(root.get("statutTransmissionFinance"), c.statutTransmissionFinance()));
             }
 
+            // ── Déjà transmises à la Finance (écarte les annulées avant transmission) ──
+            if (c.transmisesSeulement()) {
+                predicates.add(cb.isNotNull(root.get("dateTransmissionFinance")));
+            }
+
             // ── Restriction sur les demandeurs visibles ──────────────────────
             if (c.demandeurIds() != null && !c.demandeurIds().isEmpty()) {
                 predicates.add(dmd.get("id").in(c.demandeurIds()));
@@ -148,7 +153,8 @@ public final class DemandeMereSpec {
             List<Integer>   myVisibleIds,
             TypeDemande     typeDemande,
             Integer         brouillonsDe,
-            boolean         masquerRefusees
+            boolean         masquerRefusees,
+            boolean         transmisesSeulement
     ) {
         // Builder statique
         public static Builder builder() { return new Builder(); }
@@ -173,6 +179,7 @@ public final class DemandeMereSpec {
             private TypeDemande   typeDemande   = null;
             private Integer       brouillonsDe  = null;
             private boolean       masquerRefusees = false;
+            private boolean       transmisesSeulement = false;
 
             public Builder num(String v)              { num = v == null ? "" : v.trim(); return this; }
             public Builder demandeur(String v)        { demandeur = v == null ? "" : v.trim(); return this; }
@@ -203,11 +210,13 @@ public final class DemandeMereSpec {
             public Builder brouillonsDe(Integer v)        { brouillonsDe = v; return this; }
             /** Écarte les demandes refusées et annulées (liste des demandes sans filtre de statut). */
             public Builder masquerRefusees(boolean v)     { masquerRefusees = v; return this; }
+            /** Paiements directs déjà transmis à la Finance, même annulés depuis. */
+            public Builder transmisesSeulement(boolean v) { transmisesSeulement = v; return this; }
 
             public SearchCriteria build() {
                 return new SearchCriteria(num, demandeur, type, priorite, motif,
                         statut, statuts, paiementDirectOnly, statutTransmissionFinance, statutsTransmissionFinance,
-                        dateFrom, dateTo, demandeurIds, roleStatuts, myStatut, myVisibleIds, typeDemande, brouillonsDe, masquerRefusees);
+                        dateFrom, dateTo, demandeurIds, roleStatuts, myStatut, myVisibleIds, typeDemande, brouillonsDe, masquerRefusees, transmisesSeulement);
             }
         }
     }

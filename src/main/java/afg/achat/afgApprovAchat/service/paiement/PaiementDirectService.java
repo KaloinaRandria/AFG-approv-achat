@@ -157,4 +157,22 @@ public class PaiementDirectService {
         return true;
     }
 
+    /**
+     * Abandonne le paiement d'une demande annulée. Les informations de transmission sont gardées.
+     * L'appelant a verrouillé la demande et vérifié qu'elle n'est pas payée.
+     *
+     * @throws IllegalStateException si le paiement est déjà fait
+     */
+    @Transactional
+    public void annuler(DemandeMere demande) {
+        paiementDirectRepo.findByDemande(demande).ifPresent(pd -> {
+            if (pd.getStatut() == PaiementDirect.StatutPaiementDirect.PAYEE) {
+                throw new IllegalStateException("Paiement direct déjà payé : " + demande.getId());
+            }
+            pd.setStatut(PaiementDirect.StatutPaiementDirect.ANNULE);
+            paiementDirectRepo.save(pd);
+        });
+        demande.setStatutTransmissionFinance(DemandeMere.StatutTransmissionFinance.ANNULEE);
+    }
+
 }

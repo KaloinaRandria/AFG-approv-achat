@@ -241,6 +241,10 @@
                                       th:if="${demande.statutTransmissionFinance != null and demande.statutTransmissionFinance.name() == 'PAYEE'}">
                                     <i class="fas fa-check-circle me-1"></i>Payée
                                 </span>
+                                <th:block th:if="${demande.statutTransmissionFinance != null and demande.statutTransmissionFinance.name() == 'ANNULEE'}">
+                                    <span class="badge bg-secondary"><i class="fas fa-ban me-1"></i>Annulée</span>
+                                    <div class="small text-muted mt-1" th:text="${demande.motifAnnulation}"></div>
+                                </th:block>
                                 <div class="small text-muted mt-1" th:if="${reglements != null and reglements.containsKey(demande.id)}"
                                      th:text="${reglements.get(demande.id)}"></div>
                             </td>

@@ -106,6 +106,8 @@ public class DemandeMereService {
     @Transactional
     public boolean marquerCommePayee(DemandeMere demande, Utilisateur utilisateur, String commentaire,
                                      PaiementDirectService.Reglement reglement) {
+        // Une annulation simultanée par les Moyens Généraux ne doit pas laisser payer la demande
+        verrouillerEtRelire(demande);
         if (!estPaiementDirect(demande)) return false;
         return paiementDirectService.marquerCommePayee(demande, utilisateur, commentaire, reglement);
     }

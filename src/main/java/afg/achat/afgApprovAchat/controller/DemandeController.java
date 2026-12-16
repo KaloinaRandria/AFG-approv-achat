@@ -1157,8 +1157,9 @@ public class DemandeController {
     /**
      * Liste unique des paiements directs (Moyens Généraux + Finance).
      * Les statuts visibles dépendent du rôle :
-     *  - MG / Admin / Audit (lecture) : à transmettre, transmise à la finance, payée
-     *  - Finance (lecture) : transmise à la finance, payée
+     *  - MG / Admin / Audit (lecture) : à transmettre, transmise à la finance, payée, annulée
+     *  - Finance (lecture) : transmise à la finance, payée, annulée après transmission
+     * Les annulées n'apparaissent que si on les demande par le filtre de statut.
      */
     @GetMapping("/paiements-directs")
     public String listePaiementsDirects(
@@ -1199,10 +1200,13 @@ public class DemandeController {
                 .type(type)
                 .priorite(priorite)
                 .motif(motif)
-                .statut(StatutDemande.VALIDE)
+                .statut(statutChoisi == DemandeMere.StatutTransmissionFinance.ANNULEE
+                        ? StatutDemande.ANNULEE : StatutDemande.VALIDE)
                 .paiementDirectOnly(true)
                 .statutTransmissionFinance(statutChoisi)
                 .statutsTransmissionFinance(statutChoisi == null ? visibles : null)
+                .transmisesSeulement(statutChoisi == DemandeMere.StatutTransmissionFinance.ANNULEE
+                        && !visibles.contains(DemandeMere.StatutTransmissionFinance.A_TRANSMETTRE))
                 .dateFrom(DemandeMereService.toFrom(dateFrom))
                 .dateTo(DemandeMereService.toTo(dateTo))
                 .build();
@@ -1215,6 +1219,7 @@ public class DemandeController {
                 case A_TRANSMETTRE     -> transmissionFiltre.put(st.name(), "À transmettre");
                 case TRANSMISE_FINANCE -> transmissionFiltre.put(st.name(), "Transmise à la finance");
                 case PAYEE             -> transmissionFiltre.put(st.name(), "Payée");
+                case ANNULEE           -> transmissionFiltre.put(st.name(), "Annulée");
                 default -> {}
             }
         }
@@ -1260,12 +1265,14 @@ public class DemandeController {
             return List.of(
                     DemandeMere.StatutTransmissionFinance.A_TRANSMETTRE,
                     DemandeMere.StatutTransmissionFinance.TRANSMISE_FINANCE,
-                    DemandeMere.StatutTransmissionFinance.PAYEE);
+                    DemandeMere.StatutTransmissionFinance.PAYEE,
+                    DemandeMere.StatutTransmissionFinance.ANNULEE);
         }
         if (hasFinanceReadAccess(auth)) {
             return List.of(
                     DemandeMere.StatutTransmissionFinance.TRANSMISE_FINANCE,
-                    DemandeMere.StatutTransmissionFinance.PAYEE);
+                    DemandeMere.StatutTransmissionFinance.PAYEE,
+                    DemandeMere.StatutTransmissionFinance.ANNULEE);
         }
         return List.of();
     }

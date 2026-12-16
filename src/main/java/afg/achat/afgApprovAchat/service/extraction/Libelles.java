@@ -43,6 +43,7 @@ final class Libelles {
             case A_TRANSMETTRE -> "À transmettre";
             case TRANSMISE_FINANCE -> "Transmise à la finance";
             case PAYEE -> "Payée";
+            case ANNULEE -> "Annulée";
         };
     }
 

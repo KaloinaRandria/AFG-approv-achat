@@ -279,6 +279,37 @@ public class EmailSenderService {
         }
     }
 
+    /** Prévient la Finance qu'un paiement direct qui lui avait été transmis est annulé : ne pas payer. */
+    public void envoyerMailPaiementAnnule(DemandeMere demande, Utilisateur auteur, String motif,
+                                          List<Utilisateur> financeUsers) {
+        if (financeUsers == null) return;
+        DateTimeFormatter format = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+        for (Utilisateur destinataire : financeUsers) {
+            if (destinataire.getMail() == null || destinataire.getMail().isBlank()) continue;
+
+            Map<String, Object> props = new HashMap<>();
+            props.put("id",               demande.getId());
+            props.put("demandeur",        demande.getDemandeur());
+            props.put("auteur",           auteur);
+            props.put("destinataire",     destinataire);
+            props.put("dateAnnulation",   demande.getDateAnnulation().format(format));
+            props.put("dateTransmission", demande.getDateTransmissionFinance() == null ? "—"
+                    : demande.getDateTransmissionFinance().format(format));
+            props.put("montant",          afg.achat.afgApprovAchat.service.util.FormatNumber.montant(
+                    demande.getTotalEstime() != null ? demande.getTotalEstime() : demande.getTotalPrix(),
+                    demande.getCodeDevise()));
+            props.put("motif",            motif);
+            props.put("lienFiche",        baseUrl + "/demande/fiche/" + demande.getId());
+
+            this.sendEmail(new Mail(
+                    "paiementAnnuleFinance",
+                    destinataire.getMail(),
+                    "[AFG Bank - Demande Achat - Paiement Direct] - Ne pas payer : demande N°" + demande.getId() + " annulée",
+                    props
+            ));
+        }
+    }
+
     /**
      * Notifie tous les utilisateurs Finance qu'un paiement direct a été effectué.
      *

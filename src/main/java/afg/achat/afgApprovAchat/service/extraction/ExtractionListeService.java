@@ -131,10 +131,12 @@ public class ExtractionListeService {
 
     public Extraction paiementsDirects(RechercheDemande r, DemandeMere.StatutTransmissionFinance statut, Utilisateur auditeur) {
         List<DemandeMere.StatutTransmissionFinance> visibles = List.of(DemandeMere.StatutTransmissionFinance.A_TRANSMETTRE,
-                DemandeMere.StatutTransmissionFinance.TRANSMISE_FINANCE, DemandeMere.StatutTransmissionFinance.PAYEE);
+                DemandeMere.StatutTransmissionFinance.TRANSMISE_FINANCE, DemandeMere.StatutTransmissionFinance.PAYEE,
+                DemandeMere.StatutTransmissionFinance.ANNULEE);
         DemandeMere.StatutTransmissionFinance filtre = statut != null && visibles.contains(statut) ? statut : null;
         List<DemandeMere> demandes = tout(TypeExtraction.PAIEMENTS_DIRECTS, demandeMereService.search(
-                r.criteres().statut(StatutDemande.VALIDE).paiementDirectOnly(true)
+                r.criteres().statut(filtre == DemandeMere.StatutTransmissionFinance.ANNULEE
+                                ? StatutDemande.ANNULEE : StatutDemande.VALIDE).paiementDirectOnly(true)
                         .statutTransmissionFinance(filtre)
                         .statutsTransmissionFinance(filtre == null ? visibles : null).build(),
                 0, LIGNES_MAX, r.sort(), r.dir()));
@@ -160,7 +162,10 @@ public class ExtractionListeService {
                 new Colonne<>("Devise payée", d -> si(p.apply(d), PaiementDirect::getCodeDevise)),
                 new Colonne<>("Taux du paiement", d -> si(p.apply(d), PaiementDirect::getTauxChange)),
                 new Colonne<>("Montant payé (Ar)", d -> si(p.apply(d), PaiementDirect::getMontantPayeAriary)),
-                new Colonne<>("Commentaire du paiement", d -> si(p.apply(d), PaiementDirect::getCommentairePaiement)));
+                new Colonne<>("Commentaire du paiement", d -> si(p.apply(d), PaiementDirect::getCommentairePaiement)),
+                new Colonne<>("Annulé par", d -> nom(d.getAnnulePar())),
+                new Colonne<>("Annulé le", DemandeMere::getDateAnnulation),
+                new Colonne<>("Motif de l'annulation", DemandeMere::getMotifAnnulation));
         return fichier(TypeExtraction.PAIEMENTS_DIRECTS, auditeur, r.filtres().avec("Statut", transmission(filtre)),
                 demandes.size(), x -> x.feuille("Paiements directs", colonnes, demandes));
     }

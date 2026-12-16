@@ -20,6 +20,11 @@ public class HistoriqueFinanceDemandeService {
         logAction(demande, utilisateur, HistoriqueFinanceDemande.ActionFinance.TRANSMISSION_FINANCE, commentaire);
     }
 
+    /** Paiement direct abandonné avec l'annulation de la demande. */
+    public void logPaiementAnnule(DemandeMere demande, Utilisateur utilisateur, String motif) {
+        logAction(demande, utilisateur, HistoriqueFinanceDemande.ActionFinance.PAIEMENT_ANNULE, motif);
+    }
+
     /** Paiement, avec le règlement saisi par la Finance (montant, cours, contre-valeur en ariary). */
     public void logPaiementEffectue(DemandeMere demande, Utilisateur utilisateur, String commentaire,
                                     PaiementDirect paiement) {

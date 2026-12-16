@@ -149,10 +149,12 @@ public class WorkflowService {
             return true;
         }
 
-        // La finance consulte les paiements directs qui lui ont été transmis
+        // La finance consulte les paiements directs qui lui ont été transmis, même annulés depuis
         if (hasFinanceReadAccess(auth)
                 && (tf == DemandeMere.StatutTransmissionFinance.TRANSMISE_FINANCE
-                || tf == DemandeMere.StatutTransmissionFinance.PAYEE)) {
+                || tf == DemandeMere.StatutTransmissionFinance.PAYEE
+                || (tf == DemandeMere.StatutTransmissionFinance.ANNULEE
+                    && demande.getDateTransmissionFinance() != null))) {
             return true;
         }
 

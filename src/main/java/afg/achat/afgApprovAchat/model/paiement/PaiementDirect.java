@@ -108,6 +108,8 @@ public class PaiementDirect {
     public enum StatutPaiementDirect {
         A_TRANSMETTRE,
         TRANSMISE_FINANCE,
-        PAYEE
+        PAYEE,
+        /** Demande annulée avant paiement : motif, auteur et date sont sur la demande. */
+        ANNULE
     }
 }

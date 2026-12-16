@@ -174,6 +174,7 @@ public class DossierDemandeService {
             new Colonne<>("Action", h -> si(h.getActionFinance(), a -> switch (a) {
                 case TRANSMISSION_FINANCE -> "Transmission à la finance";
                 case PAIEMENT_EFFECTUE -> "Paiement effectué";
+                case PAIEMENT_ANNULE -> "Paiement annulé";
             })),
             new Colonne<>("Utilisateur", h -> nom(h.getUtilisateur())),
             new Colonne<>("Commentaire", HistoriqueFinanceDemande::getCommentaire));

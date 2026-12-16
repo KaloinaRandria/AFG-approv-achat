@@ -162,7 +162,9 @@ public class DemandeMere implements DocumentEnDevise {
         NON_CONCERNEE,
         A_TRANSMETTRE,
         TRANSMISE_FINANCE,
-        PAYEE
+        PAYEE,
+        /** Demande annulée avant paiement ; transmise à la Finance si dateTransmissionFinance est renseignée. */
+        ANNULEE
     }
 
     public void setId(IdGenerator idGenerator) {

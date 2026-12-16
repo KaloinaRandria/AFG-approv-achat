@@ -11,7 +11,10 @@ import afg.achat.afgApprovAchat.service.BonSortieService;
 import afg.achat.afgApprovAchat.service.bonCommande.BonCommandeService;
 import afg.achat.afgApprovAchat.service.demande.DemandeMereService;
 import afg.achat.afgApprovAchat.service.demande.ValidationDemandeService;
+import afg.achat.afgApprovAchat.service.paiement.PaiementDirectService;
 import afg.achat.afgApprovAchat.service.securite.Habilitations;
+import afg.achat.afgApprovAchat.service.util.HistoriqueFinanceDemandeService;
+import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -29,9 +32,12 @@ import java.util.Optional;
  * Annulation d'une demande validée dont le besoin a disparu.
  *
  * <p>Elle n'est possible que tant que rien n'est engagé : pas de bon de commande actif, pas
- * d'article sorti du stock, pas de transmission à la Finance. Sinon, {@link #engagement} dit ce
+ * d'article sorti du stock, pas de paiement. Sinon, {@link #engagement} dit ce
  * qu'il faut défaire d'abord. Elle est prononcée par le valideur des Moyens Généraux
  * (MOYENS_GENERAUX + CHECKER), jamais pour sa propre demande (quatre yeux, sauf ADMIN).</p>
+ *
+ * <p>Un paiement direct s'annule jusqu'à son paiement, même transmis à la Finance : elle est alors
+ * prévenue par mail de ne pas payer.</p>
  *
  * <p>Une annulation est définitive et distincte d'un refus : la demande garde son numéro et ses
  * validations, avec le motif, l'auteur et la date de l'annulation.</p>
@@ -44,6 +50,9 @@ public class AnnulationDemandeService {
     private final BonCommandeService bonCommandeService;
     private final BonSortieService bonSortieService;
     private final ValidationDemandeService validationDemandeService;
+    private final PaiementDirectService paiementDirectService;
+    private final HistoriqueFinanceDemandeService historiqueFinanceDemandeService;
+    private final UtilisateurService utilisateurService;
     private final EmailSenderService ess;
 
     /** Demande validée, et utilisateur habilité à l'annuler (les engagements sont vérifiés à part). */
@@ -54,12 +63,8 @@ public class AnnulationDemandeService {
 
     /** Ce qui engage déjà la demande et empêche de l'annuler ; vide si rien n'est engagé. */
     public Optional<String> engagement(DemandeMere demande) {
-        StatutTransmissionFinance finance = demande.getStatutTransmissionFinance();
-        if (finance == StatutTransmissionFinance.PAYEE) {
-            return Optional.of("La demande est déjà payée.");
-        }
-        if (finance == StatutTransmissionFinance.TRANSMISE_FINANCE) {
-            return Optional.of("La demande est déjà transmise à la Finance pour paiement.");
+        if (demande.getStatutTransmissionFinance() == StatutTransmissionFinance.PAYEE) {
+            return Optional.of("La demande est déjà payée par la Finance.");
         }
         if (bonSortieService.aDesSorties(demande)) {
             return Optional.of("Des articles sont déjà sortis du stock : annulez d'abord les bons de sortie.");
@@ -74,7 +79,7 @@ public class AnnulationDemandeService {
 
     @Transactional
     public void annuler(DemandeMere demande, Utilisateur current, Authentication auth, String motif) {
-        // Verrou partagé avec la création des bons et la transmission à la Finance : les contrôles
+        // Verrou partagé avec la création des bons, la transmission à la Finance et le paiement : les contrôles
         // ci-dessous voient tout engagement enregistré juste avant
         demandeMereService.verrouillerEtRelire(demande);
         if (demande.getStatut() != StatutDemande.VALIDE) {
@@ -95,12 +100,20 @@ public class AnnulationDemandeService {
         demande.setMotifAnnulation(raison);
         demande.setAnnulePar(current);
         demande.setDateAnnulation(LocalDateTime.now());
-        // Un paiement direct pas encore transmis quitte la liste des paiements à faire
-        demande.setStatutTransmissionFinance(StatutTransmissionFinance.NON_CONCERNEE);
+        // Un paiement direct quitte la liste des paiements à faire ; son historique reste visible
+        StatutTransmissionFinance finance = demande.getStatutTransmissionFinance();
+        boolean transmise = finance == StatutTransmissionFinance.TRANSMISE_FINANCE;
+        if (transmise || finance == StatutTransmissionFinance.A_TRANSMETTRE) {
+            paiementDirectService.annuler(demande);
+            historiqueFinanceDemandeService.logPaiementAnnule(demande, current, raison);
+        }
         demandeMereService.appliquerDecisionGlobale(demande, StatutDemande.ANNULEE);
 
         List<Utilisateur> destinataires = destinataires(demande, current);
+        // La Finance n'est prévenue que si elle avait la demande à payer
+        List<Utilisateur> financeUsers = transmise ? utilisateurService.getUtilisateursByRole("FINANCE") : List.of();
         validationDemandeService.logAnnulation(demande, current, raison);
+        WorkflowService.apresCommit(() -> ess.envoyerMailPaiementAnnule(demande, current, raison, financeUsers));
         WorkflowService.apresCommit(() -> destinataires.forEach(u -> envoyerMail(demande, current, raison, u)));
     }
 

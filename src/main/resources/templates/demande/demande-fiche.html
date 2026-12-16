@@ -291,6 +291,13 @@
                                                 <div class="dm-sub" th:if="${paiementDirect != null and paiementDirect.reglementSaisi}"
                                                      th:text="${paiementDirect.libelleReglement}"></div>
                                             </th:block>
+                                            <th:block th:case="'ANNULEE'">
+                                                <span class="badge bg-secondary"><i class="fas fa-ban me-1"></i>Paiement annulé</span>
+                                                <div class="dm-sub"
+                                                     th:text="${demande.dateTransmissionFinance != null
+                                                              ? 'transmise le ' + #temporals.format(demande.dateTransmissionFinance, 'dd/MM/yyyy HH:mm')
+                                                              : 'avant transmission'}"></div>
+                                            </th:block>
                                         </div>
                                     </div>
                                 </div>
@@ -1455,6 +1462,10 @@
                                                           th:if="${h.actionFinance != null and h.actionFinance.name() == 'PAIEMENT_EFFECTUE'}">
                                                         Paiement effectué
                                                     </span>
+                                                    <span class="badge bg-secondary"
+                                                          th:if="${h.actionFinance != null and h.actionFinance.name() == 'PAIEMENT_ANNULE'}">
+                                                        Paiement annulé
+                                                    </span>
                                                 </td>
                                                 <td th:text="${h.commentaire != null && !h.commentaire.isBlank() ? h.commentaire : '-'}">-</td>
                                             </tr>
@@ -1697,6 +1708,12 @@
                         <span th:text="${engagement}"></span>
                     </div>
                     <th:block th:if="${engagement == null}">
+                        <div class="alert alert-warning"
+                             th:if="${demande.statutTransmissionFinance?.name() == 'TRANSMISE_FINANCE'}">
+                            <strong>Demande déjà transmise à la Finance.</strong>
+                            Vérifiez avec elle que le paiement n'est pas parti avant d'annuler.
+                            Elle sera prévenue par mail de ne pas payer.
+                        </div>
                         <p class="small text-muted">
                             Le stock réservé sera libéré et la demande ne pourra plus être commandée, sortie ni payée.
                             Le demandeur et les valideurs seront prévenus par mail. Cette annulation est définitive :

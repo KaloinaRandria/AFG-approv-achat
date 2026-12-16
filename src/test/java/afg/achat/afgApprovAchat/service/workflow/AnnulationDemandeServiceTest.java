@@ -11,6 +11,9 @@ import afg.achat.afgApprovAchat.service.BonSortieService;
 import afg.achat.afgApprovAchat.service.bonCommande.BonCommandeService;
 import afg.achat.afgApprovAchat.service.demande.DemandeMereService;
 import afg.achat.afgApprovAchat.service.demande.ValidationDemandeService;
+import afg.achat.afgApprovAchat.service.paiement.PaiementDirectService;
+import afg.achat.afgApprovAchat.service.util.HistoriqueFinanceDemandeService;
+import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,6 +42,9 @@ class AnnulationDemandeServiceTest {
     @Mock BonCommandeService bonCommandeService;
     @Mock BonSortieService bonSortieService;
     @Mock ValidationDemandeService validationDemandeService;
+    @Mock PaiementDirectService paiementDirectService;
+    @Mock HistoriqueFinanceDemandeService historiqueFinanceDemandeService;
+    @Mock UtilisateurService utilisateurService;
     @Mock EmailSenderService ess;
     @InjectMocks AnnulationDemandeService service;
 
@@ -68,6 +74,31 @@ class AnnulationDemandeServiceTest {
         assertEquals("Projet abandonné", demande.getMotifAnnulation());
         assertSame(mg, demande.getAnnulePar());
         assertNotNull(demande.getDateAnnulation());
+        verify(paiementDirectService).annuler(demande);
+        verify(historiqueFinanceDemandeService).logPaiementAnnule(demande, mg, "Projet abandonné");
+        // La Finance n'avait pas encore reçu la demande : pas de mail pour elle
+        verify(utilisateurService, never()).getUtilisateursByRole(any());
+    }
+
+    @Test
+    void annuleUnPaiementTransmisEtPrevientLaFinance() {
+        demande.setStatutTransmissionFinance(StatutTransmissionFinance.TRANSMISE_FINANCE);
+        List<Utilisateur> finance = List.of(utilisateur(40));
+        when(utilisateurService.getUtilisateursByRole("FINANCE")).thenReturn(finance);
+
+        service.annuler(demande, mg, checker, "Doublon");
+
+        verify(paiementDirectService).annuler(demande);
+        verify(historiqueFinanceDemandeService).logPaiementAnnule(demande, mg, "Doublon");
+        verify(demandeMereService).appliquerDecisionGlobale(demande, StatutDemande.ANNULEE);
+        verify(ess).envoyerMailPaiementAnnule(demande, mg, "Doublon", finance);
+    }
+
+    @Test
+    void sansPaiementDirectRienNEstTraceCoteFinance() {
+        service.annuler(demande, mg, checker, "Doublon");
+
+        verifyNoInteractions(paiementDirectService, historiqueFinanceDemandeService);
         assertEquals(StatutTransmissionFinance.NON_CONCERNEE, demande.getStatutTransmissionFinance());
     }
 
@@ -120,28 +151,27 @@ class AnnulationDemandeServiceTest {
     }
 
     @Test
-    void refuseeSiTransmiseOuPayee() {
-        demande.setStatutTransmissionFinance(StatutTransmissionFinance.TRANSMISE_FINANCE);
-        refuse(mg, checker, "x", "Finance");
+    void refuseeSiPayee() {
         demande.setStatutTransmissionFinance(StatutTransmissionFinance.PAYEE);
         refuse(mg, checker, "x", "payée");
     }
 
     @Test
     void laRelectureSousVerrouLEmporteSurLEcran() {
-        // Entre l'affichage et le clic, la demande a été transmise à la Finance
+        // Entre l'affichage et le clic, la Finance a payé la demande
+        demande.setStatutTransmissionFinance(StatutTransmissionFinance.TRANSMISE_FINANCE);
         doAnswer(i -> {
-            demande.setStatutTransmissionFinance(StatutTransmissionFinance.TRANSMISE_FINANCE);
+            demande.setStatutTransmissionFinance(StatutTransmissionFinance.PAYEE);
             return null;
         }).when(demandeMereService).verrouillerEtRelire(demande);
-        refuse(mg, checker, "x", "Finance");
+        refuse(mg, checker, "x", "payée");
     }
 
     private void refuse(Utilisateur u, Authentication auth, String motif, String extrait) {
         WorkflowException e = assertThrows(WorkflowException.class, () -> service.annuler(demande, u, auth, motif));
         assertTrue(e.getMessage().contains(extrait), e.getMessage());
         verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
-        verifyNoInteractions(ess);
+        verifyNoInteractions(ess, paiementDirectService, historiqueFinanceDemandeService);
     }
 
     private static ValidationDemande action(Utilisateur u) {
