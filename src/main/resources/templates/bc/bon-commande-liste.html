@@ -19,10 +19,12 @@
             <h1 class="fw-bold text-gradient-blue">
                 <i class="fas fa-file-invoice icon-gradient-blue"></i> Bons de commande
             </h1>
-            <a th:replace="~{fragment/extraction :: bouton('bons-commande', ${urlPagination})}"></a>
-            <a th:if="${peutCreer}" th:href="@{/bon-commande/manuel/nouveau}" class="btn btn-gradient-green">
-                <i class="fas fa-plus-circle me-1"></i> Nouveau bon de commande
-            </a>
+            <div class="d-flex flex-wrap gap-2">
+                <a th:replace="~{fragment/extraction :: bouton('bons-commande', ${urlPagination})}"></a>
+                <a th:if="${peutCreer}" th:href="@{/bon-commande/manuel/nouveau}" class="btn btn-gradient-green">
+                    <i class="fas fa-plus-circle me-1"></i> Nouveau bon de commande
+                </a>
+            </div>
         </div>
 
         <!-- Recherche multicritère -->

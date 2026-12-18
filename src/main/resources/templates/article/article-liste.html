@@ -16,20 +16,18 @@
 
 <div class="main-content">
     <section>
-        <!-- En-tête avec icônes en dégradé bleu -->
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h1 class="fw-bold text-gradient-blue">
-                <i class="fas fa-box me-3 icon-gradient-blue"></i> Liste des Articles
+                <i class="fas fa-box icon-gradient-blue"></i> Articles
             </h1>
-            <div>
+            <div class="d-flex flex-wrap gap-2">
                 <a th:replace="~{fragment/extraction :: bouton('articles', ${urlPagination})}"></a>
-                <!-- Dans votre HTML -->
-                <a th:href="@{/stock/etat-stock}" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','IT','AUDIT')" class="btn btn-gradient-blue me-2">
-                    <i class="fas fa-warehouse me-3"></i>État de stock
+                <a th:href="@{/stock/etat-stock}" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','IT','AUDIT')" class="btn btn-outline-secondary">
+                    <i class="fas fa-warehouse me-1"></i> État de stock
                 </a>
 
                 <a th:href="@{/article/add}" sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')" class="btn btn-gradient-green">
-                    <i class="fas fa-plus-circle me-1"></i>Nouvel article
+                    <i class="fas fa-plus-circle me-1"></i> Nouvel article
                 </a>
             </div>
         </div>
@@ -70,15 +68,12 @@
                     <!-- Taille page (fragment commun ; select id="fTaille") -->
                     <div th:replace="~{fragment/pagination :: taille(${size})}"></div>
 
-                    <!-- Indicateur de chargement + bouton reset -->
-                    <div class="col-md-12 d-flex gap-2 align-items-center mt-2">
-                <span id="searchSpinner" class="d-none">
-                    <span class="spinner-border spinner-border-sm text-primary me-1"></span>
-                    <small class="text-muted">Recherche...</small>
-                </span>
-                        <a class="btn btn-outline-secondary btn-sm" th:href="@{/article/list}" title="Réinitialiser">
-                            <i class="fas fa-times me-1"></i>Réinitialiser
-                        </a>
+                    <!-- Recherche instantanée : pas de bouton Filtrer -->
+                    <div class="col-md d-flex gap-2 align-items-center">
+                        <a class="btn btn-outline-secondary" th:href="@{/article/list}">Réinitialiser</a>
+                        <span id="searchSpinner" class="d-none small text-muted">
+                            <span class="spinner-border spinner-border-sm text-primary me-1"></span>Recherche…
+                        </span>
                     </div>
                 </div>
             </div>
@@ -86,32 +81,34 @@
 
         <div class="card shadow-lg border-0">
             <div class="card-body">
+                <div class="text-muted small mb-2" id="compteListe"
+                     th:text="${articlesPage.totalElements} + ' article(s)'"></div>
                 <div class="table-responsive">
-                    <table class="table table-striped table-hover table-bordered dt-head-gradient">
+                    <table class="table table-hover align-middle">
                         <thead>
                         <tr>
                             <th>
-                                <i class="fas fa-hashtag me-2 icon-gradient-light-blue"></i>Code
+                                Code
                             </th>
 
                             <th>
-                                <i class="fas fa-tag me-2 icon-gradient-light-blue"></i>Désignation
+                                Désignation
                             </th>
 
                             <th>
-                                <i class="fas fa-layer-group me-2 icon-gradient-light-blue"></i>Famille
+                                Famille
                             </th>
 
                             <th sec:authorize="hasAnyRole('ROLE_ADMIN','ROLE_MOYENS_GENERAUX')">
-                                <i class="fas fa-chart-line me-2 icon-gradient-light-blue"></i>Seuil Minimum
+                                Seuil minimum
                             </th>
 
                             <th>
-                                <i class="fas fa-balance-scale me-2 icon-gradient-light-blue"></i>UDM
+                                UDM
                             </th>
 
                             <th>
-                                <i class="fas fa-cogs me-2 icon-gradient-light-blue"></i>Actions
+                                Actions
                             </th>
 
                         </tr>
@@ -584,6 +581,8 @@
         // Même rendu que le fragment commun fragment/pagination :: pagination(page, url)
         function renderPagination(data, params) {
             const conteneur = document.getElementById('articlesPagination');
+            const compte = document.getElementById('compteListe');
+            if (compte) compte.textContent = (data.totalElements || 0) + ' article(s)';
             if (!conteneur) return;
             if (!data.totalElements) { conteneur.innerHTML = ''; return; }
 

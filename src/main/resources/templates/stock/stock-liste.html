@@ -20,27 +20,26 @@
         <!-- En-tête -->
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h1 class="fw-bold text-gradient-blue">
-                <i class="fas fa-warehouse me-3 icon-gradient-blue"></i> État de Stock
+                <i class="fas fa-warehouse icon-gradient-blue"></i> État de stock
             </h1>
-
-            <div>
+            <div class="d-flex flex-wrap gap-2">
                 <a th:replace="~{fragment/extraction :: bouton('etat-stock', ${urlPagination})}"></a>
-                <!-- Bouton pour voir les notifications dans un modal -->
-                <button type="button" class="btn btn-gradient-orange me-2 position-relative notification-btn-main"
+                <!-- Notifications de stock, dans une fenêtre -->
+                <button type="button" class="btn btn-outline-secondary position-relative notification-btn-main"
                         data-bs-toggle="modal" data-bs-target="#notificationsModal">
-                    <i class="fas fa-bell me-2"></i> Notifications
+                    <i class="fas fa-bell me-1"></i> Notifications
                     <span th:if="${alertesCount != null && alertesCount > 0}"
                           class="notification-badge-main badge rounded-pill bg-danger border border-2 border-white">
-        <span th:text="${alertesCount > 99 ? '99+' : alertesCount}"></span>
-        <span class="visually-hidden">alertes non lues</span>
-    </span>
+                        <span th:text="${alertesCount > 99 ? '99+' : alertesCount}"></span>
+                        <span class="visually-hidden">alertes non lues</span>
+                    </span>
                 </button>
-
-                <a th:href="@{/article/list}" class="btn btn-gradient-blue">
-                    <i class="fas fa-box me-3"></i> Liste des Articles
+                <a th:href="@{/article/list}" class="btn btn-outline-secondary">
+                    <i class="fas fa-box me-1"></i> Articles
                 </a>
             </div>
         </div>
+
         <!-- Recherche multicritère -->
         <div class="card shadow-lg border-0 mb-3">
             <div class="card-body">
@@ -95,58 +94,18 @@
                      th:text="${etatStocks.totalElements} + ' article(s)'"></div>
 
                 <div class="table-responsive">
-                    <table id="etatStockTable" class="table table-striped table-hover table-bordered dt-head-gradient">
+                    <table id="etatStockTable" class="table table-hover align-middle">
                         <thead>
                         <tr>
-                            <th class="text-start">
-                                <a class="text-decoration-none text-dark">
-                                    <i class="fas fa-hashtag me-2 icon-gradient-light-blue"></i>Code Article
-                                </a>
-                            </th>
-
-                            <th class="text-start">
-                                <a class="text-decoration-none text-dark">
-                                    <i class="fas fa-box me-2 icon-gradient-light-blue"></i>Désignation
-                                </a>
-                            </th>
-
-                            <th class="text-start">
-                                <a class="text-decoration-none text-dark">
-                                    <i class="fas fa-chart-line me-2 icon-gradient-light-blue"></i>Seuil Minimum
-                                </a>
-                            </th>
-
-                            <th class="text-start">
-                                <a class="text-decoration-none text-dark">
-                                    <i class="fas fa-sign-in-alt me-2 icon-gradient-light-blue"></i>Entrée
-                                </a>
-                            </th>
-
-                            <th class="text-start">
-                                <a class="text-decoration-none text-dark">
-                                    <i class="fas fa-sign-out-alt me-2 icon-gradient-light-blue"></i>Sortie
-                                </a>
-                            </th>
-
-                            <th class="text-start">
-                                <a class="text-decoration-none text-dark">
-                                    <i class="fas fa-chart-pie me-2 icon-gradient-light-blue"></i>Stock Disponible
-                                </a>
-                            </th>
-
-                            <th class="text-start">
-                                <a class="text-decoration-none text-dark">
-                                    <i class="fas fa-balance-scale me-2 icon-gradient-light-blue"></i>UDM
-                                </a>
-                            </th>
-
-                            <th class="text-start">
-                                <i class="fas fa-bell me-2 icon-gradient-light-blue"></i>État
-                            </th>
-
-                            <th class="text-start">
-                                <i class="fas fa-history me-2 icon-gradient-light-blue"></i>Historiques
-                            </th>
+                            <th class="text-nowrap">Code article</th>
+                            <th>Désignation</th>
+                            <th class="text-end">Seuil minimum</th>
+                            <th class="text-end">Entrée</th>
+                            <th class="text-end">Sortie</th>
+                            <th class="text-end">Stock disponible</th>
+                            <th>UDM</th>
+                            <th class="text-center">État</th>
+                            <th class="text-center">Historique</th>
                         </tr>
                         </thead>
 
@@ -155,30 +114,13 @@
                             <td colspan="9" class="text-center text-muted py-4">Aucun article.</td>
                         </tr>
                         <tr th:each="e : ${etatStocks.content}">
-                            <td>
-                                <strong th:text="${e.codeArticle}"></strong>
-                            </td>
-                            <td th:text="${e.designation}">
-                            </td>
-                            <td class="text-end fw-bold text-seuil"
-                                th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).format(e.seuilMin)}">
-                            </td>
-
-                            <td class="text-end fw-bold text-entree"
-                                th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).format(e.totalEntree)}">
-                            </td>
-
-                            <td class="text-end fw-bold text-sortie"
-                                th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).format(e.totalSortie)}">
-                            </td>
-
-                            <td class="text-end fw-bold text-stock"
-                                th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).format(e.stockDisponible)}">
-                            </td>
-                            <td class="text-start fw-bold"
-                                th:text="${e.desc_udm +' ('+ e.udm + ')'}">
-                            </td>
-
+                            <td class="text-nowrap fw-semibold" th:text="${e.codeArticle}"></td>
+                            <td th:text="${e.designation}"></td>
+                            <td class="text-end col-nombre text-seuil" th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).format(e.seuilMin)}"></td>
+                            <td class="text-end col-nombre text-entree" th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).format(e.totalEntree)}"></td>
+                            <td class="text-end col-nombre text-sortie" th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).format(e.totalSortie)}"></td>
+                            <td class="text-end col-nombre fw-semibold text-stock" th:text="${T(afg.achat.afgApprovAchat.service.util.FormatNumber).format(e.stockDisponible)}"></td>
+                            <td class="text-nowrap" th:text="${e.desc_udm + ' (' + e.udm + ')'}"></td>
                             <td class="text-center">
                                 <!-- Vérifier si l'article a une alerte -->
                                 <th:block th:if="${e.alerte != null}">
@@ -233,7 +175,7 @@
                                     </div>
                                 </th:block>
                             </td>
-                            <td>
+                            <td class="text-center">
                                 <button class="btn btn-sm historique-btn"
                                         data-bs-toggle="modal"
                                         data-bs-target="#historiqueModal"
