@@ -23,5 +23,37 @@
 
     <link rel="stylesheet" th:href="@{/webjars/intl-tel-input/17.0.19/build/css/intlTelInput.css}"/>
 
+    <!-- Mode sombre : en dernier, il redéfinit les jetons et les composants ci-dessus -->
+    <link rel="stylesheet" th:href="@{/css/theme-sombre.css}"/>
+
+    <!-- Mode sombre (css/theme-sombre.css) : choix mémorisé dans le navigateur, clé commune à
+         Procure, Process et afg-rh. Appliqué ici, dans le <head>, pour éviter un éclair blanc ;
+         le bouton [data-theme-bascule] du menu latéral le change. Thème clair par défaut. -->
+    <script>
+        (function () {
+            var CLE = 'afg.theme', html = document.documentElement;
+            function appliquer(theme) {
+                var sombre = theme === 'sombre';
+                if (sombre) html.setAttribute('data-theme', 'sombre'); else html.removeAttribute('data-theme');
+                document.querySelectorAll('[data-theme-bascule]').forEach(function (b) {
+                    b.setAttribute('aria-pressed', String(sombre));
+                    b.title = sombre ? 'Passer en mode clair' : 'Passer en mode sombre';
+                });
+            }
+            try { appliquer(localStorage.getItem(CLE)); } catch (e) {}
+            document.addEventListener('DOMContentLoaded', function () { appliquer(html.getAttribute('data-theme')); });
+            document.addEventListener('click', function (e) {
+                var bouton = e.target.closest && e.target.closest('[data-theme-bascule]');
+                if (!bouton) return;
+                var theme = html.getAttribute('data-theme') === 'sombre' ? 'clair' : 'sombre';
+                try { localStorage.setItem(CLE, theme); } catch (err) {}
+                appliquer(theme);
+                document.dispatchEvent(new CustomEvent('afg:theme', { detail: theme }));
+            });
+            // Changement fait dans un autre onglet
+            window.addEventListener('storage', function (e) { if (e.key === CLE) appliquer(e.newValue); });
+        })();
+    </script>
+
 
 </div>

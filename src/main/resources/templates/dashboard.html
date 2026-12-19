@@ -537,17 +537,25 @@
         <script th:src="@{/webjars/echarts/5.5.1/dist/echarts.min.js}"></script>
         <script>
             (function () {
-                // ── Palette (validée daltonisme) et encre
-                const C = {
+                // ── Palette (validée daltonisme) et encre ; en mode sombre (css/theme-sombre.css),
+                //    encres et filets éclaircis, bleu nuit remplacé par un bleu lisible sur fond sombre
+                const SOMBRE = document.documentElement.getAttribute('data-theme') === 'sombre';
+                const C = SOMBRE ? {
+                    ink: '#e4e7ee', ink2: '#a9b0bf', muted: '#7f8799', grid: '#222732', axis: '#343b49', surface: '#161a23',
+                    blue: '#4a8fe6', blueLight: '#86b6ef', violet: '#8a95b8', navy: '#8394ff',
+                    good: '#3fbf5f', critical: '#e5484d', serious: '#ec835a', tooltip: '#1c212b', tooltipLine: '#2a303c'
+                } : {
                     ink: '#0f1b3d', ink2: '#535d75', muted: '#8a92a6', grid: '#eef0f5', axis: '#d5d9e3', surface: '#ffffff',
                     blue: '#2a78d6', blueLight: '#86b6ef', violet: '#9aa6c8', navy: '#001051',
-                    good: '#0ca30c', critical: '#d03b3b', serious: '#ec835a'
+                    good: '#0ca30c', critical: '#d03b3b', serious: '#ec835a', tooltip: '#fff', tooltipLine: '#e6e9f0'
                 };
+                // Les graphiques sont dessinés une fois : on recharge la page au changement de thème
+                document.addEventListener('afg:theme', () => window.location.reload());
                 const FONT = "Figtree, 'Segoe UI', sans-serif";
                 const fmt = n => new Intl.NumberFormat('fr-FR').format(n || 0);
 
                 const TOOLTIP = {
-                    backgroundColor: '#fff', borderColor: '#e6e9f0', borderWidth: 1, padding: [8, 12],
+                    backgroundColor: C.tooltip, borderColor: C.tooltipLine, borderWidth: 1, padding: [8, 12],
                     textStyle: { color: C.ink, fontFamily: FONT, fontSize: 12 },
                     extraCssText: 'border-radius:10px; box-shadow:0 8px 24px rgba(16,24,40,.12);'
                 };
