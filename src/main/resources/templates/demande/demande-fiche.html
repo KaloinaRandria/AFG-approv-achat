@@ -513,14 +513,14 @@
                                 <thead class="table-light">
                                 <tr>
                                     <!-- DESIGNATION -->
-                                    <th th:style="${#authorization.expression('hasAnyRole(''ROLE_ADMIN'',''ROLE_MOYENS_GENERAUX'',''ROLE_CONTROLEUR'',''ROLE_DFC'',''ROLE_SG'')')}
+                                    <th th:style="${voirTypeAppro}
               ? 'width:55%' : 'width:70%'">
                                         DÉSIGNATION
                                     </th>
 
                                     <!-- QUANTITE -->
                                     <th class="text-end"
-                                        th:style="${#authorization.expression('hasAnyRole(''ROLE_ADMIN'',''ROLE_MOYENS_GENERAUX'',''ROLE_CONTROLEUR'',''ROLE_DFC'',''ROLE_SG'')')}
+                                        th:style="${voirTypeAppro}
               ? 'width:20%' : 'width:30%'">
                                         QUANTITÉ
                                     </th>
@@ -529,7 +529,7 @@
                                     <th class="text-end">UDM</th>
 
                                     <th class="text-center"
-                                        th:if="${#authorization.expression('hasAnyRole(''ROLE_ADMIN'',''ROLE_MOYENS_GENERAUX'',''ROLE_CONTROLEUR'',''ROLE_DFC'',''ROLE_SG'')')}">
+                                        th:if="${voirTypeAppro}">
                                         TYPE
                                     </th>
 
@@ -603,7 +603,7 @@
                                     <td class="text-end ui-udm" th:text="${l.article.udm.description}"></td>
 
                                     <td class="text-center"
-                                        th:if="${#authorization.expression('hasAnyRole(''ROLE_ADMIN'',''ROLE_MOYENS_GENERAUX'',''ROLE_CONTROLEUR'',''ROLE_DFC'',''ROLE_SG'')')}">
+                                        th:if="${voirTypeAppro}">
                                         <span th:switch="${l.typeApprovisionnement?.name()}">
                                             <span th:case="'STOCK'" class="ui-type ui-type-stock"><i class="fas fa-warehouse"></i>Stock</span>
                                             <span th:case="'ACHAT'" class="ui-type ui-type-achat"><i class="fas fa-shopping-cart"></i>Achat</span>
@@ -713,7 +713,7 @@
                                     <td></td>  <!-- UDM -->
 
                                     <!-- Cellule vide TYPE — uniquement si le rôle la voit -->
-                                    <td th:if="${#authorization.expression('hasAnyRole(''ROLE_ADMIN'',''ROLE_MOYENS_GENERAUX'',''ROLE_CONTROLEUR'',''ROLE_DFC'',''ROLE_SG'')')}"></td>
+                                    <td th:if="${voirTypeAppro}"></td>
 
                                     <td class="text-end ui-total-label">Total estimé HT</td>
 
@@ -1084,6 +1084,8 @@
                                     <input type="hidden" name="commentaire" id="decisionCommentaire">
                                     <input type="hidden" name="decision" id="decisionValue">
 
+                                    <th:block th:replace="~{fragment/interim :: titulaireChoisi(${titulaires})}"></th:block>
+
                                     <!-- ================= LABELS ================= -->
 
                                     <div class="text-muted small mb-2" th:if="${canDecisionMG}">
@@ -1404,6 +1406,8 @@
                                                                    (h.validateur.service != null ? ' - ' + h.validateur.service.acronyme : '')
                                                                }">
                                                         </small>
+                                                        <div class="small" th:if="${h.titulaire != null}"
+                                                             th:text="${'par intérim de ' + h.titulaire.nom + ' ' + h.titulaire.prenom}"></div>
                                                     </div>
                                                 </td>
 
@@ -1942,6 +1946,7 @@
                 <div class="modal-body">
                     <input type="hidden" name="submissionToken" th:value="${decisionToken}" />
 
+                    <th:block th:replace="~{fragment/interim :: titulaireChoisi(${titulaires})}"></th:block>
                     <div class="alert mb-3" id="decisionCodepInfo"></div>
 
                     <label class="form-label fw-bold">
@@ -2026,6 +2031,7 @@
                 <div class="modal-body">
                     <input type="hidden" name="natureDemande" id="codepTypeDemande">                    <input type="hidden" name="priorite" id="codepPriorite">
                     <input type="hidden" name="modeTraitement" id="codepModeTraitement">
+                    <th:block th:replace="~{fragment/interim :: titulaireChoisi(${titulaires})}"></th:block>
 
                     <!-- Message informatif -->
                     <div class="alert alert-warning">

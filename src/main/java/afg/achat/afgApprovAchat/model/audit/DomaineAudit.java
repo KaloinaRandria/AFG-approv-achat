@@ -4,7 +4,7 @@ import org.springframework.web.util.UriUtils;
 
 import java.nio.charset.StandardCharsets;
 
-/** Domaines de la piste d'audit et des contrôles. Noms renvoyés par v_piste_audit (script 30) : ne pas les renommer. */
+/** Domaines de la piste d'audit et des contrôles. Noms renvoyés par v_piste_audit (dernière version : script 33) : ne pas les renommer. */
 public enum DomaineAudit {
     DEMANDE("Demandes", "/demande/fiche/"),
     FINANCE("Finance", "/demande/fiche/"),
@@ -18,6 +18,7 @@ public enum DomaineAudit {
     FOURNISSEUR("Fournisseurs", "/fournisseur/list?nom="),
     DEVISE("Cours des devises", "/devise/devise-pages"),
     COMPTE("Comptes et rôles", "/user/demandes"),
+    INTERIM("Intérims", "/interim/gestion"),
     CONNEXION("Connexions", "/audit/connexions?texte="),
     PARAMETRE("Paramètres", null);
 

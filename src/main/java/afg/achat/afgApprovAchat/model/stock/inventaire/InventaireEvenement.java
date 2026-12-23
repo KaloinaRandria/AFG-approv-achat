@@ -45,16 +45,23 @@ public class InventaireEvenement {
     @JoinColumn(name = "id_utilisateur", referencedColumnName = "id_utilisateur")
     private Utilisateur auteur;
 
+    /** Personne remplacée par l'auteur de la décision (intérim) ; {@code null} = en son nom. */
+    @ManyToOne
+    @JoinColumn(name = "id_titulaire", referencedColumnName = "id_utilisateur")
+    private Utilisateur titulaire;
+
     @Column(name = "date_evenement", nullable = false)
     private LocalDateTime date;
 
     @Column(name = "commentaire", columnDefinition = "TEXT")
     private String commentaire;
 
-    public InventaireEvenement(Inventaire inventaire, Action action, Utilisateur auteur, String commentaire) {
+    public InventaireEvenement(Inventaire inventaire, Action action, Utilisateur auteur, Utilisateur titulaire,
+                               String commentaire) {
         this.inventaire = inventaire;
         this.action = action;
         this.auteur = auteur;
+        this.titulaire = titulaire;
         this.commentaire = commentaire;
         this.date = LocalDateTime.now();
     }

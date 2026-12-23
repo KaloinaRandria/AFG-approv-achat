@@ -9,6 +9,7 @@ import afg.achat.afgApprovAchat.model.audit.TypeExtraction;
 import afg.achat.afgApprovAchat.model.demande.CategorieDepense;
 import afg.achat.afgApprovAchat.model.Famille;
 import afg.achat.afgApprovAchat.model.fournisseur.Fournisseur;
+import afg.achat.afgApprovAchat.model.interim.Interim;
 import afg.achat.afgApprovAchat.model.utilisateur.Poste;
 import afg.achat.afgApprovAchat.model.utilisateur.Utilisateur;
 import afg.achat.afgApprovAchat.service.audit.Constat;
@@ -50,7 +51,7 @@ class VuesAuditTest {
         SecurityContextHolder.clearContext();
     }
 
-    private static String rendre(String vue, String role, Map<String, Object> modele) {
+    static String rendre(String vue, String role, Map<String, Object> modele) {
         Utilisateur moi = new Utilisateur();
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(moi, null, AuthorityUtils.createAuthorityList(role)));
@@ -96,12 +97,12 @@ class VuesAuditTest {
                 "/bon-sortie/list", "/stock/etat-stock", "/stock/inventaires", "/famille", "/fournisseur/list",
                 "/devise/devise-pages", "/mission/liste?vue=toutes", "/perdiem/bareme", "/perdiem/referentiels",
                 "/udm/udm-pages", "/categorie-depense", "/organisation", "/numerotation", "/admin/parametres",
-                "/ligne-budgetaire/ligne-budgetaire-pages", "/user/list", "/user/demandes", "/audit/extractions",
+                "/ligne-budgetaire/ligne-budgetaire-pages", "/user/list", "/user/demandes", "/interim/gestion", "/audit/extractions",
                 "/audit/piste", "/audit/connexions", "/audit/controles")) {
             assertTrue(menu.contains("href=\"" + lien + "\""), lien);
         }
         for (String lien : List.of("/admin/mail-config", "/bon-commande/manuel/nouveau", "/bon-commande/lignes-a-acheter",
-                "/bon-sortie/a-faire", "/article/add", "/fournisseur/add", "/mission/saisie", "/import/import-saisie-page")) {
+                "/bon-sortie/a-faire", "/article/add", "/fournisseur/add", "/mission/saisie", "/import/import-saisie-page", "/interim")) {
             assertFalse(menu.contains("href=\"" + lien + "\""), lien);
         }
     }
@@ -170,6 +171,84 @@ class VuesAuditTest {
         String lien = "/audit/extractions/fournisseurs?nom=a%26b";
         assertTrue(rendre("fournisseur/fournisseur-liste", "ROLE_AUDIT", modele).contains(lien));
         assertFalse(rendre("fournisseur/fournisseur-liste", "ROLE_ADMIN", modele).contains("/audit/extractions/fournisseurs"));
+    }
+
+    private static Interim interim(int id, Utilisateur titulaire, Utilisateur interimaire, Interim.Statut statut) {
+        Interim i = new Interim();
+        i.setId(id);
+        i.setTitulaire(titulaire);
+        i.setInterimaire(interimaire);
+        i.setSaisiPar(titulaire);
+        i.setDateSaisie(LocalDateTime.of(2026, 12, 20, 9, 0));
+        i.setDateDebut(LocalDate.of(2026, 12, 28));
+        i.setDateFin(LocalDate.of(2027, 1, 8));
+        i.setMotif("Congé annuel");
+        i.setStatut(statut);
+        return i;
+    }
+
+    private static Utilisateur personne(int id, String nom) {
+        Utilisateur u = new Utilisateur();
+        u.setId(id);
+        u.setNom(nom);
+        return u;
+    }
+
+    @Test
+    void interims() {
+        Utilisateur titulaire = personne(1, "TITULAIRE"), remplacant = personne(2, "REMPLACANT");
+        Interim attente = interim(7, titulaire, remplacant, Interim.Statut.EN_ATTENTE);
+        Interim valide = interim(8, titulaire, remplacant, Interim.Statut.VALIDE);
+        Map<String, Object> m = new HashMap<>(Map.of("enAttente", List.of(attente), "droits", Map.of(7, List.of("D.F.C.")),
+                "lignes", new PageImpl<>(List.of(attente, valide)), "etats", Interim.Etat.values(), "etat", "", "texte", "",
+                "size", 20, "urlPagination", "/interim/gestion", "aujourdhui", LocalDate.of(2026, 12, 28)));
+        m.putAll(Map.of("dureeMaxJours", 90, "gestion", true, "personnes", List.of(titulaire, remplacant)));
+
+        // Valideur : décide de l'intérim en attente, met fin à celui en cours, ne déclare pas
+        m.putAll(Map.of("decidables", Map.of(7, true), "revocables", Map.of(7, true, 8, true), "peutDeclarer", false));
+        String valideur = rendre("interim/interim-gestion", "ROLE_IT", m);
+        for (String t : List.of("D.F.C.", "28/12/2026 – 08/01/2027", "En cours", "action=\"/interim/7/valider\"",
+                "data-action=\"/interim/7/refuser\"", "data-action=\"/interim/8/revoquer\"")) {
+            assertTrue(valideur.contains(t), t);
+        }
+        assertFalse(valideur.contains("/interim/7/revoquer"), "Refuser suffit au valideur");
+        assertFalse(valideur.contains("id=\"titulaireId\""));
+
+        // Saisie pour une autre personne
+        m.put("peutDeclarer", true);
+        assertTrue(rendre("interim/interim-gestion", "ROLE_IT", m).contains("id=\"titulaireId\""));
+
+        // Audit : lecture seule
+        m.putAll(Map.of("decidables", Map.of(7, false), "revocables", Map.of(7, false, 8, false), "peutDeclarer", false));
+        String audit = rendre("interim/interim-gestion", "ROLE_AUDIT", m);
+        assertTrue(audit.contains("TITULAIRE"));
+        for (String t : List.of("/valider\"", "/refuser\"", "/revoquer\"", "action=\"/interim/declarer\"")) {
+            assertFalse(audit.contains(t), t);
+        }
+    }
+
+    @Test
+    void monInterim() {
+        Utilisateur moi = personne(1, "TITULAIRE"), autre = personne(2, "REMPLACANT");
+        Map<String, Object> m = new HashMap<>(Map.of("interims", List.of(interim(8, moi, autre, Interim.Statut.VALIDE)),
+                "droits", List.of("S.G."), "peutDeclarer", true, "moi", moi, "personnes", List.of(moi, autre),
+                "revocables", Map.of(8, true), "aujourdhui", LocalDate.of(2026, 12, 27), "dureeMaxJours", 90, "gestion", false));
+        String page = rendre("interim/mon-interim", "ROLE_SG", m);
+        for (String t : List.of("S.G.", "À venir", "action=\"/interim/declarer\"", "data-action=\"/interim/8/revoquer\"",
+                "<option value=\"2\"")) {
+            assertTrue(page.contains(t), t);
+        }
+        assertFalse(page.contains("<option value=\"1\""), "On ne se remplace pas soi-même");
+        assertFalse(page.contains("Vous remplacez"));
+
+        m.put("interimsEnCours", List.of(interim(9, autre, moi, Interim.Statut.VALIDE)));
+        String remplacant = rendre("interim/mon-interim", "ROLE_SG", m);
+        assertTrue(remplacant.contains("Vous remplacez") && remplacant.contains("jusqu&#39;au 08/01/2027"));
+
+        m.putAll(Map.of("droits", List.of(), "peutDeclarer", false, "interims", List.of()));
+        String sansDroit = rendre("interim/mon-interim", "ROLE_USER", m);
+        assertFalse(sansDroit.contains("/interim/declarer"));
+        assertTrue(sansDroit.contains("Aucun intérim."));
     }
 
     private static Map<String, Object> liste(Object ligne, String adresse, Map<String, Object> autres) {

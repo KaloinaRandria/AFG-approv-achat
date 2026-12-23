@@ -64,7 +64,13 @@ public class BonCommandeFille {
     double montantHT;
     @Column(name = "prix_unitaire_ttc")
     double prixUnitaireTTC;
+    /** Jamais renseigné : TVA et remise sont fixées sur le bon entier. Lire {@link #getMontantTTCNet()}. */
     @Column(name = "montant_ttc")
     double montantTTC;
+
+    /** Montant TTC de la ligne, remise et TVA du bon appliquées : la somme des lignes donne le TTC du bon. */
+    public double getMontantTTCNet() {
+        return montantHT * (1 - bonCommandeMere.getRemise() / 100) * (1 + bonCommandeMere.getTauxTVA() / 100);
+    }
 
 }

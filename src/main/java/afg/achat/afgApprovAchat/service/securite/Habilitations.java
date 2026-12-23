@@ -147,6 +147,15 @@ public final class Habilitations {
     }
 
     /**
+     * Quatre yeux d'une décision prise par intérim : ni l'intérimaire ni le titulaire n'est auteur.
+     * L'administrateur n'a pas d'exception : il agit au nom d'un autre.
+     */
+    public static boolean respecteQuatreYeuxParInterim(Utilisateur interimaire, Utilisateur titulaire,
+                                                       Utilisateur... auteurs) {
+        return !estAuteur(interimaire, auteurs) && !estAuteur(titulaire, auteurs);
+    }
+
+    /**
      * Valider ou rejeter ce que d'autres ont saisi dans le domaine : rôle de valideur du domaine
      * ({@link #peutValider}) et quatre yeux ({@link #respecteQuatreYeux}).
      */

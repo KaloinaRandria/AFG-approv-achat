@@ -94,6 +94,11 @@ public enum EtapeMission {
         return VALIDATIONS.contains(this);
     }
 
+    /** Décision qu'un intérimaire peut prendre : les validations et le décompte de retour, jamais un paiement ni une saisie. */
+    public boolean seTransmetParInterim() {
+        return estUneValidation() || this == REGULARISATION_DRH;
+    }
+
     /** La mission attend l'action de quelqu'un (validation, paiement, décompte). */
     public boolean attendUneAction() {
         return roleRequis != null;

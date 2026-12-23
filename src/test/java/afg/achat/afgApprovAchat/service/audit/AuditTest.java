@@ -89,14 +89,14 @@ class AuditTest {
     /** Un domaine écrit dans le SQL mais absent de l'enum ferait échouer la page. */
     @Test
     void domainesDuSqlConnus() throws Exception {
-        String vue = Files.readString(Path.of("scriptSQL/PROD/30_piste_audit_connexions.sql"));
+        String vue = Files.readString(Path.of("scriptSQL/PROD/33_interim.sql"));
         var domaines = Pattern.compile("^SELECT '[A-Z0-9]+-' \\|\\| .*?, '([A-Z_]+)'", Pattern.MULTILINE).matcher(vue);
         int n = 0;
         while (domaines.find()) {
             DomaineAudit.valueOf(domaines.group(1));
             n++;
         }
-        assertEquals(22, n, "branches de v_piste_audit");
+        assertEquals(25, n, "branches de v_piste_audit");
         for (ControleAudit c : ControleAudit.values()) {
             assertFalse(c.getRequete().contains("?"), c + " : « ? » réservé aux paramètres");
             assertTrue(c.getRequete().contains("AS date_constat"), c.name());

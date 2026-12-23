@@ -5,6 +5,9 @@
 <th:block th:fragment="contenu">
     <th:block th:replace="~{fragment/email :: bonjour(${destinataire})}"></th:block>
     <p style="margin: 0 0 16px;" th:text="${message}">Une mission attend votre validation.</p>
+    <p style="margin: 0 0 16px;" th:if="${titulaire != null}">
+        Vous êtes prévenu car vous remplacez <strong><th:block th:replace="~{fragment/email :: nom(${titulaire})}"></th:block></strong> par intérim.
+    </p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px; border-top: 1px solid #e6e9f0;">
         <th:block th:if="${mission.numeroOm != null}"><tr th:replace="~{fragment/email :: ligne('Ordre de mission', ${mission.numeroOm})}"></tr></th:block>
         <tr th:replace="~{fragment/email :: lignePersonne('Missionnaire', ${mission.missionnaire})}"></tr>

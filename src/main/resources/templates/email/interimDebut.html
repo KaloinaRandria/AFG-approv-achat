@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragment/email :: page('Des dossiers attendent votre validation', 'attente', 'Intérim en cours', ~{::contenu})}">
+<body>
+<th:block th:fragment="contenu">
+    <th:block th:replace="~{fragment/email :: bonjour(${destinataire})}"></th:block>
+    <p style="margin: 0 0 16px;">
+        Vous remplacez <strong><th:block th:replace="~{fragment/email :: nom(${titulaire})}"></th:block></strong>
+        jusqu'au <th:block th:text="${dateFin}"></th:block>.
+        <th:block th:if="${nombre > 0}"><th:block th:text="${nombre}"></th:block> demande(s) d'achat attendent déjà une décision :</th:block>
+        <th:block th:unless="${nombre > 0}">Des dossiers attendent déjà une décision.</th:block>
+    </p>
+    <table th:if="${nombre > 0}" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px; border-top: 1px solid #e6e9f0;">
+        <tr th:each="d : ${demandes}">
+            <td style="padding: 8px 0; border-bottom: 1px solid #e6e9f0; font-weight: bold;" th:text="${d.id}"></td>
+            <td style="padding: 8px; border-bottom: 1px solid #e6e9f0;" th:text="${d.demandeur}"></td>
+            <td style="padding: 8px 0; border-bottom: 1px solid #e6e9f0;" th:text="${d.etape}"></td>
+        </tr>
+    </table>
+    <p style="margin: 0 0 16px;" th:if="${nombre > demandes.size()}">Seules les plus anciennes sont citées ici.</p>
+    <th:block th:unless="${#lists.isEmpty(autres)}">
+        <p style="margin: 0 0 8px;" th:if="${nombre > 0}">Attendent aussi une décision :</p>
+        <p style="margin: 0 0 8px;" th:each="a : ${autres}" th:text="${'– ' + a}"></p>
+    </th:block>
+    <th:block th:replace="~{fragment/email :: bouton(${lien}, 'Ouvrir les dossiers à valider')}"></th:block>
+</th:block>
+</body>
+</html>

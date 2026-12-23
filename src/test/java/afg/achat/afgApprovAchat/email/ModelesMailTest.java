@@ -112,6 +112,14 @@ class ModelesMailTest {
                 new Cas("demandeSaved", "-sans-superieur", props("Validateur", null)),
                 new Cas("validSup", "", props("lienValidation", LIEN)),
                 new Cas("notificationValidateur", "", props("lienValidation", LIEN)),
+                new Cas("validSup", "-interim", props("lienValidation", LIEN, "titulaire", maker)),
+                new Cas("notificationValidateur", "-codep", props("lienValidation", LIEN, "envoiCodep", true)),
+                new Cas("notificationValidateur", "-interim", props("lienValidation", LIEN, "titulaire", maker)),
+                new Cas("interimDebut", "", props("titulaire", maker, "dateFin", "08/01/2027", "nombre", 25L,
+                        "demandes", List.of(Map.of("id", "DM1", "demandeur", "Camille EXEMPLE", "etape", "Validation D.F.C.")),
+                        "lien", LIEN)),
+                new Cas("interimDebut", "-autres", props("titulaire", maker, "dateFin", "08/01/2027", "nombre", 0L,
+                        "demandes", List.of(), "autres", List.of("2 bon(s) de commande à valider"), "lien", LIEN)),
                 new Cas("demandeValid", "", props("commentaire", commentaire)),
                 new Cas("refusDemande", "", props("commentaire", commentaire)),
                 new Cas("annulationDemande", "", props("auteur", checker, "motif", "Projet abandonné.",
@@ -128,6 +136,9 @@ class ModelesMailTest {
                 new Cas("inventaireSoumis", "", props("maker", maker, "reference", "INV-2026-0001",
                         "perimetre", "Inventaire complet", "lignes", 120, "ecarts", 4L,
                         "dateSoumission", "08/12/2026 11:00", "lien", LIEN)),
+                new Cas("inventaireSoumis", "-interim", props("titulaire", checker, "maker", maker, "reference", "INV-2026-0001",
+                        "perimetre", "Inventaire complet", "lignes", 120, "ecarts", 4L,
+                        "dateSoumission", "08/12/2026 11:00", "lien", LIEN)),
                 new Cas("inventaireDecision", "-valide", props("valide", true, "checker", checker, "motif", null,
                         "reference", "INV-2026-0001", "perimetre", "Inventaire complet", "lien", LIEN)),
                 new Cas("inventaireDecision", "-renvoye", props("valide", false, "checker", null, "motif", "Recompter le papier A4.",
@@ -139,8 +150,18 @@ class ModelesMailTest {
                         "type", "Modification", "compte", "Dina DEMANDEUR", "motif", null, "lienDemandes", LIEN)),
                 new Cas("compteDemandeDecision", "-rejetee", props("maker", maker, "checker", checker, "validee", false,
                         "type", "Modification", "compte", "Dina DEMANDEUR", "motif", "Rôle non justifié.", "lienDemandes", LIEN)),
+                new Cas("interimSoumis", "", props("declarant", maker, "titulaire", maker, "interimaire", checker,
+                        "periode", "du 28/12/2026 au 08/01/2027", "droits", "D.F.C.", "motif", "Congé annuel", "lien", LIEN)),
+                new Cas("interimSuite", "-valide", props("ton", "ok", "statut", "Validé", "message", "Un intérim a été validé.",
+                        "titulaire", maker, "interimaire", checker, "periode", "du 28/12/2026 au 08/01/2027",
+                        "auteur", checker, "motif", null, "lien", LIEN)),
+                new Cas("interimSuite", "-revoque", props("ton", "ko", "statut", "Révoqué", "message", "L'intérim a pris fin.",
+                        "titulaire", maker, "interimaire", checker, "periode", "du 28/12/2026 au 08/01/2027",
+                        "auteur", checker, "motif", "Retour anticipé", "lien", LIEN)),
                 new Cas("missionCircuit", "", props("mission", mission(true), "acteur", checker, "commentaire", commentaire,
                         "message", "La Finance a enregistré un paiement du per diem.", "lien", LIEN)),
+                new Cas("missionCircuit", "-interim", props("titulaire", checker, "mission", mission(false), "acteur", null,
+                        "commentaire", null, "message", "Valider la mission (DRH).", "lien", LIEN)),
                 new Cas("missionCircuit", "-a-valider", props("mission", mission(false), "acteur", null, "commentaire", null,
                         "message", "Valider la mission (DRH).", "lien", LIEN)));
     }
@@ -178,6 +199,13 @@ class ModelesMailTest {
         String html = rendre(new Cas("notificationValidateur", "", props("lienValidation", LIEN)));
         assertTrue(html.contains("Bonjour Alix DESTINATAIRE,"));
         assertFalse(html.contains("Votre demande"));
+    }
+
+    @Test
+    void lEnvoiAuCodepNEstPasPresenteCommeUneValidation() {
+        String html = rendre(new Cas("notificationValidateur", "", props("lienValidation", LIEN, "envoiCodep", true)));
+        assertTrue(html.contains("envoyée au Comité de dépense") && html.contains("Envoyée par"));
+        assertFalse(html.contains("Validée par") || html.contains("a été validée"));
     }
 
     @Test

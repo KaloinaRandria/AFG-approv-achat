@@ -84,7 +84,7 @@ public class BonCommandeService {
     /** Critères de la liste des bons de commande ; les champs vides ou {@code null} sont ignorés. */
     public record Recherche(BonCommandeMere.StatutBonCommande statut,
                             boolean aValiderSeulement,
-                            List<BonCommandeMere.EtapeValidation> etapesDuValideur,
+                            List<String> idsAValider,
                             LocalDate du, LocalDate au,
                             String numero, String fournisseur, String objet,
                             String demande, String article,
@@ -92,9 +92,9 @@ public class BonCommandeService {
 
         /** Sans le filtre « à réceptionner ». */
         public Recherche(BonCommandeMere.StatutBonCommande statut, boolean aValiderSeulement,
-                         List<BonCommandeMere.EtapeValidation> etapesDuValideur, LocalDate du, LocalDate au,
+                         List<String> idsAValider, LocalDate du, LocalDate au,
                          String numero, String fournisseur, String objet, String demande, String article) {
-            this(statut, aValiderSeulement, etapesDuValideur, du, au, numero, fournisseur, objet, demande, article, false);
+            this(statut, aValiderSeulement, idsAValider, du, au, numero, fournisseur, objet, demande, article, false);
         }
     }
 
@@ -104,21 +104,19 @@ public class BonCommandeService {
 
     /**
      * Recherche paginée des bons de commande.
-     * « À valider » ne garde que les bons en attente à une étape que l'utilisateur peut valider.
+     * « À valider » ne garde que les bons indiqués ({@code BonCommandeManuelService.aDecider}).
      */
     public Page<BonCommandeMere> rechercher(Recherche r, Pageable pageable) {
         List<BonCommandeMere.StatutBonCommande> statuts;
-        boolean filtrerEtape = false;
-        List<BonCommandeMere.EtapeValidation> etapes = List.of(BonCommandeMere.EtapeValidation.values());
+        List<String> ids = List.of("");
 
         if (r.aValiderSeulement()) {
             statuts = List.of(BonCommandeMere.StatutBonCommande.EN_ATTENTE_VALIDATION);
-            filtrerEtape = true;
-            // L'utilisateur ne valide aucune étape : rien à lui afficher
-            if (r.etapesDuValideur() == null || r.etapesDuValideur().isEmpty()) {
+            // Rien à décider pour cette personne : rien à lui afficher
+            if (r.idsAValider() == null || r.idsAValider().isEmpty()) {
                 return Page.empty(pageable);
             }
-            etapes = r.etapesDuValideur();
+            ids = r.idsAValider();
         } else if (r.aRecevoirSeulement()) {
             // À réceptionner : bons validés dont la réception n'est pas terminée
             statuts = List.of(BonCommandeMere.StatutBonCommande.VALIDE);
@@ -126,7 +124,7 @@ public class BonCommandeService {
             statuts = r.statut() != null ? List.of(r.statut()) : List.of(BonCommandeMere.StatutBonCommande.values());
         }
 
-        return bonCommandeMereRepo.rechercher(statuts, filtrerEtape, etapes,
+        return bonCommandeMereRepo.rechercher(statuts, r.aValiderSeulement(), ids,
                 r.du() == null ? LocalDateTime.of(1900, 1, 1, 0, 0) : r.du().atStartOfDay(),
                 r.au() == null ? LocalDateTime.of(2999, 12, 31, 23, 59, 59) : r.au().atTime(LocalTime.MAX),
                 texte(r.numero()), texte(r.fournisseur()), texte(r.objet()),

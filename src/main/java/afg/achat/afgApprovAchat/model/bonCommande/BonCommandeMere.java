@@ -114,11 +114,19 @@ public class BonCommandeMere implements DocumentEnDevise {
 
     @ManyToOne @JoinColumn(name = "id_valide_mg_par", referencedColumnName = "id_utilisateur")
     Utilisateur valideMgPar;
+
+    /** Personne remplacée par le valideur des Moyens Généraux (intérim) ; {@code null} = en son nom. */
+    @ManyToOne @JoinColumn(name = "id_valide_mg_pour", referencedColumnName = "id_utilisateur")
+    Utilisateur valideMgPour;
     @Column(name = "date_validation_mg")
     LocalDateTime dateValidationMg;
 
     @ManyToOne @JoinColumn(name = "id_valide_sg_par", referencedColumnName = "id_utilisateur")
     Utilisateur valideSgPar;
+
+    /** Personne remplacée par le valideur du S.G. (intérim) ; {@code null} = en son nom. */
+    @ManyToOne @JoinColumn(name = "id_valide_sg_pour", referencedColumnName = "id_utilisateur")
+    Utilisateur valideSgPour;
     @Column(name = "date_validation_sg")
     LocalDateTime dateValidationSg;
 
@@ -127,6 +135,10 @@ public class BonCommandeMere implements DocumentEnDevise {
     String motifRejet;
     @ManyToOne @JoinColumn(name = "id_rejete_par", referencedColumnName = "id_utilisateur")
     Utilisateur rejetePar;
+
+    /** Personne remplacée par l'auteur du rejet (intérim) ; {@code null} = en son nom. */
+    @ManyToOne @JoinColumn(name = "id_rejete_pour", referencedColumnName = "id_utilisateur")
+    Utilisateur rejetePour;
 
     public enum StatutBonCommande {
         BROUILLON,
