@@ -6,6 +6,10 @@ import afg.achat.afgApprovAchat.model.perdiem.EtapeMission;
 import afg.achat.afgApprovAchat.model.perdiem.Mission;
 import afg.achat.afgApprovAchat.model.perdiem.ValidationMission;
 import afg.achat.afgApprovAchat.model.utilisateur.Utilisateur;
+import afg.achat.afgApprovAchat.repository.perdiem.ValidationMissionRepo;
+import afg.achat.afgApprovAchat.service.interim.DroitDecision;
+import afg.achat.afgApprovAchat.service.interim.InterimService;
+import afg.achat.afgApprovAchat.service.interim.InterimService.Destinataire;
 import afg.achat.afgApprovAchat.service.securite.Habilitations;
 import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +38,8 @@ public class MissionNotificationService {
 
     private final EmailSenderService emailSenderService;
     private final UtilisateurService utilisateurService;
+    private final InterimService interimService;
+    private final ValidationMissionRepo validationRepo;
 
     /**
      * Prévient ceux qui agissent à l'étape où se trouve la mission (validation, paiement, décompte),
@@ -43,20 +49,26 @@ public class MissionNotificationService {
     public void aValider(Mission m) {
         EtapeMission etape = m.getStatut();
         if (!etape.attendUneAction() || etape == EtapeMission.PAYEE) return;
-        prevenirActeurs(m, m.roleRequis(), etape.getActionAttendue() + " (" + m.valideur() + ")");
+        prevenirActeurs(m, m.roleRequis(), etape.seTransmetParInterim(), etape.getActionAttendue() + " (" + m.valideur() + ")");
     }
 
     /** Mission annulée après le paiement de l'avance : la Finance enregistre le reversement. */
     public void reversementARegler(Mission m) {
-        prevenirActeurs(m, MissionReglementService.FINANCE, "Reversement de l'avance à enregistrer (mission annulée)");
+        prevenirActeurs(m, MissionReglementService.FINANCE, false, "Reversement de l'avance à enregistrer (mission annulée)");
     }
 
-    private void prevenirActeurs(Mission m, String role, String aFaire) {
-        Map<String, Utilisateur> dest = new LinkedHashMap<>();
+    /** @param parInterim la décision se transmet : les personnes qui remplacent les acteurs sont aussi prévenues */
+    private void prevenirActeurs(Mission m, String role, boolean parInterim, String aFaire) {
+        Utilisateur[] auteurs = {m.getMissionnaire(), m.getSaisiPar(), m.getRegularisePar()};
+        Map<String, Utilisateur> acteurs = new LinkedHashMap<>();
         for (Utilisateur u : utilisateurService.getUtilisateursByRole(role)) {
-            if (!u.isActif() || Habilitations.estAuteur(u, m.getMissionnaire(), m.getSaisiPar(), m.getRegularisePar())) continue;
-            ajouter(dest, u);
+            if (!u.isActif() || Habilitations.estAuteur(u, auteurs)) continue;
+            ajouter(acteurs, u);
         }
+        List<Destinataire> dest = parInterim
+                ? DroitDecision.sansDejaDecide(interimService.avecInterimaires(acteurs.values(), auteurs),
+                        DroitsMission.autresEtapes(m, validationRepo.historique(m.getId())))
+                : enLeurNom(acteurs);
         if (dest.isEmpty()) {
             log.warn("Mission {} : personne à prévenir ({}).", m.getId(), role);
             return;
@@ -110,21 +122,26 @@ public class MissionNotificationService {
                 return;
             }
         }
-        envoyer(m, dest, sujet, message, v.getCommentaire(), v.getActeur());
+        envoyer(m, enLeurNom(dest), sujet, message, v.getCommentaire(), v.getActeur());
     }
 
-    private void envoyer(Mission m, Map<String, Utilisateur> dest, String sujet, String message,
+    private static List<Destinataire> enLeurNom(Map<String, Utilisateur> personnes) {
+        return personnes.values().stream().map(u -> new Destinataire(u, null)).toList();
+    }
+
+    private void envoyer(Mission m, List<Destinataire> dest, String sujet, String message,
                          String commentaire, Utilisateur acteur) {
         List<Mail> mails = new ArrayList<>();
-        for (Utilisateur u : dest.values()) {
+        for (Destinataire d : dest) {
             Map<String, Object> props = new HashMap<>();
-            props.put("destinataire", u);
+            props.put("destinataire", d.personne());
+            props.put("titulaire", d.titulaire());
             props.put("message", message);
             props.put("mission", m);
             props.put("commentaire", commentaire);
             props.put("acteur", acteur);
             props.put("lien", emailSenderService.lien("/mission/" + m.getId()));
-            mails.add(new Mail("missionCircuit", u.getMail(), sujet, props));
+            mails.add(new Mail("missionCircuit", d.personne().getMail(), sujet, props));
         }
         apresCommit(() -> mails.forEach(emailSenderService::sendEmail));
     }

@@ -31,7 +31,8 @@
              th:if="${bonCommandeMere.motifRejet != null and !#strings.isEmpty(bonCommandeMere.motifRejet)}">
             <i class="fas fa-exclamation-triangle me-2"></i>
             <strong>Rejeté<span th:if="${bonCommandeMere.rejetePar != null}"
-                                th:text="' par ' + ${bonCommandeMere.rejetePar.prenom} + ' ' + ${bonCommandeMere.rejetePar.nom}"></span> :</strong>
+                                th:text="' par ' + ${bonCommandeMere.rejetePar.prenom} + ' ' + ${bonCommandeMere.rejetePar.nom}"></span><span th:if="${bonCommandeMere.rejetePour != null}"
+                                th:text="' par intérim de ' + ${bonCommandeMere.rejetePour.prenom} + ' ' + ${bonCommandeMere.rejetePour.nom}"></span> :</strong>
             <span th:text="${bonCommandeMere.motifRejet}"></span>
         </div>
 

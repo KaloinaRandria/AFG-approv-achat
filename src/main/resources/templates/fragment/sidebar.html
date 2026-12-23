@@ -39,6 +39,13 @@
            th:classappend="${currentUri == '/dashboard' ? 'active' : ''}">
             <i class="fas fa-home me-3"></i> Accueil
         </a>
+        <!-- Déclarer qui valide pendant son absence ; l'audit ne valide rien -->
+        <a class="nav-link text-white d-flex align-items-center sidebar-link"
+           sec:authorize="!hasRole('AUDIT')"
+           th:href="@{/interim}"
+           th:classappend="${currentUri == '/interim' ? 'active' : ''}">
+            <i class="fas fa-user-friends me-3"></i> Mon intérim
+        </a>
     </div>
 
     <div class="accordion accordion-flush px-2" id="sidebarAccordion">
@@ -587,7 +594,7 @@
                         data-bs-target="#collapseUtilisateur"
                         aria-expanded="false"
                         aria-controls="collapseUtilisateur"
-                        th:classappend="${currentUri.contains('/user') ? '' : 'collapsed'}">
+                        th:classappend="${currentUri.contains('/user') or currentUri.startsWith('/interim/') ? '' : 'collapsed'}">
                     <i class="fas fa-users me-3"></i> Gestion des utilisateurs
                 </button>
             </h2>
@@ -595,7 +602,7 @@
                  class="accordion-collapse collapse"
                  aria-labelledby="headingUtilisateur"
                  data-bs-parent="#sidebarAccordion"
-                 th:classappend="${currentUri.contains('/user') ? 'show' : ''}">
+                 th:classappend="${currentUri.contains('/user') or currentUri.startsWith('/interim/') ? 'show' : ''}">
                 <div class="accordion-body p-0">
                     <ul class="nav flex-column px-3">
                         <li>
@@ -610,6 +617,13 @@
                                th:href="@{/user/demandes}"
                                th:classappend="${currentUri == '/user/demandes' ? 'active' : ''}">
                                 Demandes de compte
+                            </a>
+                        </li>
+                        <li>
+                            <a class="nav-link text-white sidebar-sub"
+                               th:href="@{/interim/gestion}"
+                               th:classappend="${currentUri == '/interim/gestion' ? 'active' : ''}">
+                                Intérims
                             </a>
                         </li>
                     </ul>

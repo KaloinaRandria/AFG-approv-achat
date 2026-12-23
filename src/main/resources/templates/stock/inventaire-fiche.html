@@ -18,7 +18,7 @@
         <!-- En-tête -->
         <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
             <div>
-                <a th:href="@{/stock/inventaires}" class="small text-decoration-none">
+                <a th:if="${voitTousLesInventaires}" th:href="@{/stock/inventaires}" class="small text-decoration-none">
                     <i class="fas fa-arrow-left me-1"></i> Inventaires
                 </a>
                 <h1 class="fw-bold text-gradient-blue mb-1">
@@ -35,8 +35,8 @@
                     <span th:if="${inv.commentaire != null}" th:text="${' — ' + inv.commentaire}"></span>
                 </div>
             </div>
-            <div class="d-flex gap-2 flex-wrap">
-                <a th:if="${inv.estEnCours()}" class="btn btn-outline-secondary" target="_blank"
+            <div class="d-flex gap-2 flex-wrap align-items-end">
+                <a th:if="${inv.estEnCours() and voitTousLesInventaires}" class="btn btn-outline-secondary" target="_blank"
                    th:href="@{/stock/inventaire/{id}/feuille(id=${inv.id})}">
                     <i class="fas fa-print me-1"></i> Feuille de comptage
                 </a>
@@ -48,6 +48,7 @@
                           data-confirmer-bouton="Valider et ajuster le stock"
                           data-confirmer-type="question"
                           data-chargement="Validation…">
+                        <th:block th:replace="~{fragment/interim :: titulaireChoisi(${titulaires})}"></th:block>
                         <button type="submit" class="btn btn-gradient-green"><i class="fas fa-check me-1"></i> Valider</button>
                     </form>
                     <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejetModal">
@@ -118,6 +119,7 @@
                     <div th:if="${inv.validePar != null}">
                         <span th:text="${inv.statut.name() == 'ANNULE' ? 'Annulé par' : 'Validé par'}"></span>
                         <strong th:text="${inv.validePar.prenom + ' ' + inv.validePar.nom}"></strong>
+                        <span th:if="${inv.validePour != null}" th:text="${'par intérim de ' + inv.validePour.prenom + ' ' + inv.validePour.nom}"></span>
                         le <span th:text="${#temporals.format(inv.dateCloture, 'dd/MM/yyyy HH:mm')}"></span></div>
                 </div>
             </div>
@@ -244,7 +246,8 @@
                                                  : (e.action.name() == 'SOUMISSION' ? 'bg-primary' : 'bg-info text-dark')))}"
                                   th:text="${e.action.libelle}"></span>
                         </td>
-                        <td th:text="${e.auteur != null ? e.auteur.prenom + ' ' + e.auteur.nom : '—'}"></td>
+                        <td th:text="${(e.auteur != null ? e.auteur.prenom + ' ' + e.auteur.nom : '—')
+                                       + (e.titulaire != null ? ', par intérim de ' + e.titulaire.prenom + ' ' + e.titulaire.nom : '')}"></td>
                         <td class="text-muted" th:text="${e.commentaire}"></td>
                     </tr>
                     </tbody>
@@ -264,6 +267,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
                 </div>
                 <div class="modal-body">
+                    <th:block th:replace="~{fragment/interim :: titulaireChoisi(${titulaires})}"></th:block>
                     <label for="rejetMotif" class="form-label">Motif <span class="text-danger">*</span></label>
                     <textarea class="form-control" id="rejetMotif" name="motif" rows="3" required
                               placeholder="Ex. recompter ART000123 et ART000456, écarts trop importants"></textarea>

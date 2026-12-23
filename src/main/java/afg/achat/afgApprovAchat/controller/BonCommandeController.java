@@ -18,6 +18,7 @@ import afg.achat.afgApprovAchat.service.bonlivraison.ReceptionBonCommandeService
 import afg.achat.afgApprovAchat.service.fournisseur.AdresseFournisseurService;
 import afg.achat.afgApprovAchat.service.fournisseur.FournisseurService;
 import afg.achat.afgApprovAchat.service.fournisseur.ResponsableFournisseurService;
+import afg.achat.afgApprovAchat.service.interim.DroitDecision;
 import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
 import afg.achat.afgApprovAchat.service.workflow.WorkflowException;
 import afg.achat.afgApprovAchat.service.workflow.WorkflowService;
@@ -39,6 +40,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Bons de commande : liste, fiche et bon issu d'une demande (complété par les Moyens Généraux).
@@ -67,7 +69,7 @@ public class BonCommandeController {
 
     // ── Liste ────────────────────────────────────────────────────────────────
 
-    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','SG','AUDIT')")
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','SG','AUDIT') or @accesInterim.bonsCommande(authentication)")
     @GetMapping("/list")
     public String bonCommandeList(@RequestParam(defaultValue = "0") int page,
                                   @RequestParam(defaultValue = "10") int size,
@@ -94,24 +96,31 @@ public class BonCommandeController {
             }
         }
 
-        // Étapes que l'utilisateur connecté peut valider (filtre « À valider par moi »)
+        Utilisateur moi = utilisateurCourant();
+        // Étapes que l'utilisateur connecté peut valider, en son nom ou par intérim (filtre « À valider par moi »)
+        List<BonCommandeMere.EtapeValidation> etapesParInterim = Habilitations.estAudit(auth)
+                ? List.of() : bonCommandeManuelService.etapesParInterim(moi);
         List<BonCommandeMere.EtapeValidation> etapesValidables = Arrays.stream(BonCommandeMere.EtapeValidation.values())
-                .filter(e -> Habilitations.aRole(auth, e.getRole()) || Habilitations.estAdmin(auth))
+                .filter(e -> Habilitations.aRole(auth, e.getRole()) || Habilitations.estAdmin(auth)
+                        || etapesParInterim.contains(e))
                 .toList();
+
+        // Sans rôle propre sur les bons de commande, l'intérimaire ne voit que ceux à valider
+        if (!voitTousLesBons(auth)) aValider = true;
+
+        List<String> idsAValider = etapesValidables.isEmpty() ? List.of()
+                : bonCommandeManuelService.aDecider(moi, auth).stream().map(BonCommandeMere::getId).toList();
 
         int taille = Math.min(Math.max(size, 5), 100);
         Page<BonCommandeMere> bons = bonCommandeService.rechercher(new BonCommandeService.Recherche(
-                        statutFiltre, aValider, etapesValidables, dateFrom, dateTo,
+                        statutFiltre, aValider, idsAValider, dateFrom, dateTo,
                         numero, fournisseur, objet, demande, article, aRecevoir),
                 PageRequest.of(Math.max(page, 0), taille));
 
         model.addAttribute("bons", bons);
-        // Bons de la page qui attendent une décision de l'utilisateur connecté (hors bons qu'il a créés ou soumis)
-        Utilisateur moi = utilisateurCourant();
-        model.addAttribute("idsAValider", bons.getContent().stream()
-                .filter(bc -> BonCommandeManuelService.peutValider(bc, moi, auth))
-                .map(BonCommandeMere::getId)
-                .toList());
+        model.addAttribute("parInterimSeulement", !voitTousLesBons(auth));
+        // Bons qui attendent une décision de l'utilisateur connecté (hors bons qu'il a créés ou soumis)
+        model.addAttribute("idsAValider", idsAValider);
         model.addAttribute("statuts", BonCommandeMere.StatutBonCommande.values());
         model.addAttribute("statut", statutFiltre == null ? "" : statutFiltre.name());
         model.addAttribute("aValider", aValider);
@@ -229,7 +238,7 @@ public class BonCommandeController {
 
     // ── Fiche ────────────────────────────────────────────────────────────────
 
-    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','SG','AUDIT')")
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','SG','AUDIT') or @accesInterim.bonCommande(authentication, #id)")
     @GetMapping("/{id}")
     public String afficherBonCommande(@PathVariable String id, Model model, RedirectAttributes redirectAttributes) {
         BonCommandeMere bonCommandeMere = bonCommandeService.getBonCommandeMereById(id).orElse(null);
@@ -263,7 +272,11 @@ public class BonCommandeController {
         model.addAttribute("lignesImprimees", LigneImprimee.regrouper(lignes));
         model.addAttribute("peutModifier", BonCommandeManuelService.peutModifier(bonCommandeMere, auth));
         model.addAttribute("peutSoumettre", BonCommandeManuelService.peutSoumettre(bonCommandeMere, auth));
-        model.addAttribute("peutValider", BonCommandeManuelService.peutValider(bonCommandeMere, utilisateurCourant(), auth));
+        DroitDecision droits = bonCommandeManuelService.droits(bonCommandeMere, utilisateurCourant(), auth);
+        model.addAttribute("peutValider", droits.autorise());
+        model.addAttribute("titulaires", droits.titulaires());
+        model.addAttribute("dejaDecide", droits.dejaDecide());
+        model.addAttribute("voitTousLesBons", voitTousLesBons(auth));
         // Frise du circuit de validation (bons manuels)
         model.addAttribute("frise", FriseBonCommande.construire(bonCommandeMere));
 
@@ -306,6 +319,12 @@ public class BonCommandeController {
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    /** Rôle propre de consultation ; sinon, l'accès vient d'un intérim et se limite aux bons à décider. */
+    private static boolean voitTousLesBons(Authentication auth) {
+        return Stream.of(Habilitations.ADMIN, Habilitations.MG, "SG", Habilitations.AUDIT)
+                .anyMatch(r -> Habilitations.aRole(auth, r));
+    }
 
     private static Authentication auth() {
         return SecurityContextHolder.getContext().getAuthentication();

@@ -48,8 +48,10 @@ public final class FriseBonCommande {
         return switch (i) {
             case 1 -> new Etape(libelle, qui, icone, etat,
                     bc.getSoumisPar() != null ? bc.getSoumisPar() : bc.getCreateur(), bc.getDateSoumission());
-            case 2 -> new Etape(libelle, qui, icone, etat, bc.getValideMgPar(), bc.getDateValidationMg());
-            default -> new Etape(libelle, qui, icone, etat, bc.getValideSgPar(), bc.getDateValidationSg());
+            case 2 -> new Etape(libelle, qui, icone, etat, bc.getValideMgPar(), bc.getDateValidationMg(),
+                    bc.getValideMgPour());
+            default -> new Etape(libelle, qui, icone, etat, bc.getValideSgPar(), bc.getDateValidationSg(),
+                    bc.getValideSgPour());
         };
     }
 }

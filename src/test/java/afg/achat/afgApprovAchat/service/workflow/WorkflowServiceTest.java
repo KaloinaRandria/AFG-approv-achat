@@ -12,6 +12,9 @@ import afg.achat.afgApprovAchat.service.CentreBudgetaireService;
 import afg.achat.afgApprovAchat.service.demande.DemandeFilleService;
 import afg.achat.afgApprovAchat.service.demande.DemandeMereService;
 import afg.achat.afgApprovAchat.service.demande.ValidationDemandeService;
+import afg.achat.afgApprovAchat.service.interim.InterimService;
+import afg.achat.afgApprovAchat.model.demande.ValidationDemande;
+import afg.achat.afgApprovAchat.model.utilisateur.Role;
 import afg.achat.afgApprovAchat.service.util.CommentaireFinanceService;
 import afg.achat.afgApprovAchat.service.util.ModeTraitementService;
 import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
@@ -52,6 +55,7 @@ class WorkflowServiceTest {
 
     @Mock afg.achat.afgApprovAchat.service.util.CoursOfficielService coursOfficielService;
     @Mock afg.achat.afgApprovAchat.service.demande.DeviseDemandeService deviseDemandeService;
+    @Mock InterimService interimService;
     @InjectMocks WorkflowService service;
 
     private Utilisateur demandeur;
@@ -71,6 +75,9 @@ class WorkflowServiceTest {
 
         when(utilisateurService.getIdsUtilisateurVisible(anyInt())).thenReturn(List.of(20));
         when(utilisateurService.getIdsUtilisateursAValider(any())).thenReturn(List.of());
+        // Personne n'est remplacé, sauf dans les tests d'intérim
+        when(interimService.avecInterimaires(any(), any())).thenAnswer(a -> a.<java.util.Collection<Utilisateur>>getArgument(0)
+                .stream().map(u -> new InterimService.Destinataire(u, null)).toList());
         when(demandeFilleService.getDemandeFilleByDemandeMere(any())).thenReturn(List.of());
         when(pieceJointeService.enregistrerPourDemande(any(), any(), any())).thenReturn(List.of());
         when(pieceJointeService.enregistrerPourCodep(any(), any(), any())).thenReturn(List.of());
@@ -167,6 +174,214 @@ class WorkflowServiceTest {
         assertFalse(service.aAccesDemande(demande, current, auth()));
     }
 
+    // ── Intérim ──────────────────────────────────────────────────────────────
+
+    private Utilisateur titulaire(int id, String... roles) {
+        Utilisateur t = utilisateur(id);
+        t.setRoles(Arrays.stream(roles).map(r -> {
+            Role role = new Role();
+            role.setRole(r);
+            return role;
+        }).collect(java.util.stream.Collectors.toSet()));
+        return t;
+    }
+
+    private void remplace(Utilisateur... titulaires) {
+        when(interimService.titulairesRemplacesPar(current)).thenReturn(List.of(titulaires));
+    }
+
+    private void historique(ValidationDemande... lignes) {
+        when(validationDemandeService.getHistorique(demande)).thenReturn(List.of(lignes));
+    }
+
+    private ValidationDemande approuvee(int etape, Utilisateur validateur, Utilisateur titulaire) {
+        ValidationDemande v = new ValidationDemande();
+        v.setEtape(etape);
+        v.setValidateur(validateur);
+        v.setTitulaire(titulaire);
+        v.setDecision(ValidationDemande.DecisionValidation.APPROUVE);
+        return v;
+    }
+
+    private DecisionDemande pour(Utilisateur t) {
+        return new DecisionDemande("ok", null, null, null, null, null, null, null, t == null ? null : t.getId());
+    }
+
+    @Test
+    void lInterimaireDecideAChaqueEtapeDuTitulaire() {
+        remplace(titulaire(40, "MOYENS_GENERAUX", "CHECKER"));
+        demande.setStatut(StatutDemande.VALIDATION_N1);
+        assertTrue(service.calculerDroits(demande, current, auth()).mg());
+        demande.setStatut(StatutDemande.DECISION_CODEP);
+        assertTrue(service.calculerDroits(demande, current, auth()).codep());
+        assertFalse(service.calculerDroits(demande, current, auth()).mg());
+        remplace(titulaire(40, "CONTROLEUR"));
+        demande.setStatut(StatutDemande.VALIDATION_N2);
+        assertTrue(service.calculerDroits(demande, current, auth()).controleur());
+        remplace(titulaire(40, "DFC"));
+        demande.setStatut(StatutDemande.VALIDATION_N3);
+        assertTrue(service.calculerDroits(demande, current, auth()).dfc());
+        remplace(titulaire(40, "SG"));
+        demande.setStatut(StatutDemande.VALIDATION_N4);
+        DroitsDecision d = service.calculerDroits(demande, current, auth());
+        assertTrue(d.sg());
+        assertTrue(d.parInterim());
+        assertTrue(service.aAccesDemande(demande, current, auth()));
+    }
+
+    @Test
+    void lInterimaireDuNPlus1OuDuValidateurAssigneDecideALaCreation() {
+        remplace(titulaire(40));
+        when(utilisateurService.getIdsUtilisateurVisible(40)).thenReturn(List.of(40, 10));
+        assertTrue(service.calculerDroits(demande, current, auth()).n1());
+        when(utilisateurService.getIdsUtilisateurVisible(40)).thenReturn(List.of(40));
+        when(utilisateurService.getIdsUtilisateursAValider(40)).thenReturn(List.of(10));
+        assertTrue(service.calculerDroits(demande, current, auth()).n1());
+    }
+
+    @Test
+    void unRoleComposeNeSeRepartitPasEntreLesDeuxPersonnes() {
+        remplace(titulaire(40, "MOYENS_GENERAUX"));
+        demande.setStatut(StatutDemande.DECISION_CODEP);
+        assertFalse(service.calculerDroits(demande, current, auth("ROLE_CHECKER")).auMoinsUn());
+    }
+
+    @Test
+    void niLaDemandeDeLInterimaireNiCelleDuTitulaire() {
+        demande.setStatut(StatutDemande.VALIDATION_N3);
+        remplace(titulaire(40, "DFC"));
+        demande.setDemandeur(current);
+        assertFalse(service.calculerDroits(demande, current, auth()).auMoinsUn());
+        // Même pour l'administrateur : il décide au nom d'un autre
+        assertFalse(service.calculerDroits(demande, current, auth("ROLE_ADMIN")).auMoinsUn());
+        demande.setDemandeur(utilisateur(40));
+        assertFalse(service.calculerDroits(demande, current, auth()).auMoinsUn());
+    }
+
+    @Test
+    void lAuditNeDecidePasParInterim() {
+        demande.setStatut(StatutDemande.VALIDATION_N3);
+        remplace(titulaire(40, "DFC"));
+        assertFalse(service.calculerDroits(demande, current, auth("ROLE_AUDIT")).auMoinsUn());
+    }
+
+    @Test
+    void uneSeuleEtapeParPersonneQuandLUneEstParInterim() {
+        Utilisateur dfc = titulaire(40, "DFC");
+        demande.setStatut(StatutDemande.VALIDATION_N3);
+        remplace(dfc);
+        // Première étape en son nom, seconde par intérim
+        historique(approuvee(StatutDemande.VALIDATION_N2, current, null));
+        assertFalse(service.calculerDroits(demande, current, auth()).auMoinsUn());
+        WorkflowException e = assertThrows(WorkflowException.class,
+                () -> service.approuver(demande, current, auth(), pour(dfc)));
+        assertTrue(e.getMessage().contains("déjà décidé d'une autre étape"));
+        // Première étape par intérim, seconde en son nom
+        remplace();
+        historique(approuvee(StatutDemande.VALIDATION_N2, current, dfc));
+        assertFalse(service.calculerDroits(demande, current, auth("ROLE_DFC")).auMoinsUn());
+        // Deux étapes en son nom : comme avant
+        historique(approuvee(StatutDemande.VALIDATION_N2, current, null));
+        assertTrue(service.calculerDroits(demande, current, auth("ROLE_DFC")).dfc());
+    }
+
+    @Test
+    void modificationsEtCodepNeComptentPasCommeUneEtapeDecidee() {
+        demande.setStatut(StatutDemande.VALIDATION_N3);
+        remplace(titulaire(40, "DFC"));
+        historique(approuvee(StatutDemande.VALIDATION_N1, current, null),            // prix saisi
+                approuvee(StatutDemande.VALIDATION_N1, utilisateur(30), null),       // décision d'un autre
+                approuvee(StatutDemande.DECISION_CODEP, current, null),
+                approuvee(StatutDemande.VALIDATION_N3, current, null));              // étape en cours
+        assertTrue(service.calculerDroits(demande, current, auth()).dfc());
+    }
+
+    @Test
+    void leDroitPropreEstEnregistreEnSonNom() {
+        demande.setStatut(StatutDemande.VALIDATION_N3);
+        remplace(titulaire(40, "DFC"));
+        service.approuver(demande, current, auth("ROLE_DFC"), cmd());
+        verify(validationDemandeService).logValidation(demande, current, null, "ok", StatutDemande.VALIDATION_N3);
+    }
+
+    @Test
+    void lInterimaireChoisitAuNomDeQuiEtLHistoriqueLeGarde() {
+        Utilisateur a = titulaire(40, "DFC"), b = titulaire(41, "DFC");
+        demande.setStatut(StatutDemande.VALIDATION_N3);
+        remplace(a, b);
+        assertEquals(List.of(a, b), service.calculerDroits(demande, current, auth()).titulaires());
+        assertThrows(WorkflowException.class, () -> service.approuver(demande, current, auth(), pour(null)));
+        assertThrows(WorkflowException.class, () -> service.approuver(demande, current, auth(), pour(utilisateur(99))));
+        verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
+
+        service.approuver(demande, current, auth(), pour(b));
+        verify(validationDemandeService).logValidation(demande, current, b, "ok", StatutDemande.VALIDATION_N3);
+    }
+
+    @Test
+    void leRefusParInterimGardeLeTitulaire() {
+        Utilisateur a = titulaire(40, "SG");
+        demande.setStatut(StatutDemande.VALIDATION_N4);
+        remplace(a);
+        service.rejeter(demande, current, auth(), pour(a));
+        verify(validationDemandeService).logRefus(demande, current, a, "ok", StatutDemande.VALIDATION_N4);
+    }
+
+    @Test
+    void lInterimTermineEntreLAffichageEtLaDecisionNeDonnePlusRien() {
+        Utilisateur a = titulaire(40, "SG");
+        demande.setStatut(StatutDemande.VALIDATION_N4);
+        remplace(a);
+        doAnswer(i -> { remplace(); return null; }).when(demandeMereService).verrouillerEtRelire(demande);
+        assertThrows(WorkflowException.class, () -> service.approuver(demande, current, auth(), pour(a)));
+        verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
+    }
+
+    @Test
+    void lInterimaireDuValideurSuivantEstPrevenu() {
+        Utilisateur mg = utilisateur(30), interimaire = utilisateur(31);
+        when(utilisateurService.getIdsUtilisateurVisible(20)).thenReturn(List.of(20, 10));
+        doReturn(List.of(new InterimService.Destinataire(mg, null), new InterimService.Destinataire(interimaire, mg)))
+                .when(interimService).avecInterimaires(any(), eq(demandeur));
+        service.approuver(demande, current, auth(), cmd());
+        verify(ess).envoyerMailValidateur(demande, current, StatutDemande.CREE, StatutDemande.VALIDATION_N1, mg, null);
+        verify(ess).envoyerMailValidateur(demande, current, StatutDemande.CREE, StatutDemande.VALIDATION_N1, interimaire, mg);
+    }
+
+    @Test
+    void celuiQuiNePeutPlusDeciderNEstPasPrevenu() {
+        Utilisateur sg = utilisateur(30), interimaire = utilisateur(31), admin = titulaire(32, "ADMIN");
+        demande.setStatut(StatutDemande.VALIDATION_N3);
+        doAnswer(i -> { demande.setStatut(i.getArgument(1)); return null; })
+                .when(demandeMereService).appliquerDecisionGlobale(eq(demande), anyInt());
+        doReturn(List.of(new InterimService.Destinataire(sg, null), new InterimService.Destinataire(interimaire, sg),
+                new InterimService.Destinataire(admin, null))).when(interimService).avecInterimaires(any(), eq(demandeur));
+        // L'intérimaire a déjà tenu une étape, l'administrateur aussi (par intérim)
+        historique(approuvee(StatutDemande.CREE, interimaire, null), approuvee(StatutDemande.VALIDATION_N1, admin, sg));
+
+        service.approuver(demande, current, auth("ROLE_DFC"), cmd());
+
+        verify(ess).envoyerMailValidateur(demande, current, StatutDemande.VALIDATION_N3, StatutDemande.VALIDATION_N4, sg, null);
+        verify(ess).envoyerMailValidateur(demande, current, StatutDemande.VALIDATION_N3, StatutDemande.VALIDATION_N4, admin, null);
+        verify(ess, never()).envoyerMailValidateur(any(), any(), anyInt(), anyInt(), eq(interimaire), any());
+    }
+
+    @Test
+    void leSuperieurDuTitulaireValideLaDemandeDeLInterimaireEnSonNom() {
+        when(interimService.demandeursASuppleer(current)).thenReturn(List.of(10));
+        DroitsDecision d = service.calculerDroits(demande, current, auth());
+        assertTrue(d.n1());
+        assertFalse(d.parInterim());
+        assertTrue(service.aAccesDemande(demande, current, auth()));
+    }
+
+    @Test
+    void lInterimaireRelitUneDemandeQuIlADecidee() {
+        demande.setStatut(StatutDemande.VALIDE);
+        historique(approuvee(StatutDemande.VALIDATION_N4, current, utilisateur(40)));
+        assertTrue(service.aAccesDemande(demande, current, auth()));
+    }
+
     // ── Approbation ──────────────────────────────────────────────────────────
 
     @Test
@@ -186,8 +401,8 @@ class WorkflowServiceTest {
         service.approuver(demande, current, auth(), cmd());
 
         verify(demandeMereService).appliquerDecisionGlobale(demande, StatutDemande.VALIDATION_N1);
-        verify(validationDemandeService).logValidation(demande, current, "ok", StatutDemande.CREE);
-        verify(ess).envoyerMailValidateur(demande, current, StatutDemande.CREE, StatutDemande.VALIDATION_N1, mg);
+        verify(validationDemandeService).logValidation(demande, current, null, "ok", StatutDemande.CREE);
+        verify(ess).envoyerMailValidateur(demande, current, StatutDemande.CREE, StatutDemande.VALIDATION_N1, mg, null);
     }
 
     @Test
@@ -200,7 +415,7 @@ class WorkflowServiceTest {
 
         assertEquals("Le mode de traitement est obligatoire.", e.getMessage());
         verify(pieceJointeService, never()).enregistrerPourDemande(any(), any(), any());
-        verify(validationDemandeService, never()).journaliser(any(), any(), anyInt(), any());
+        verify(validationDemandeService, never()).journaliser(any(), any(), any(), anyInt(), any());
         verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
     }
 
@@ -213,7 +428,7 @@ class WorkflowServiceTest {
 
         assertThrows(WorkflowException.class, () -> service.approuver(demande, current, mg, cmd));
         assertThrows(WorkflowException.class,
-                () -> service.envoyerAuCodep(demande, current, mg, "OPEX", null, null, null));
+                () -> service.envoyerAuCodep(demande, current, mg, "OPEX", null, null, null, null));
 
         verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
     }
@@ -313,7 +528,7 @@ class WorkflowServiceTest {
         verify(pieceJointeService).enregistrerPourCodep(any(), eq(demande), eq("PV_CODEP"));
         verify(demandeMereService).appliquerDecisionGlobale(demande, StatutDemande.VALIDATION_N2);
         verify(ess).envoyerMailValidateur(demande, current, StatutDemande.DECISION_CODEP,
-                StatutDemande.VALIDATION_N2, controleur);
+                StatutDemande.VALIDATION_N2, controleur, null);
     }
 
     @Test
@@ -323,7 +538,7 @@ class WorkflowServiceTest {
 
         verify(demandeMereService).appliquerDecisionGlobale(demande, StatutDemande.VALIDE);
         verify(demandeMereService).preparerTransmissionFinance(demande);
-        verify(ess).envoyerMailValidateur(demande, current, StatutDemande.VALIDATION_N4, StatutDemande.VALIDE, null);
+        verify(ess).envoyerMailValidateur(demande, current, StatutDemande.VALIDATION_N4, StatutDemande.VALIDE, null, null);
     }
 
     @Test
@@ -373,7 +588,7 @@ class WorkflowServiceTest {
         verify(demandeMereService).appliquerDecisionGlobale(demande, StatutDemande.VALIDE);
         verify(demandeMereService, never()).appliquerDecisionGlobale(demande, StatutDemande.VALIDATION_N3);
         verify(demandeMereService).preparerTransmissionFinance(demande);
-        verify(ess).envoyerMailValidateur(demande, current, StatutDemande.VALIDATION_N2, StatutDemande.VALIDE, null);
+        verify(ess).envoyerMailValidateur(demande, current, StatutDemande.VALIDATION_N2, StatutDemande.VALIDE, null, null);
         verify(utilisateurService, never()).getUtilisateursByRole("DFC");
     }
 
@@ -450,7 +665,7 @@ class WorkflowServiceTest {
         demande.setStatut(StatutDemande.VALIDATION_N3);
         service.rejeter(demande, current, auth("ROLE_DFC"), cmd());
 
-        verify(validationDemandeService).logRefus(demande, current, "ok", StatutDemande.VALIDATION_N3);
+        verify(validationDemandeService).logRefus(demande, current, null, "ok", StatutDemande.VALIDATION_N3);
         verify(demandeMereService).appliquerDecisionGlobale(demande, StatutDemande.REFUSE);
         verify(ess).sendEmail(any());
     }
@@ -461,17 +676,34 @@ class WorkflowServiceTest {
     void envoiCodepReserveAuxMGALEtapeMG() {
         demande.setStatut(StatutDemande.VALIDATION_N2);
         assertThrows(WorkflowException.class, () -> service.envoyerAuCodep(
-                demande, current, auth("ROLE_MOYENS_GENERAUX"), "OPEX", null, null, null));
+                demande, current, auth("ROLE_MOYENS_GENERAUX"), "OPEX", null, null, null, null));
     }
 
     @Test
     void envoiCodepMarqueLaDemande() {
         demande.setStatut(StatutDemande.VALIDATION_N1);
-        service.envoyerAuCodep(demande, current, auth("ROLE_MOYENS_GENERAUX"), "OPEX", "P1",null, null);
+        service.envoyerAuCodep(demande, current, auth("ROLE_MOYENS_GENERAUX"), "OPEX", "P1",null, null, null);
 
         assertTrue(demande.getViaCodep());
         assertEquals(DemandeMere.NatureDemande.OPEX, demande.getNatureDemande());
         verify(demandeMereService).appliquerDecisionGlobale(demande, StatutDemande.DECISION_CODEP);
+    }
+
+    @Test
+    void envoiCodepPrevientChaqueValideurDuCodepEtSonInterimaire() {
+        demande.setStatut(StatutDemande.VALIDATION_N1);
+        Utilisateur a = utilisateur(30), b = utilisateur(31), interimaire = utilisateur(32);
+        when(utilisateurService.getUtilisateursByRole("MOYENS_GENERAUX+CHECKER")).thenReturn(List.of(a, b));
+        doReturn(List.of(new InterimService.Destinataire(a, null), new InterimService.Destinataire(b, null),
+                new InterimService.Destinataire(interimaire, a))).when(interimService).avecInterimaires(List.of(a, b), demandeur);
+
+        service.envoyerAuCodep(demande, current, auth("ROLE_MOYENS_GENERAUX"), "OPEX", "P1", null, null, null);
+
+        int mg = StatutDemande.VALIDATION_N1, codep = StatutDemande.DECISION_CODEP;
+        verify(ess).envoyerMailValidateur(demande, current, mg, codep, a, null);
+        verify(ess).envoyerMailValidateur(demande, current, mg, codep, b, null);
+        verify(ess).envoyerMailValidateur(demande, current, mg, codep, interimaire, a);
+        verifyNoMoreInteractions(ess);
     }
 
     @Test
@@ -481,7 +713,7 @@ class WorkflowServiceTest {
         mode.setLibelle("Achat");
         when(modeTraitementService.getModeTraitementById(1)).thenReturn(mode);
 
-        service.envoyerAuCodep(demande, current, auth("ROLE_MOYENS_GENERAUX"), "OPEX", "P1","1", null);
+        service.envoyerAuCodep(demande, current, auth("ROLE_MOYENS_GENERAUX"), "OPEX", "P1","1", null, null);
 
         assertSame(mode, demande.getModeTraitement());
         verify(demandeMereService).appliquerDecisionGlobale(demande, StatutDemande.DECISION_CODEP);
@@ -490,7 +722,7 @@ class WorkflowServiceTest {
     @Test
     void envoiCodepSansModeDeTraitementResteAccepte() {
         demande.setStatut(StatutDemande.VALIDATION_N1);
-        service.envoyerAuCodep(demande, current, auth("ROLE_MOYENS_GENERAUX"), "OPEX", "P1","", null);
+        service.envoyerAuCodep(demande, current, auth("ROLE_MOYENS_GENERAUX"), "OPEX", "P1","", null, null);
 
         assertNull(demande.getModeTraitement());
         assertTrue(demande.getViaCodep());
@@ -513,7 +745,7 @@ class WorkflowServiceTest {
         assertThrows(WorkflowException.class, () -> service.rejeter(demande, current, auth("ROLE_DFC"), cmd()));
 
         verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
-        verify(validationDemandeService, never()).logRefus(any(), any(), any(), anyInt());
+        verify(validationDemandeService, never()).logRefus(any(), any(), any(), any(), anyInt());
     }
 
     @Test
@@ -545,8 +777,9 @@ class WorkflowServiceTest {
         autreValideurPasseA(StatutDemande.VALIDATION_N2);
 
         assertThrows(WorkflowException.class, () -> service.envoyerAuCodep(
-                demande, current, auth("ROLE_MOYENS_GENERAUX"), "OPEX", null, null, null));
+                demande, current, auth("ROLE_MOYENS_GENERAUX"), "OPEX", null, null, null, null));
         verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
+        verifyNoInteractions(ess);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────

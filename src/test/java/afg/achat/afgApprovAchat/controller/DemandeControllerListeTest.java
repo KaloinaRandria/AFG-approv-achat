@@ -40,6 +40,8 @@ class DemandeControllerListeTest {
 
     @Mock DemandeMereService demandeMereService;
     @Mock UtilisateurService utilisateurService;
+    @Mock afg.achat.afgApprovAchat.service.interim.InterimService interimService;
+    @Mock afg.achat.afgApprovAchat.service.interim.DemandesInterimService demandesInterimService;
     @InjectMocks DemandeController controller;
 
     @AfterEach
@@ -84,6 +86,29 @@ class DemandeControllerListeTest {
         SearchCriteria c = criteres(role, "?statut=" + StatutDemande.REFUSE);
         assertFalse(c.masquerRefusees());
         assertEquals(StatutDemande.REFUSE, c.statut());
+    }
+
+    @Test
+    void lesDemandesParInterimSAjoutentEtSeFiltrentParLaPortee() throws Exception {
+        var p = new DemandeMereSpec.ParInterim(0, List.of(), List.of());
+        when(demandesInterimService.aTraiterPar(any())).thenReturn(p);
+        SearchCriteria tout = criteres("ROLE_USER", "");
+        assertSame(p, tout.parInterim());
+        assertFalse(tout.interimSeulement());
+        assertNotNull(tout.demandeurIds());
+        clearInvocations(demandeMereService);
+        SearchCriteria seules = criteres("ROLE_USER", "?scope=INTERIM");
+        assertTrue(seules.interimSeulement());
+        assertNull(seules.demandeurIds());
+        clearInvocations(demandeMereService);
+        assertNull(criteres("ROLE_USER", "?scope=ME").parInterim(), "« Mes demandes » reste personnel");
+    }
+
+    @Test
+    void laPorteeInterimSansInterimNOuvreRien() throws Exception {
+        SearchCriteria c = criteres("ROLE_USER", "?scope=INTERIM");
+        assertFalse(c.interimSeulement());
+        assertNotNull(c.demandeurIds());
     }
 
     @Test

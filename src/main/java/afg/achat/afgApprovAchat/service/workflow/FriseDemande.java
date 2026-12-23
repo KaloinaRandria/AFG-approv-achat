@@ -78,7 +78,8 @@ public final class FriseDemande {
             }
             ValidationDemande v = etat == Etat.FAIT ? approbation[i] : (etat == Etat.REFUSE ? refus : null);
             frise.add(new Etape(libelle, qui, icone, etat,
-                    v != null ? v.getValidateur() : null, v != null ? v.getDateAction() : null));
+                    v != null ? v.getValidateur() : null, v != null ? v.getDateAction() : null,
+                    v != null ? v.getTitulaire() : null));
         }
         return frise;
     }

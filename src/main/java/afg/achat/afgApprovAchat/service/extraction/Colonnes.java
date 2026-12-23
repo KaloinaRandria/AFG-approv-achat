@@ -76,10 +76,13 @@ final class Colonnes {
             new Colonne<>("Soumis par", b -> nom(b.getSoumisPar())),
             new Colonne<>("Soumis le", BonCommandeMere::getDateSoumission),
             new Colonne<>("Validé M.G. par", b -> nom(b.getValideMgPar())),
+            new Colonne<>("M.G. par intérim de", b -> nom(b.getValideMgPour())),
             new Colonne<>("Validé M.G. le", BonCommandeMere::getDateValidationMg),
             new Colonne<>("Validé S.G. par", b -> nom(b.getValideSgPar())),
+            new Colonne<>("S.G. par intérim de", b -> nom(b.getValideSgPour())),
             new Colonne<>("Validé S.G. le", BonCommandeMere::getDateValidationSg),
             new Colonne<>("Rejeté par", b -> nom(b.getRejetePar())),
+            new Colonne<>("Rejeté par intérim de", b -> nom(b.getRejetePour())),
             new Colonne<>("Motif du rejet", BonCommandeMere::getMotifRejet));
 
     static final List<Colonne<BonCommandeFille>> LIGNES_COMMANDE = List.of(
@@ -93,7 +96,7 @@ final class Colonnes {
             new Colonne<>("Quantité reçue", BonCommandeFille::getQuantiteRecue),
             new Colonne<>("Prix unitaire HT", BonCommandeFille::getPrixUnitaireHT),
             new Colonne<>("Montant HT", BonCommandeFille::getMontantHT),
-            new Colonne<>("Montant TTC", BonCommandeFille::getMontantTTC));
+            new Colonne<>("Montant TTC", BonCommandeFille::getMontantTTCNet));
 
     static final List<Colonne<BonLivraisonMere>> BONS_LIVRAISON = List.of(
             new Colonne<>("N° bon de livraison", BonLivraisonMere::getId),

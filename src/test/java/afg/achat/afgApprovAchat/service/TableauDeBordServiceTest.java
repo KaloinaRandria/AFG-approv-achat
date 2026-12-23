@@ -41,6 +41,10 @@ class TableauDeBordServiceTest {
     @Mock UtilisateurService utilisateurService;
     @Mock SortieAFaireService sortieAFaireService;
     @Mock MissionWorkflowService missionWorkflowService;
+    @Mock afg.achat.afgApprovAchat.service.interim.InterimService interimService;
+    @Mock afg.achat.afgApprovAchat.service.interim.DemandesInterimService demandesInterimService;
+    @Mock afg.achat.afgApprovAchat.service.bonCommande.BonCommandeManuelService bonCommandeManuelService;
+    @Mock afg.achat.afgApprovAchat.service.stock.InventaireService inventaireService;
     @InjectMocks TableauDeBordService service;
 
     private static final LocalDateTime D0 = LocalDateTime.of(2026, 10, 1, 8, 0);
@@ -75,24 +79,27 @@ class TableauDeBordServiceTest {
     }
 
     @Test
-    void bonsDeCommandeAValiderSeulementPourLEtapeDuRole() {
+    void bonsDeCommandeAValiderEnSonNom() {
         Utilisateur sg = new Utilisateur();
         sg.setId(7);
         when(utilisateurService.getIdsUtilisateurVisible(7)).thenReturn(List.of(7));
         when(utilisateurService.getIdsUtilisateursAValider(7)).thenReturn(List.of());
         when(demandeMereRepo.compterParStatut(any())).thenReturn(List.of());
-        when(bonCommandeMereRepo.compterEnAttenteParEtape(BonCommandeMere.StatutBonCommande.EN_ATTENTE_VALIDATION))
-                .thenReturn(List.of(
-                        new Object[]{BonCommandeMere.EtapeValidation.MG, 4L, D0},
-                        new Object[]{BonCommandeMere.EtapeValidation.SG, 2L, LocalDateTime.now().minusDays(1)}));
         Authentication auth = new UsernamePasswordAuthenticationToken(sg, null,
                 List.of(new SimpleGrantedAuthority("ROLE_SG")));
+        BonCommandeMere ancien = new BonCommandeMere(), recent = new BonCommandeMere(), parInterim = new BonCommandeMere();
+        ancien.setDateSoumission(LocalDateTime.now().minusDays(1));
+        recent.setDateSoumission(LocalDateTime.now());
+        when(bonCommandeManuelService.aDecider(sg, auth)).thenReturn(List.of(ancien, recent, parInterim));
+        var enSonNom = new afg.achat.afgApprovAchat.service.interim.DroitDecision(true, List.of(), false);
+        when(bonCommandeManuelService.droits(any(), eq(sg), eq(auth))).thenAnswer(i -> i.getArgument(0) == parInterim
+                ? new afg.achat.afgApprovAchat.service.interim.DroitDecision(false, List.of(sg), false) : enSonNom);
 
         List<TableauDeBordService.Action> actions = service.actions(sg, auth);
 
         TableauDeBordService.Action bc = actions.stream()
                 .filter(a -> a.titre().equals("Bons de commande à valider")).findFirst().orElseThrow();
-        assertEquals(2, bc.nombre());              // les 4 bons à l'étape M.G. ne le concernent pas
+        assertEquals(2, bc.nombre());              // le bon à valider par intérim est compté à part
         assertEquals(1L, bc.joursAttente());
         assertFalse(bc.urgent());
         assertEquals("/bon-commande/list?aValider=true", bc.url());
@@ -100,6 +107,28 @@ class TableauDeBordServiceTest {
         assertTrue(actions.stream().noneMatch(a -> a.url().startsWith("/stock")
                 || a.url().contains("aRecevoir") || a.url().contains("lignes-a-acheter")));
         verifyNoInteractions(besoinAchatService, stockAlerteService, sortieAFaireService);
+    }
+
+    @org.junit.jupiter.api.BeforeEach
+    void aucunInterim() {
+        when(demandesInterimService.enAttentePour(any(), anyInt())).thenReturn(org.springframework.data.domain.Page.empty());
+    }
+
+    @Test
+    void demandesAValiderParInterim() {
+        Utilisateur u = new Utilisateur();
+        u.setId(3);
+        when(utilisateurService.getIdsUtilisateurVisible(3)).thenReturn(List.of(3));
+        when(utilisateurService.getIdsUtilisateursAValider(3)).thenReturn(List.of());
+        var demande = org.mockito.Mockito.mock(afg.achat.afgApprovAchat.model.demande.DemandeMere.class);
+        when(demande.getDateDemande()).thenReturn(LocalDateTime.now().minusDays(2));
+        when(demandesInterimService.enAttentePour(u, 1)).thenReturn(new org.springframework.data.domain.PageImpl<>(
+                List.of(demande), org.springframework.data.domain.PageRequest.of(0, 1), 6));
+
+        TableauDeBordService.Action a = service.actions(u, new UsernamePasswordAuthenticationToken(u, null, List.of()))
+                .stream().filter(x -> x.titre().equals("Demandes à valider par intérim")).findFirst().orElseThrow();
+        assertEquals(6, a.nombre());
+        assertEquals("/demande/list?scope=INTERIM", a.url());
     }
 
     @Test
@@ -154,8 +183,26 @@ class TableauDeBordServiceTest {
         when(utilisateurService.getIdsUtilisateursAValider(3)).thenReturn(List.of());
         Authentication auth = new UsernamePasswordAuthenticationToken(u, null, List.of());
 
-        service.actions(u, auth);
+        assertTrue(service.actions(u, auth).stream().noneMatch(a -> a.url().startsWith("/mission")));
+    }
 
-        verifyNoInteractions(missionWorkflowService);
+    @Test
+    void bonsEtInventairesAValiderParInterim() {
+        Utilisateur u = new Utilisateur();
+        u.setId(3);
+        Authentication auth = new UsernamePasswordAuthenticationToken(u, null, List.of());
+        BonCommandeMere bc = new BonCommandeMere();
+        bc.setDateSoumission(LocalDateTime.now().minusDays(2));
+        when(bonCommandeManuelService.aDeciderParInterim(u, auth, null)).thenReturn(List.of(bc));
+        when(inventaireService.aDeciderParInterim(u, auth, null))
+                .thenReturn(List.of(new afg.achat.afgApprovAchat.model.stock.inventaire.Inventaire()));
+
+        List<TableauDeBordService.Action> actions = service.actions(u, auth);
+
+        TableauDeBordService.Action bons = actions.stream()
+                .filter(a -> a.titre().equals("Bons de commande à valider par intérim")).findFirst().orElseThrow();
+        assertEquals(1, bons.nombre());
+        assertEquals(2L, bons.joursAttente());
+        assertTrue(actions.stream().anyMatch(a -> a.titre().equals("Inventaires à valider par intérim")));
     }
 }

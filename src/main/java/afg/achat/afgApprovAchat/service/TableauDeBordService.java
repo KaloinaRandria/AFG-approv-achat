@@ -64,6 +64,10 @@ public class TableauDeBordService {
     private final SortieAFaireService sortieAFaireService;
     private final afg.achat.afgApprovAchat.service.utilisateur.DemandeCompteService demandeCompteService;
     private final MissionWorkflowService missionWorkflowService;
+    private final afg.achat.afgApprovAchat.service.bonCommande.BonCommandeManuelService bonCommandeManuelService;
+    private final afg.achat.afgApprovAchat.service.stock.InventaireService inventaireService;
+    private final afg.achat.afgApprovAchat.service.interim.InterimService interimService;
+    private final afg.achat.afgApprovAchat.service.interim.DemandesInterimService demandesInterimService;
 
     // ════════════════════════════════════════════════════════════════════════
     // 1. À traiter
@@ -114,30 +118,50 @@ public class TableauDeBordService {
             }
         }
 
+        // ── Demandes : à la place d'un titulaire absent (l'audit ne remplace personne) ──
+        if (!afg.achat.afgApprovAchat.service.securite.Habilitations.estAudit(auth)) {
+            var parInterim = demandesInterimService.enAttentePour(current, 1);
+            ajouterSiNonVide(actions, "Demandes à valider par intérim", "En remplacement d'une personne absente",
+                    "fa-user-friends", parInterim.getTotalElements(),
+                    jours(parInterim.stream().map(DemandeMere::getDateDemande).findFirst().orElse(null), maintenant),
+                    "/demande/list?scope=INTERIM");
+
+            var bons = bonCommandeManuelService.aDeciderParInterim(current, auth, null);
+            ajouterSiNonVide(actions, "Bons de commande à valider par intérim", "En remplacement d'une personne absente",
+                    "fa-user-friends", bons.size(),
+                    jours(bons.isEmpty() ? null : bons.get(0).getDateSoumission(), maintenant), "/bon-commande/list?aValider=true");
+
+            var inventaires = inventaireService.aDeciderParInterim(current, auth, null);
+            ajouterSiNonVide(actions, "Inventaires à valider par intérim", "En remplacement d'une personne absente",
+                    "fa-user-friends", inventaires.size(),
+                    jours(inventaires.isEmpty() ? null : inventaires.get(0).getDateSoumission(), maintenant),
+                    "/stock/inventaires?statut=SOUMIS");
+        }
+
         // ── Comptes utilisateurs à valider (IT + CHECKER, hors ses propres demandes) ──
         if (afg.achat.afgApprovAchat.service.securite.Habilitations.peutValider(auth,
                 afg.achat.afgApprovAchat.service.securite.Habilitations.IT)) {
             Object[] r = demandeCompteService.aValiderPar(current);
             ajouterSiNonVide(actions, "Demandes de compte à valider", "Créations et modifications d'utilisateurs",
                     "fa-user-check", nombre(r[0]), jours(r[1], maintenant), "/user/demandes");
+
+            var interims = interimService.aDeciderPar(current, auth);
+            ajouterSiNonVide(actions, "Intérims à valider", "Remplacements déclarés pour les validations",
+                    "fa-user-friends", interims.size(),
+                    jours(interims.stream().map(afg.achat.afgApprovAchat.model.interim.Interim::getDateSaisie)
+                            .min(Comparator.naturalOrder()).orElse(null), maintenant), "/interim/gestion");
         }
 
         // ── Bons de commande à valider (MOYENS_GENERAUX + CHECKER, SG) ──
-        Set<BonCommandeMere.EtapeValidation> etapesBc = EnumSet.noneOf(BonCommandeMere.EtapeValidation.class);
-        for (BonCommandeMere.EtapeValidation e : BonCommandeMere.EtapeValidation.values()) {
-            if (admin || role(auth, e.getRole())) etapesBc.add(e);
-        }
-        if (!etapesBc.isEmpty()) {
-            long n = 0;
-            LocalDateTime plusAncien = null;
-            for (Object[] r : bonCommandeMereRepo.compterEnAttenteParEtape(
-                    BonCommandeMere.StatutBonCommande.EN_ATTENTE_VALIDATION)) {
-                if (r[0] == null || !etapesBc.contains((BonCommandeMere.EtapeValidation) r[0])) continue;
-                n += nombre(r[1]);
-                plusAncien = min(plusAncien, (LocalDateTime) r[2]);
-            }
+        // Mêmes bons que la liste : ni ceux qu'il a créés ou soumis, ni ceux dont il a déjà décidé par intérim
+        if (admin || Arrays.stream(BonCommandeMere.EtapeValidation.values()).anyMatch(e -> role(auth, e.getRole()))) {
+            var bons = bonCommandeManuelService.aDecider(current, auth).stream()
+                    .filter(bc -> bonCommandeManuelService.droits(bc, current, auth).enSonNom()).toList();
+            LocalDateTime plusAncien = bons.stream()
+                    .map(bc -> bc.getDateSoumission() != null ? bc.getDateSoumission() : bc.getDateCreation())
+                    .min(Comparator.naturalOrder()).orElse(null);
             ajouterSiNonVide(actions, "Bons de commande à valider", "En attente de votre validation",
-                    "fa-file-signature", n, jours(plusAncien, maintenant), "/bon-commande/list?aValider=true");
+                    "fa-file-signature", bons.size(), jours(plusAncien, maintenant), "/bon-commande/list?aValider=true");
         }
 
         // ── Achats (création des bons de commande) ──
@@ -465,7 +489,6 @@ public class TableauDeBordService {
      */
     private void ajouterMissions(List<Action> actions, Utilisateur current, Authentication auth,
                                  LocalDateTime maintenant) {
-        if (MissionWorkflowService.etapesATraiter(auth).isEmpty()) return;
         Map<EtapeMission, List<Mission>> parEtape = new EnumMap<>(EtapeMission.class);
         for (Mission m : missionWorkflowService.aTraiter(current, auth)) {
             parEtape.computeIfAbsent(m.getStatut(), e -> new ArrayList<>()).add(m);

@@ -229,6 +229,7 @@ public class ExtractionListeService {
                 new Colonne<>("Soumis par", i -> nom(i.getSoumisPar())),
                 new Colonne<>("Clôturé le", Inventaire::getDateCloture),
                 new Colonne<>("Validé par", i -> nom(i.getValidePar())),
+                new Colonne<>("Par intérim de", i -> nom(i.getValidePour())),
                 new Colonne<>("Articles", i -> s.apply(i).lignes()),
                 new Colonne<>("Articles comptés", i -> s.apply(i).comptees()),
                 new Colonne<>("Écarts", i -> s.apply(i).ecarts()),

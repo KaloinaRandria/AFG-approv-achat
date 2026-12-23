@@ -1,6 +1,5 @@
 package afg.achat.afgApprovAchat.service.bonCommande;
 
-import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeMere.EtapeValidation;
 import afg.achat.afgApprovAchat.model.bonCommande.BonCommandeMere.StatutBonCommande;
 import afg.achat.afgApprovAchat.repository.bonCommande.BonCommandeFilleRepo;
 import afg.achat.afgApprovAchat.repository.bonCommande.BonCommandeMereRepo;
@@ -49,7 +48,7 @@ class BonCommandeServiceTest {
                 " 2026-1 ", null, "", null, " ART1 "), page);
 
         verify(bonCommandeMereRepo).rechercher(eq(List.of(StatutBonCommande.values())), eq(false),
-                eq(List.of(EtapeValidation.values())),
+                any(),
                 eq(LocalDateTime.of(1900, 1, 1, 0, 0)), eq(LocalDateTime.of(2999, 12, 31, 23, 59, 59)),
                 eq("2026-1"), eq(""), eq(""), eq(""), eq("ART1"), eq(false), any(), eq(page));
     }
@@ -65,12 +64,12 @@ class BonCommandeServiceTest {
     }
 
     @Test
-    void aValiderLimiteAuxEtapesDuValideurEtIgnoreLeStatut() {
+    void aValiderLimiteAuxBonsIndiquesEtIgnoreLeStatut() {
         service.rechercher(new BonCommandeService.Recherche(StatutBonCommande.BROUILLON, true,
-                List.of(EtapeValidation.SG), null, null, null, null, null, null, null), page);
+                List.of("BC7"), null, null, null, null, null, null, null), page);
 
         verify(bonCommandeMereRepo).rechercher(eq(List.of(StatutBonCommande.EN_ATTENTE_VALIDATION)), eq(true),
-                eq(List.of(EtapeValidation.SG)), any(), any(), any(), any(), any(), any(), any(), anyBoolean(), any(), eq(page));
+                eq(List.of("BC7")), any(), any(), any(), any(), any(), any(), any(), anyBoolean(), any(), eq(page));
     }
 
     @Test
@@ -84,7 +83,7 @@ class BonCommandeServiceTest {
     }
 
     @Test
-    void aValiderSansEtapeValidableRienAAfficher() {
+    void aValiderSansBonADeciderRienAAfficher() {
         Page<?> resultat = service.rechercher(new BonCommandeService.Recherche(null, true, List.of(),
                 null, null, null, null, null, null, null), page);
 

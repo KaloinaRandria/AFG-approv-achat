@@ -3,6 +3,7 @@ package afg.achat.afgApprovAchat.controller;
 import afg.achat.afgApprovAchat.model.stock.inventaire.Inventaire;
 import afg.achat.afgApprovAchat.model.utilisateur.Utilisateur;
 import afg.achat.afgApprovAchat.service.FamilleService;
+import afg.achat.afgApprovAchat.service.interim.DroitDecision;
 import afg.achat.afgApprovAchat.service.securite.Habilitations;
 import afg.achat.afgApprovAchat.service.stock.InventaireService;
 import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
@@ -35,6 +36,10 @@ import java.util.*;
 @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX')")
 public class InventaireController {
 
+    /** Moyens Généraux, ou personne qui remplace un valideur ; le droit de décider est contrôlé dans le service. */
+    private static final String DECISION =
+            "hasAnyRole('ADMIN','MOYENS_GENERAUX') or @accesInterim.inventaires(authentication)";
+
     private static final String PREFIXE_QUANTITE = "q_";
     private static final String PREFIXE_COMMENTAIRE = "c_";
 
@@ -44,7 +49,7 @@ public class InventaireController {
 
     // ── Historique ───────────────────────────────────────────────────────────
 
-    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')")
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT') or @accesInterim.inventaires(authentication)")
     @GetMapping("/inventaires")
     public String liste(Model model, HttpServletRequest request,
                         @RequestParam(required = false) String statut,
@@ -63,14 +68,20 @@ public class InventaireController {
                 // statut inconnu : pas de filtre
             }
         }
+        // Sans rôle propre sur le stock, l'intérimaire ne voit que les inventaires à valider
+        boolean voitTout = voitTousLesInventaires(auth);
+        if (!voitTout) filtreStatut = Inventaire.Statut.SOUMIS;
+
         int taille = Math.min(Math.max(size, 5), 100);
         Page<Inventaire> inventaires = inventaireService.rechercher(filtreStatut, famille, du, au, reference,
                 PageRequest.of(Math.max(page, 0), taille));
 
         model.addAttribute("inventaires", inventaires);
+        model.addAttribute("parInterimSeulement", !voitTout);
         model.addAttribute("syntheses", inventaireService.syntheses(
                 inventaires.getContent().stream().map(Inventaire::getId).toList()));
-        model.addAttribute("ouverts", inventaireService.ouverts());
+        model.addAttribute("ouverts", inventaireService.ouverts().stream()
+                .filter(i -> voitTout || i.estSoumis()).toList());
         model.addAttribute("statuts", Inventaire.Statut.values());
         model.addAttribute("familles", familleService.getFamillesTriees());
         model.addAttribute("peutSaisir", InventaireService.peutSaisir(auth));
@@ -109,7 +120,7 @@ public class InventaireController {
 
     // ── Fiche (comptage, validation, consultation) ───────────────────────────
 
-    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')")
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT') or @accesInterim.inventaire(authentication, #id)")
     @GetMapping("/inventaire/{id}")
     public String fiche(@PathVariable int id, Model model, RedirectAttributes ra) {
         Inventaire inv;
@@ -124,7 +135,10 @@ public class InventaireController {
         model.addAttribute("inv", inv);
         model.addAttribute("synthese", inventaireService.synthese(inv));
         model.addAttribute("peutCompter", inventaireService.peutCompter(inv, auth));
-        model.addAttribute("peutDecider", inventaireService.peutDecider(inv, moi, auth));
+        DroitDecision droits = inventaireService.droits(inv, moi, auth);
+        model.addAttribute("peutDecider", droits.autorise());
+        model.addAttribute("titulaires", droits.titulaires());
+        model.addAttribute("voitTousLesInventaires", voitTousLesInventaires(auth));
         model.addAttribute("peutAnnuler", inventaireService.peutAnnuler(inv, moi, auth));
         model.addAttribute("estValideur", InventaireService.peutValider(auth));
         model.addAttribute("roleChecker", Habilitations.libelle(Habilitations.roleChecker(Habilitations.MG)));
@@ -191,10 +205,11 @@ public class InventaireController {
 
     // ── Décision ─────────────────────────────────────────────────────────────
 
+    @PreAuthorize(DECISION)
     @PostMapping("/inventaire/{id}/valider")
-    public String valider(@PathVariable int id, RedirectAttributes ra) {
+    public String valider(@PathVariable int id, @RequestParam(required = false) Integer titulaireId, RedirectAttributes ra) {
         try {
-            Inventaire inv = inventaireService.valider(id, connecte(), auth());
+            Inventaire inv = inventaireService.valider(id, connecte(), auth(), titulaireId);
             ra.addFlashAttribute("ok", "Inventaire <strong>" + inv.getReference()
                     + "</strong> validé : les écarts sont passés en stock.");
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -203,10 +218,12 @@ public class InventaireController {
         return "redirect:/stock/inventaire/" + id;
     }
 
+    @PreAuthorize(DECISION)
     @PostMapping("/inventaire/{id}/rejeter")
-    public String rejeter(@PathVariable int id, @RequestParam(required = false) String motif, RedirectAttributes ra) {
+    public String rejeter(@PathVariable int id, @RequestParam(required = false) String motif,
+                          @RequestParam(required = false) Integer titulaireId, RedirectAttributes ra) {
         try {
-            Inventaire inv = inventaireService.rejeter(id, connecte(), auth(), motif);
+            Inventaire inv = inventaireService.rejeter(id, connecte(), auth(), motif, titulaireId);
             ra.addFlashAttribute("ok", "Inventaire <strong>" + inv.getReference() + "</strong> renvoyé en comptage.");
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("ko", HtmlUtils.htmlEscape(e.getMessage()));
@@ -238,6 +255,11 @@ public class InventaireController {
     private static String refus(RedirectAttributes ra, String url) {
         ra.addFlashAttribute("ko", "Action réservée aux Moyens Généraux.");
         return "redirect:" + url;
+    }
+
+    /** Rôle propre de consultation ; sinon, l'accès vient d'un intérim et se limite aux inventaires à décider. */
+    private static boolean voitTousLesInventaires(Authentication auth) {
+        return Habilitations.estAdmin(auth) || Habilitations.aRole(auth, Habilitations.MG) || Habilitations.estAudit(auth);
     }
 
     private static Authentication auth() {

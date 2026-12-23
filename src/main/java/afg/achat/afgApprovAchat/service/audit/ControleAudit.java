@@ -14,26 +14,32 @@ public enum ControleAudit {
                     + "La règle des quatre yeux l'interdit, sauf pour l'administrateur.", true, """
             SELECT v.date_action AS date_constat, 'DEMANDE' AS domaine, d.id_demande_mere AS cible,
                    d.id_demande_mere AS reference, concat_ws(' ', u.nom, u.prenom) AS personne,
-                   'Demandeur et valideur à l''étape ' || CASE v.etape WHEN 1 THEN 'N+1' WHEN 11 THEN 'Moyens Généraux'
+                   CASE WHEN v.id_validateur = d.id_demandeur THEN 'Demandeur et valideur à l''étape '
+                        ELSE 'Demande du titulaire remplacé, validée par son intérimaire à l''étape ' END || CASE v.etape WHEN 1 THEN 'N+1' WHEN 11 THEN 'Moyens Généraux'
                        WHEN 12 THEN 'Contrôleur de gestion' WHEN 13 THEN 'D.F.C.' WHEN 14 THEN 'S.G.'
                        WHEN 20 THEN 'CODEP' ELSE v.etape::text END AS detail,
                    d.total_estime_ariary AS montant
             FROM public.validation_demande v
                  JOIN public.demande_mere d ON d.id_demande_mere = v.id_demande_mere
                  JOIN referentiel.utilisateur u ON u.id_utilisateur = v.id_validateur
-            WHERE v.decision = 'APPROUVE' AND v.id_validateur = d.id_demandeur
+            WHERE v.decision = 'APPROUVE' AND d.id_demandeur IN (v.id_validateur, v.id_titulaire)
             UNION ALL
             SELECT b.date_validation_mg, 'BON_COMMANDE', b.id_bc_mere, COALESCE(b.numero, b.id_bc_mere),
-                   concat_ws(' ', u.nom, u.prenom), 'A saisi ou soumis le bon et l''a validé pour les Moyens Généraux',
+                   concat_ws(' ', u.nom, u.prenom), CASE WHEN b.id_valide_mg_par IN (b.id_createur, b.id_soumis_par)
+                        THEN 'A saisi ou soumis le bon et l''a validé pour les Moyens Généraux'
+                        ELSE 'Bon du titulaire remplacé, validé par son intérimaire pour les Moyens Généraux' END,
                    b.montant_ttc_ariary
             FROM public.bon_commande_mere b JOIN referentiel.utilisateur u ON u.id_utilisateur = b.id_valide_mg_par
-            WHERE b.id_valide_mg_par IN (b.id_createur, b.id_soumis_par)
+            WHERE b.id_valide_mg_par IN (b.id_createur, b.id_soumis_par) OR b.id_valide_mg_pour IN (b.id_createur, b.id_soumis_par)
             UNION ALL
             SELECT b.date_validation_sg, 'BON_COMMANDE', b.id_bc_mere, COALESCE(b.numero, b.id_bc_mere),
-                   concat_ws(' ', u.nom, u.prenom), 'A saisi, soumis ou déjà validé le bon et l''a validé pour le S.G.',
+                   concat_ws(' ', u.nom, u.prenom), CASE WHEN b.id_valide_sg_par IN (b.id_createur, b.id_soumis_par, b.id_valide_mg_par)
+                        THEN 'A saisi, soumis ou déjà validé le bon et l''a validé pour le S.G.'
+                        ELSE 'Bon du titulaire remplacé, validé par son intérimaire pour le S.G.' END,
                    b.montant_ttc_ariary
             FROM public.bon_commande_mere b JOIN referentiel.utilisateur u ON u.id_utilisateur = b.id_valide_sg_par
             WHERE b.id_valide_sg_par IN (b.id_createur, b.id_soumis_par, b.id_valide_mg_par)
+               OR b.id_valide_sg_pour IN (b.id_createur, b.id_soumis_par)
             UNION ALL
             SELECT p.date_paiement, 'FINANCE', d.id_demande_mere, d.id_demande_mere, concat_ws(' ', u.nom, u.prenom),
                    CASE WHEN p.id_paye_par = d.id_demandeur THEN 'Demandeur et auteur du paiement'
@@ -45,18 +51,27 @@ public enum ControleAudit {
             WHERE p.statut = 'PAYEE' AND p.id_paye_par IN (d.id_demandeur, p.id_transmis_par)
             UNION ALL
             SELECT v.date_decision, 'MISSION', m.id_mission, m.id_mission, concat_ws(' ', u.nom, u.prenom),
-                   CASE WHEN v.id_acteur = m.id_missionnaire THEN 'Missionnaire et ' ELSE 'A saisi la mission et ' END
+                   CASE WHEN v.id_acteur = m.id_missionnaire THEN 'Missionnaire et ' WHEN v.id_acteur = m.id_saisi_par
+                        THEN 'A saisi la mission et ' ELSE 'Mission du titulaire remplacé, intérimaire ' END
                        || CASE v.decision WHEN 'PAIEMENT' THEN 'auteur du paiement' ELSE 'valideur' END,
                    NULL
             FROM public.validation_mission v
                  JOIN public.mission m ON m.id_mission = v.id_mission
                  JOIN referentiel.utilisateur u ON u.id_utilisateur = v.id_acteur
-            WHERE v.decision IN ('APPROBATION', 'PAIEMENT') AND v.id_acteur IN (m.id_missionnaire, m.id_saisi_par)
+            WHERE v.decision IN ('APPROBATION', 'PAIEMENT') AND (v.id_acteur IN (m.id_missionnaire, m.id_saisi_par)
+                                                                OR v.id_titulaire IN (m.id_missionnaire, m.id_saisi_par))
             UNION ALL
             SELECT i.date_cloture, 'INVENTAIRE', i.id_inventaire::text, i.reference, concat_ws(' ', u.nom, u.prenom),
                    'A ouvert ou soumis l''inventaire et l''a validé', NULL
             FROM public.inventaire i JOIN referentiel.utilisateur u ON u.id_utilisateur = i.id_valide_par
             WHERE i.id_valide_par IN (i.id_cree_par, i.id_soumis_par)
+            UNION ALL
+            SELECT e.date_evenement, 'INVENTAIRE', i.id_inventaire::text, i.reference, concat_ws(' ', u.nom, u.prenom),
+                   'Inventaire du titulaire remplacé, validé par son intérimaire', NULL
+            FROM public.inventaire_evenement e
+                 JOIN public.inventaire i ON i.id_inventaire = e.id_inventaire
+                 JOIN referentiel.utilisateur u ON u.id_utilisateur = e.id_utilisateur
+            WHERE e.action = 'VALIDATION' AND e.id_titulaire IN (i.id_cree_par, i.id_soumis_par)
             UNION ALL
             SELECT b.date_traitement, 'BAREME', NULL, 'Taux n° ' || b.id_bareme_per_diem, concat_ws(' ', u.nom, u.prenom),
                    'A proposé le taux et l''a validé', NULL
@@ -68,11 +83,16 @@ public enum ControleAudit {
                         ELSE 'A validé un changement de son propre compte' END, NULL
             FROM referentiel.demande_compte c JOIN referentiel.utilisateur u ON u.id_utilisateur = c.id_decideur
             WHERE c.statut = 'VALIDEE' AND c.id_decideur IN (c.id_demandeur, c.id_utilisateur_cible)
+            UNION ALL
+            SELECT i.date_decision, 'INTERIM', NULL, 'Intérim n° ' || i.id_interim, concat_ws(' ', u.nom, u.prenom),
+                   'A validé un intérim qu''elle a déclaré ou qui la concerne', NULL
+            FROM referentiel.interim i JOIN referentiel.utilisateur u ON u.id_utilisateur = i.id_decide_par
+            WHERE i.statut IN ('VALIDE', 'REVOQUE') AND i.id_decide_par IN (i.id_saisi_par, i.id_titulaire, i.id_interimaire)
             """),
 
     /** L'envoi au CODEP (étape 20) est tenu par les Moyens Généraux : il ne compte pas comme une étape de plus. */
     MEME_VALIDEUR("Même valideur à plusieurs étapes",
-            "Une seule personne a approuvé la demande à au moins deux étapes du circuit. L'étape CODEP, "
+            "Une seule personne a décidé d'au moins deux étapes franchies du circuit. L'étape CODEP, "
                     + "enregistrée par les Moyens Généraux, n'est pas comptée.", true, """
             SELECT max(v.date_action) AS date_constat, 'DEMANDE' AS domaine, d.id_demande_mere AS cible,
                    d.id_demande_mere AS reference, concat_ws(' ', u.nom, u.prenom) AS personne,
@@ -80,12 +100,54 @@ public enum ControleAudit {
                        WHEN 12 THEN '3. Contrôleur de gestion' WHEN 13 THEN '4. D.F.C.' WHEN 14 THEN '5. S.G.'
                        ELSE v.etape::text END, ', ') AS detail,
                    d.total_estime_ariary AS montant
-            FROM public.validation_demande v
+            FROM (
+                -- La décision d'une étape est sa dernière ligne : les autres tracent des modifications
+                SELECT DISTINCT ON (x.id_demande_mere, x.etape) x.*
+                FROM public.validation_demande x
+                WHERE x.decision = 'APPROUVE' AND x.etape <> 20
+                ORDER BY x.id_demande_mere, x.etape, x.date_action DESC, x.id_validation_demande DESC
+            ) v
                  JOIN public.demande_mere d ON d.id_demande_mere = v.id_demande_mere
                  JOIN referentiel.utilisateur u ON u.id_utilisateur = v.id_validateur
-            WHERE v.decision = 'APPROUVE' AND v.etape <> 20
+            WHERE v.etape <> d.statut
+              AND NOT EXISTS (SELECT 1 FROM public.validation_demande r WHERE r.id_demande_mere = v.id_demande_mere
+                              AND r.etape = v.etape AND r.decision = 'REFUSE')
             GROUP BY d.id_demande_mere, u.id_utilisateur
             HAVING count(DISTINCT v.etape) > 1
+            """),
+
+    INTERIM_HORS_PERIODE("Décision par intérim hors période",
+            "Une décision a été prise au nom d'un titulaire sans intérim validé entre ces deux personnes à cette date.",
+            true, """
+            SELECT x.date_action AS date_constat, x.domaine, x.cible, x.reference,
+                   concat_ws(' ', u.nom, u.prenom) AS personne,
+                   'Par intérim de ' || concat_ws(' ', t.nom, t.prenom) AS detail, x.montant
+            FROM (
+                SELECT v.date_action, 'DEMANDE' AS domaine, d.id_demande_mere AS cible, d.id_demande_mere AS reference,
+                       v.id_validateur AS id_acteur, v.id_titulaire, d.total_estime_ariary AS montant
+                FROM public.validation_demande v JOIN public.demande_mere d ON d.id_demande_mere = v.id_demande_mere
+                UNION ALL
+                SELECT b.date_validation_mg, 'BON_COMMANDE', b.id_bc_mere, COALESCE(b.numero, b.id_bc_mere),
+                       b.id_valide_mg_par, b.id_valide_mg_pour, b.montant_ttc_ariary FROM public.bon_commande_mere b
+                UNION ALL
+                SELECT b.date_validation_sg, 'BON_COMMANDE', b.id_bc_mere, COALESCE(b.numero, b.id_bc_mere),
+                       b.id_valide_sg_par, b.id_valide_sg_pour, b.montant_ttc_ariary FROM public.bon_commande_mere b
+                UNION ALL
+                SELECT v.date_decision, 'MISSION', v.id_mission, v.id_mission, v.id_acteur, v.id_titulaire, NULL
+                FROM public.validation_mission v
+                UNION ALL
+                SELECT e.date_evenement, 'INVENTAIRE', i.id_inventaire::text, i.reference, e.id_utilisateur, e.id_titulaire, NULL
+                FROM public.inventaire_evenement e JOIN public.inventaire i ON i.id_inventaire = e.id_inventaire
+            ) x
+                 JOIN referentiel.utilisateur u ON u.id_utilisateur = x.id_acteur
+                 JOIN referentiel.utilisateur t ON t.id_utilisateur = x.id_titulaire
+            WHERE NOT EXISTS (
+                SELECT 1 FROM referentiel.interim i
+                WHERE i.id_titulaire = x.id_titulaire AND i.id_interimaire = x.id_acteur
+                  AND i.statut IN ('VALIDE', 'REVOQUE')
+                  AND x.date_action::date BETWEEN i.date_debut AND i.date_fin
+                  AND i.date_decision <= x.date_action
+                  AND (i.date_revocation IS NULL OR i.date_revocation >= x.date_action))
             """),
 
     FRACTIONNEMENT("Achats peut-être fractionnés",

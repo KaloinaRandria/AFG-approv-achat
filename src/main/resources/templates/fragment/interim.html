@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Éléments communs aux écrans « Mon intérim » et « Intérims » */-->
+
+<!--/* Ce que l'intérim transmet (InterimService.ROLES_TRANSMIS) */-->
+<div th:fragment="avertissement" class="alert alert-info">
+    <i class="fas fa-info-circle me-1"></i>
+    L'intérim porte sur la validation des demandes d'achat, des bons de commande, des missions et des inventaires.
+    Les saisies, les paiements, la transmission à la Finance, le barème des per diem et les comptes ne sont pas transmis.
+</div>
+
+<!--/* Bandeau : personnes que l'utilisateur remplace aujourd'hui */-->
+<div th:fragment="bandeau(interims)" class="alert alert-info" th:unless="${#lists.isEmpty(interims)}">
+    <div th:each="i : ${interims}">
+        <i class="fas fa-user-friends me-1"></i>
+        Vous remplacez <strong th:text="${(i.titulaire.prenom != null ? i.titulaire.prenom + ' ' : '') + i.titulaire.nom}"></strong>
+        <span th:text="${'jusqu''au ' + #temporals.format(i.dateFin, 'dd/MM/yyyy')}"></span>
+        pour ses validations.
+    </div>
+    <a th:href="@{/demande/list(scope='INTERIM')}">Voir les demandes à valider</a>
+</div>
+
+<!--/* Personne au nom de qui la décision est prise ; vide hors intérim */-->
+<th:block th:fragment="titulaireChoisi(titulaires)">
+    <th:block th:if="${#lists.size(titulaires) == 1}">
+        <input type="hidden" name="titulaireId" th:value="${titulaires[0].id}">
+        <div class="small mb-2">
+            <i class="fas fa-user-friends me-1"></i>
+            Décision par intérim de <strong th:text="${titulaires[0].prenom + ' ' + titulaires[0].nom}"></strong>
+        </div>
+    </th:block>
+    <div class="mb-2" th:if="${#lists.size(titulaires) > 1}">
+        <label class="form-label mb-1">Décider par intérim de <span class="text-danger">*</span>
+            <select name="titulaireId" class="form-select mt-1" required>
+                <option th:each="t : ${titulaires}" th:value="${t.id}" th:text="${t.prenom + ' ' + t.nom}"></option>
+            </select>
+        </label>
+    </div>
+</th:block>
+
+<th:block th:fragment="personne(p)"><span th:text="${p == null ? '—' : p.nom + (p.prenom != null ? ' ' + p.prenom : '')}"></span></th:block>
+
+<!--/* Formulaire de déclaration ; gestion = pour une autre personne */-->
+<form th:fragment="formulaire(gestion)" method="post" th:action="@{/interim/declarer}" class="row g-3"
+      data-chargement="Déclaration…">
+    <input type="hidden" name="gestion" th:value="${gestion}">
+    <div class="col-md-6" th:if="${gestion}">
+        <label class="form-label" for="titulaireId">Personne remplacée <span class="text-danger">*</span></label>
+        <select class="form-select choix-personne" id="titulaireId" name="titulaireId" required>
+            <option value="">Choisir…</option>
+            <option th:each="p : ${personnes}" th:value="${p.id}" th:text="${p.nom + (p.prenom != null ? ' ' + p.prenom : '')}"></option>
+        </select>
+    </div>
+    <div class="col-md-6">
+        <label class="form-label" for="interimaireId">Intérimaire <span class="text-danger">*</span></label>
+        <select class="form-select choix-personne" id="interimaireId" name="interimaireId" required>
+            <option value="">Choisir…</option>
+            <option th:each="p : ${personnes}" th:unless="${!gestion and p.id == moi.id}"
+                    th:value="${p.id}" th:text="${p.nom + (p.prenom != null ? ' ' + p.prenom : '')}"></option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="dateDebut">Premier jour <span class="text-danger">*</span></label>
+        <input class="form-control" type="date" id="dateDebut" name="dateDebut" th:min="${aujourdhui}" required>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="dateFin">Dernier jour <span class="text-danger">*</span></label>
+        <input class="form-control" type="date" id="dateFin" name="dateFin" th:min="${aujourdhui}" required>
+    </div>
+    <div class="col-md-6">
+        <label class="form-label" for="motifInterim">Motif <span class="text-danger">*</span></label>
+        <input class="form-control" type="text" id="motifInterim" name="motif" maxlength="255" required
+               placeholder="Congé, mission, formation…">
+    </div>
+    <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="text-muted small" th:text="|Les deux jours sont compris. Durée maximale : ${dureeMaxJours} jours.|"></span>
+        <button type="submit" class="btn btn-gradient-green"><i class="fas fa-paper-plane me-1"></i> Déclarer</button>
+    </div>
+</form>
+
+<!--/* Bouton de fin anticipée ou de retrait */-->
+<button th:fragment="boutonRevoquer(i)" type="button" class="btn btn-sm btn-outline-danger text-nowrap"
+        data-bs-toggle="modal" data-bs-target="#motifModal"
+        th:data-action="@{/interim/{id}/revoquer(id=${i.id})}"
+        th:data-titre="${i.estEnAttente() ? 'Retirer la déclaration' : 'Mettre fin à l''intérim'}">
+    <i class="fas fa-ban me-1"></i><span th:text="${i.estEnAttente() ? 'Retirer' : 'Mettre fin'}">Mettre fin</span>
+</button>
+
+<!--/* Fenêtre du motif (refus ou révocation) et script des écrans */-->
+<th:block th:fragment="motif(gestion)">
+    <div class="modal fade" id="motifModal" tabindex="-1" aria-labelledby="motifModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="post" th:action="@{/interim}" id="motifForm" data-chargement="Enregistrement…">
+                    <input type="hidden" name="gestion" th:value="${gestion}">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="motifModalLabel">Motif</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label for="motifTexte" class="form-label">Motif <span class="text-danger">*</span></label>
+                        <textarea class="form-control" id="motifTexte" name="motif" rows="3" maxlength="500" required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+                        <button type="submit" class="btn btn-danger">Confirmer</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <script>
+        (() => {
+            const modal = document.getElementById('motifModal');
+            modal.addEventListener('show.bs.modal', e => {
+                document.getElementById('motifForm').action = e.relatedTarget.dataset.action;
+                document.getElementById('motifModalLabel').textContent = e.relatedTarget.dataset.titre;
+                document.getElementById('motifTexte').value = '';
+            });
+            modal.addEventListener('shown.bs.modal', () => document.getElementById('motifTexte').focus());
+
+            const debut = document.getElementById('dateDebut'), fin = document.getElementById('dateFin');
+            if (debut) debut.addEventListener('change', () => {
+                fin.min = debut.value || debut.min;
+                if (fin.value && fin.value < fin.min) fin.value = fin.min;
+            });
+            $('.choix-personne').select2({theme: 'bootstrap-5', width: '100%'});
+        })();
+    </script>
+</th:block>
+</body>
+</html>

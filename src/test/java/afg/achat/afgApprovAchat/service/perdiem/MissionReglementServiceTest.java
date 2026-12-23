@@ -45,6 +45,7 @@ class MissionReglementServiceTest {
     @Mock ValidationMissionRepo validationRepo;
     @Mock MissionNotificationService notificationService;
     @Mock VerrouMission verrouMission;
+    @Mock afg.achat.afgApprovAchat.service.interim.InterimService interimService;
 
     @InjectMocks MissionReglementService service;
 
@@ -118,8 +119,8 @@ class MissionReglementServiceTest {
                 () -> service.regler("MS00000007", vue, financier, financeAuth, ModeReglement.VIREMENT, null, null, null));
         assertThrows(IllegalArgumentException.class,
                 () -> service.saisirDecompte("MS00000007", vue, gestionnaireRh, rhMakerAuth, DEPART, RETOUR, null));
-        assertThrows(IllegalArgumentException.class, () -> service.validerDecompte("MS00000007", vue, drh, drhAuth, null));
-        assertThrows(IllegalArgumentException.class, () -> service.renvoyerDecompte("MS00000007", vue, drh, drhAuth, "À revoir"));
+        assertThrows(IllegalArgumentException.class, () -> service.validerDecompte("MS00000007", vue, drh, drhAuth, null, null));
+        assertThrows(IllegalArgumentException.class, () -> service.renvoyerDecompte("MS00000007", vue, drh, drhAuth, "À revoir", null));
         assertThrows(IllegalArgumentException.class, () -> service.annuler("MS00000007", vue, gestionnaireRh, rhMakerAuth, "Reportée"));
 
         verify(verrouMission, times(5)).verrouiller("MS00000007", vue);
@@ -201,7 +202,7 @@ class MissionReglementServiceTest {
         assertEquals(new BigDecimal("150000.00"), mission.ecartRegularisation());
         verify(notificationService).aValider(mission);
 
-        service.validerDecompte("MS00000007", null, drh, drhAuth, null);
+        service.validerDecompte("MS00000007", null, drh, drhAuth, null, null);
         assertEquals(EtapeMission.SOLDE_A_REGLER, mission.getStatut());
         PaiementMission complement = paiements.get(1);
         assertEquals(Type.COMPLEMENT, complement.getType());
@@ -217,7 +218,7 @@ class MissionReglementServiceTest {
         LocalDate retourAnticipe = DEPART.plusDays(1);   // 2 jours au lieu de 3
 
         service.saisirDecompte("MS00000007", null, gestionnaireRh, rhMakerAuth, DEPART, retourAnticipe, "Retour anticipé");
-        service.validerDecompte("MS00000007", null, drh, drhAuth, null);
+        service.validerDecompte("MS00000007", null, drh, drhAuth, null, null);
 
         PaiementMission reversement = paiements.get(1);
         assertEquals(Type.REVERSEMENT, reversement.getType());
@@ -258,8 +259,8 @@ class MissionReglementServiceTest {
         avancePayee();
         service.saisirDecompte("MS00000007", null, gestionnaireRh, rhMakerAuth, DEPART, RETOUR.plusDays(1), "Prolongation");
 
-        assertThrows(IllegalArgumentException.class, () -> service.renvoyerDecompte("MS00000007", null, drh, drhAuth, null));
-        service.renvoyerDecompte("MS00000007", null, drh, drhAuth, "Joindre l'attestation de présence");
+        assertThrows(IllegalArgumentException.class, () -> service.renvoyerDecompte("MS00000007", null, drh, drhAuth, null, null));
+        service.renvoyerDecompte("MS00000007", null, drh, drhAuth, "Joindre l'attestation de présence", null);
 
         assertEquals(EtapeMission.PAYEE, mission.getStatut());
         verify(notificationService).decision(eq(mission), argThat(v -> v.getDecision() == Decision.RENVOI));
@@ -272,7 +273,7 @@ class MissionReglementServiceTest {
 
         mission.setRegularisePar(drh);
         assertFalse(MissionReglementService.peutValiderDecompte(mission, drh, drhAuth));
-        assertThrows(AccessDeniedException.class, () -> service.validerDecompte("MS00000007", null, drh, drhAuth, null));
+        assertThrows(AccessDeniedException.class, () -> service.validerDecompte("MS00000007", null, drh, drhAuth, null, null));
 
         mission.setRegularisePar(gestionnaireRh);
         mission.setMissionnaire(drh);

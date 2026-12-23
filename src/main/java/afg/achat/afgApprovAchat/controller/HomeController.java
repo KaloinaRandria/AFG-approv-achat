@@ -43,6 +43,8 @@ public class HomeController {
     DemandeMereRepo demandeMereRepo;
     @Autowired
     afg.achat.afgApprovAchat.service.TableauDeBordService tableauDeBordService;
+    @Autowired
+    afg.achat.afgApprovAchat.service.interim.InterimService interimService;
     @GetMapping
     public String home() {
         return "redirect:/dashboard";
@@ -330,6 +332,9 @@ public class HomeController {
         // ── À traiter (indépendant de la période : ce qui attend aujourd'hui) ──
         model.addAttribute("actions",     tableauDeBordService.actions(current, auth));
         model.addAttribute("joursRetard", afg.achat.afgApprovAchat.service.TableauDeBordService.JOURS_AVANT_RETARD);
+
+        // Bandeau : personnes que l'utilisateur remplace aujourd'hui
+        model.addAttribute("interimsEnCours", interimService.assuresPar(current));
 
         // ── Mes demandes ──
         model.addAttribute("mesDemandes", tableauDeBordService.mesDernieresDemandes(current));

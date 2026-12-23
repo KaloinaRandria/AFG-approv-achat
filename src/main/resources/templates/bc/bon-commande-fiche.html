@@ -44,11 +44,11 @@
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-2">
-                <a class="btn btn-outline-secondary" th:href="@{/bon-commande/list}">
+                <a class="btn btn-outline-secondary" th:if="${voitTousLesBons}" th:href="@{/bon-commande/list}">
                     <i class="fas fa-list-ul me-1"></i> Liste
                 </a>
                 <a class="btn btn-outline-secondary"
-                   th:if="${bonCommandeMere.demandeMere != null}"
+                   th:if="${bonCommandeMere.demandeMere != null and voitTousLesBons}"
                    th:href="@{/demande/fiche/{id}(id=${bonCommandeMere.demandeMere.id})}">
                     <i class="fas fa-arrow-left me-1"></i> Demande
                 </a>
@@ -77,8 +77,12 @@
                     </button>
                 </form>
 
-                <!-- Validateur de l'étape en cours -->
-                <form method="post" class="m-0" th:if="${peutValider}"
+                <!-- Validateur de l'étape en cours ; par intérim, la validation passe par une fenêtre -->
+                <button type="button" class="btn btn-gradient-green" th:if="${peutValider and !#lists.isEmpty(titulaires)}"
+                        data-bs-toggle="modal" data-bs-target="#modalValider">
+                    <i class="fas fa-check me-1"></i> Valider
+                </button>
+                <form method="post" class="m-0" th:if="${peutValider and #lists.isEmpty(titulaires)}"
                       th:action="@{/bon-commande/manuel/{id}/valider(id=${bonCommandeMere.id})}"
                       data-chargement="Validation en cours…">
                     <button type="submit" class="btn btn-gradient-green">
@@ -100,6 +104,11 @@
                     <i class="fas fa-flag-checkered me-1"></i> Solder le reliquat
                 </button>
             </div>
+        </div>
+
+        <div class="no-print alert alert-info" th:if="${dejaDecide}">
+            <i class="fas fa-user-shield me-1"></i>
+            <span th:text="${T(afg.achat.afgApprovAchat.service.interim.DroitDecision).MESSAGE_DEJA_DECIDE}"></span>
         </div>
 
         <!-- ── Indicateurs (jamais imprimés) ─────────────────────────────────── -->
@@ -157,7 +166,8 @@
                      th:if="${bonCommandeMere.motifRejet != null and !#strings.isEmpty(bonCommandeMere.motifRejet)}">
                     <i class="fas fa-exclamation-triangle me-1"></i>
                     <strong>Rejeté<span th:if="${bonCommandeMere.rejetePar != null}"
-                                        th:text="' par ' + ${bonCommandeMere.rejetePar.prenom} + ' ' + ${bonCommandeMere.rejetePar.nom}"></span> :</strong>
+                                        th:text="' par ' + ${bonCommandeMere.rejetePar.prenom} + ' ' + ${bonCommandeMere.rejetePar.nom}"></span><span th:if="${bonCommandeMere.rejetePour != null}"
+                                        th:text="' par intérim de ' + ${bonCommandeMere.rejetePour.prenom} + ' ' + ${bonCommandeMere.rejetePour.nom}"></span> :</strong>
                     <span th:text="${bonCommandeMere.motifRejet}"></span>
                 </div>
             </div>
@@ -325,8 +335,9 @@
                         <span class="ui-art-code" th:text="${ligne.article != null ? ligne.article.codeArticle : '—'}"></span>
                         <span class="small" th:if="${ligne.article != null}" th:text="${ligne.article.designation}"></span>
                         <div th:each="d : ${ligne.details}" th:if="${d.demandeFille != null}" class="small">
-                            <a th:href="@{/demande/fiche/{id}(id=${d.demandeFille.demandeMere.id})}"
+                            <a th:if="${voitTousLesBons}" th:href="@{/demande/fiche/{id}(id=${d.demandeFille.demandeMere.id})}"
                                th:text="${d.demandeFille.demandeMere.id}"></a>
+                            <span th:unless="${voitTousLesBons}" th:text="${d.demandeFille.demandeMere.id}"></span>
                             <span th:if="${ligne.fusionnee}"
                                   th:text="' : ' + ${T(afg.achat.afgApprovAchat.service.util.FormatNumber).quantite(d.quantiteCommandee)}"></span>
                         </div>
@@ -385,17 +396,39 @@
                     <td>
                         DEPARTEMENT ACHATS
                         <div class="bc-signature-nom" th:if="${bonCommandeMere.valideMgPar != null}"
-                             th:text="${bonCommandeMere.valideMgPar.prenom + ' ' + bonCommandeMere.valideMgPar.nom + ' — validé le ' + #temporals.format(bonCommandeMere.dateValidationMg, 'dd/MM/yyyy')}"></div>
+                             th:text="${bonCommandeMere.valideMgPar.prenom + ' ' + bonCommandeMere.valideMgPar.nom + (bonCommandeMere.valideMgPour != null ? ', par intérim de ' + bonCommandeMere.valideMgPour.prenom + ' ' + bonCommandeMere.valideMgPour.nom : '') + ' — validé le ' + #temporals.format(bonCommandeMere.dateValidationMg, 'dd/MM/yyyy')}"></div>
                     </td>
                     <td>
                         SECRETARIAT GENERAL
                         <div class="bc-signature-nom" th:if="${bonCommandeMere.valideSgPar != null}"
-                             th:text="${bonCommandeMere.valideSgPar.prenom + ' ' + bonCommandeMere.valideSgPar.nom + ' — validé le ' + #temporals.format(bonCommandeMere.dateValidationSg, 'dd/MM/yyyy')}"></div>
+                             th:text="${bonCommandeMere.valideSgPar.prenom + ' ' + bonCommandeMere.valideSgPar.nom + (bonCommandeMere.valideSgPour != null ? ', par intérim de ' + bonCommandeMere.valideSgPour.prenom + ' ' + bonCommandeMere.valideSgPour.nom : '') + ' — validé le ' + #temporals.format(bonCommandeMere.dateValidationSg, 'dd/MM/yyyy')}"></div>
                     </td>
                 </tr>
             </table>
         </div>
     </section>
+</div>
+
+<!-- ── Validation par intérim : au nom de qui ─────────────────────────────────── -->
+<div class="modal fade no-print" id="modalValider" tabindex="-1" aria-hidden="true" th:if="${peutValider and !#lists.isEmpty(titulaires)}">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" th:action="@{/bon-commande/manuel/{id}/valider(id=${bonCommandeMere.id})}"
+                  data-chargement="Validation en cours…">
+                <div class="modal-header">
+                    <h5 class="modal-title">Valider le bon de commande</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body">
+                    <th:block th:replace="~{fragment/interim :: titulaireChoisi(${titulaires})}"></th:block>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+                    <button type="submit" class="btn btn-gradient-green">Valider</button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 
 <!-- ── Rejet : le motif est obligatoire ─────────────────────────────────────── -->
@@ -409,6 +442,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
                 </div>
                 <div class="modal-body">
+                    <th:block th:replace="~{fragment/interim :: titulaireChoisi(${titulaires})}"></th:block>
                     <label for="motifRejet" class="form-label fw-bold required-field">Motif du rejet</label>
                     <textarea class="form-control" id="motifRejet" name="motif" rows="4" required></textarea>
                     <div class="form-text">Le bon revient en brouillon chez son créateur, qui pourra le corriger et le soumettre à nouveau.</div>

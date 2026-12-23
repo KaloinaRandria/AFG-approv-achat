@@ -100,9 +100,13 @@ public final class DemandeMereSpec {
                 predicates.add(cb.isNotNull(root.get("dateTransmissionFinance")));
             }
 
+            // ── À traiter par intérim : seules, ou en plus de celles que l'utilisateur voit déjà ──
+            Predicate interim = c.parInterim() == null ? cb.disjunction() : parInterim(c.parInterim(), root, dmd, cb);
+            if (c.interimSeulement()) predicates.add(interim);
+
             // ── Restriction sur les demandeurs visibles ──────────────────────
             if (c.demandeurIds() != null && !c.demandeurIds().isEmpty()) {
-                predicates.add(dmd.get("id").in(c.demandeurIds()));
+                predicates.add(cb.or(dmd.get("id").in(c.demandeurIds()), interim));
             }
 
             // ── Logique backoffice : statuts du rôle OU mes propres demandes ─
@@ -114,11 +118,42 @@ public final class DemandeMereSpec {
                 if (c.statut() != null) {
                     myOwn = cb.and(myOwn, cb.equal(root.get("statut"), c.statut()));
                 }
-                predicates.add(cb.or(byRole, myOwn));
+                predicates.add(cb.or(byRole, myOwn, interim));
             }
 
             return cb.and(predicates.toArray(new Predicate[0]));
         };
+    }
+
+    // ── Intérim ──────────────────────────────────────────────────────────────
+
+    /**
+     * Demandes qui attendent un titulaire remplacé.
+     *
+     * @param titulaireId {@code null} pour une suppléance (l'intérimaire est lui-même le demandeur)
+     * @param etapes      statuts décidés par un rôle du titulaire
+     * @param demandeurs  demandeurs dont le titulaire valide l'étape N+1
+     */
+    public record PerimetreInterim(Integer titulaireId, java.util.Set<Integer> etapes, java.util.Set<Integer> demandeurs) {}
+
+    /** @param exclues demandes dont l'intérimaire a déjà décidé une autre étape */
+    public record ParInterim(int interimaireId, List<PerimetreInterim> perimetres, List<String> exclues) {}
+
+    private static Predicate parInterim(ParInterim p, Root<DemandeMere> root, Join<Object, Object> dmd, CriteriaBuilder cb) {
+        List<Predicate> ou = new ArrayList<>();
+        for (PerimetreInterim x : p.perimetres()) {
+            List<Predicate> etapes = new ArrayList<>();
+            if (!x.etapes().isEmpty()) etapes.add(root.get("statut").in(x.etapes()));
+            if (!x.demandeurs().isEmpty()) {
+                etapes.add(cb.and(cb.equal(root.get("statut"), StatutDemande.CREE), dmd.get("id").in(x.demandeurs())));
+            }
+            Predicate attendues = cb.or(etapes.toArray(new Predicate[0]));
+            // Quatre yeux : ni la demande du titulaire, ni (plus bas) celle de l'intérimaire
+            ou.add(x.titulaireId() == null ? attendues
+                    : cb.and(attendues, cb.notEqual(dmd.get("id"), x.titulaireId())));
+        }
+        Predicate r = cb.and(cb.or(ou.toArray(new Predicate[0])), cb.notEqual(dmd.get("id"), p.interimaireId()));
+        return p.exclues().isEmpty() ? r : cb.and(r, cb.not(root.get("id").in(p.exclues())));
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
@@ -154,7 +189,9 @@ public final class DemandeMereSpec {
             TypeDemande     typeDemande,
             Integer         brouillonsDe,
             boolean         masquerRefusees,
-            boolean         transmisesSeulement
+            boolean         transmisesSeulement,
+            ParInterim      parInterim,
+            boolean         interimSeulement
     ) {
         // Builder statique
         public static Builder builder() { return new Builder(); }
@@ -180,6 +217,8 @@ public final class DemandeMereSpec {
             private Integer       brouillonsDe  = null;
             private boolean       masquerRefusees = false;
             private boolean       transmisesSeulement = false;
+            private ParInterim    parInterim    = null;
+            private boolean       interimSeulement = false;
 
             public Builder num(String v)              { num = v == null ? "" : v.trim(); return this; }
             public Builder demandeur(String v)        { demandeur = v == null ? "" : v.trim(); return this; }
@@ -213,10 +252,16 @@ public final class DemandeMereSpec {
             /** Paiements directs déjà transmis à la Finance, même annulés depuis. */
             public Builder transmisesSeulement(boolean v) { transmisesSeulement = v; return this; }
 
+            /** Demandes à traiter par intérim, ajoutées à celles que l'utilisateur voit déjà. */
+            public Builder parInterim(ParInterim v)       { parInterim = v; return this; }
+            /** Uniquement les demandes à traiter par intérim. */
+            public Builder interimSeulement(boolean v)    { interimSeulement = v; return this; }
+
             public SearchCriteria build() {
                 return new SearchCriteria(num, demandeur, type, priorite, motif,
                         statut, statuts, paiementDirectOnly, statutTransmissionFinance, statutsTransmissionFinance,
-                        dateFrom, dateTo, demandeurIds, roleStatuts, myStatut, myVisibleIds, typeDemande, brouillonsDe, masquerRefusees, transmisesSeulement);
+                        dateFrom, dateTo, demandeurIds, roleStatuts, myStatut, myVisibleIds, typeDemande, brouillonsDe, masquerRefusees, transmisesSeulement,
+                        parInterim, interimSeulement);
             }
         }
     }
