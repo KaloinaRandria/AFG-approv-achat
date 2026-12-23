@@ -11,6 +11,8 @@ import afg.achat.afgApprovAchat.model.utilisateur.Utilisateur;
 import afg.achat.afgApprovAchat.repository.perdiem.MissionRepo;
 import afg.achat.afgApprovAchat.repository.perdiem.PaiementMissionRepo;
 import afg.achat.afgApprovAchat.repository.perdiem.ValidationMissionRepo;
+import afg.achat.afgApprovAchat.service.interim.DroitDecision;
+import afg.achat.afgApprovAchat.service.interim.InterimService;
 import afg.achat.afgApprovAchat.service.securite.Habilitations;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
@@ -56,6 +58,7 @@ public class MissionReglementService {
     private final ValidationMissionRepo validationRepo;
     private final MissionNotificationService notificationService;
     private final VerrouMission verrouMission;
+    private final InterimService interimService;
 
     // ── Droits ───────────────────────────────────────────────────────────────
 
@@ -84,7 +87,7 @@ public class MissionReglementService {
                 && Habilitations.respecteQuatreYeux(auth, u, m.getMissionnaire());
     }
 
-    /** Valider ou renvoyer le décompte : DRH (RH + CHECKER), ni le missionnaire ni l'auteur du décompte. */
+    /** Valider ou renvoyer le décompte en son nom : DRH (RH + CHECKER), ni le missionnaire ni l'auteur du décompte. */
     public static boolean peutValiderDecompte(Mission m, Utilisateur u, Authentication auth) {
         return m != null && m.getStatut() == EtapeMission.REGULARISATION_DRH
                 && Habilitations.peutValiderDemandeDe(auth, Habilitations.RH, u, m.getMissionnaire(), m.getRegularisePar());
@@ -229,29 +232,33 @@ public class MissionReglementService {
 
     /** Le DRH valide le décompte : complément ou reversement à régler par la Finance. */
     @Transactional
-    public Mission validerDecompte(String idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth, String commentaire) {
-        Mission m = decompteAValider(idMission, etapeVue, u, auth);
+    public Mission validerDecompte(String idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth,
+                                   String commentaire, Integer titulaireId) {
+        Mission m = decompteAValider(idMission, etapeVue);
+        Utilisateur titulaire = verifierDroitDecompte(m, u, auth, titulaireId);
         BigDecimal ecart = m.ecartRegularisation();
         Type type = ecart.signum() > 0 ? Type.COMPLEMENT : Type.REVERSEMENT;
         paiementRepo.save(new PaiementMission(m, type, ecart.abs(), m.getDevise()));
         m.setStatut(EtapeMission.SOLDE_A_REGLER);
         Mission enregistree = missionRepo.save(m);
         validationRepo.save(new ValidationMission(enregistree, EtapeMission.REGULARISATION_DRH, Decision.APPROBATION, u,
-                texte(commentaire)));
+                titulaire, texte(commentaire)));
         notificationService.aValider(enregistree);
         return enregistree;
     }
 
     /** Le DRH renvoie le décompte au RH MAKER pour correction (commentaire obligatoire). */
     @Transactional
-    public Mission renvoyerDecompte(String idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth, String commentaire) {
-        Mission m = decompteAValider(idMission, etapeVue, u, auth);
+    public Mission renvoyerDecompte(String idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth,
+                                    String commentaire, Integer titulaireId) {
+        Mission m = decompteAValider(idMission, etapeVue);
+        Utilisateur titulaire = verifierDroitDecompte(m, u, auth, titulaireId);
         String motif = texte(commentaire);
         if (motif == null) throw new IllegalArgumentException("Indiquez ce qui est à corriger dans le décompte.");
         m.setStatut(EtapeMission.PAYEE);
         Mission enregistree = missionRepo.save(m);
         ValidationMission v = validationRepo.save(new ValidationMission(enregistree, EtapeMission.REGULARISATION_DRH,
-                Decision.RENVOI, u, motif));
+                Decision.RENVOI, u, titulaire, motif));
         notificationService.decision(enregistree, v);
         return enregistree;
     }
@@ -302,17 +309,22 @@ public class MissionReglementService {
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private Mission decompteAValider(String idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth) {
+    private Mission decompteAValider(String idMission, EtapeMission etapeVue) {
         Mission m = verrouMission.verrouiller(idMission, etapeVue);
         if (m.getStatut() != EtapeMission.REGULARISATION_DRH) {
             throw new IllegalArgumentException("Aucun décompte de retour en attente de validation.");
         }
-        if (!peutValiderDecompte(m, u, auth)) {
-            throw new AccessDeniedException(Habilitations.peutValider(auth, Habilitations.RH)
+        return m;
+    }
+
+    /** @return personne remplacée ; {@code null} si la décision est prise en son nom */
+    private Utilisateur verifierDroitDecompte(Mission m, Utilisateur u, Authentication auth, Integer titulaireId) {
+        DroitDecision droits = DroitsMission.calculer(m, u, auth, interimService, validationRepo);
+        if (droits.autorise()) return droits.titulaireChoisi(titulaireId);
+        throw new AccessDeniedException(droits.dejaDecide() ? DroitDecision.MESSAGE_DEJA_DECIDE
+                : Habilitations.peutValider(auth, Habilitations.RH)
                     ? "Le décompte se valide par une autre personne que son auteur et que le missionnaire."
                     : "Seul le DRH (RH + CHECKER) valide le décompte de retour.");
-        }
-        return m;
     }
 
     private static String montant(PaiementMission p) {

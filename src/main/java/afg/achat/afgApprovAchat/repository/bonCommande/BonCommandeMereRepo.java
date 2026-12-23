@@ -21,6 +21,9 @@ public interface BonCommandeMereRepo extends JpaRepository<BonCommandeMere, Stri
 
 	List<BonCommandeMere> findAllByOrderByDateCreationDesc();
 
+	/** Bons à ce statut, les plus anciennes soumissions d'abord. */
+	List<BonCommandeMere> findByStatutOrderByDateSoumissionAsc(BonCommandeMere.StatutBonCommande statut);
+
 	boolean existsByNumero(String numero);
 
 	/** Charge le bon en le verrouillant jusqu'à la fin de la transaction : deux réceptions du même bon passent l'une après l'autre. */
@@ -36,14 +39,14 @@ public interface BonCommandeMereRepo extends JpaRepository<BonCommandeMere, Stri
 	 * @param demande      identifiant d'une demande : demande d'origine (ancien circuit) ou
 	 *                     demande dont une ligne figure sur le bon
 	 * @param article      code ou désignation d'un article, ou désignation libre d'une ligne
-	 * @param filtrerEtape {@code true} : seulement les bons en attente à l'une des {@code etapes}
+	 * @param filtrerIds   {@code true} : seulement les bons {@code ids}
 	 */
 	@Query(value = """
 		SELECT bc FROM BonCommandeMere bc
 		LEFT JOIN FETCH bc.fournisseur f
 		LEFT JOIN FETCH bc.demandeMere dm
 		WHERE bc.statut IN :statuts
-		  AND (:filtrerEtape = false OR bc.etapeValidation IN :etapes)
+		  AND (:filtrerIds = false OR bc.id IN :ids)
 		  AND (:aRecevoir = false OR bc.statutReception IS NULL OR bc.statutReception IN :receptionsOuvertes)
 		  AND bc.dateCreation BETWEEN :du AND :au
 		  AND (:numero = '' OR LOWER(COALESCE(bc.numero, '')) LIKE LOWER(CONCAT('%', :numero, '%'))
@@ -68,7 +71,7 @@ public interface BonCommandeMereRepo extends JpaRepository<BonCommandeMere, Stri
 		LEFT JOIN bc.fournisseur f
 		LEFT JOIN bc.demandeMere dm
 		WHERE bc.statut IN :statuts
-		  AND (:filtrerEtape = false OR bc.etapeValidation IN :etapes)
+		  AND (:filtrerIds = false OR bc.id IN :ids)
 		  AND (:aRecevoir = false OR bc.statutReception IS NULL OR bc.statutReception IN :receptionsOuvertes)
 		  AND bc.dateCreation BETWEEN :du AND :au
 		  AND (:numero = '' OR LOWER(COALESCE(bc.numero, '')) LIKE LOWER(CONCAT('%', :numero, '%'))
@@ -88,8 +91,8 @@ public interface BonCommandeMereRepo extends JpaRepository<BonCommandeMere, Stri
 		                         OR LOWER(COALESCE(l.designation, '')) LIKE LOWER(CONCAT('%', :article, '%')))))
 		""")
 	Page<BonCommandeMere> rechercher(@Param("statuts") List<BonCommandeMere.StatutBonCommande> statuts,
-	                                 @Param("filtrerEtape") boolean filtrerEtape,
-	                                 @Param("etapes") List<BonCommandeMere.EtapeValidation> etapes,
+	                                 @Param("filtrerIds") boolean filtrerIds,
+	                                 @Param("ids") List<String> ids,
 	                                 @Param("du") LocalDateTime du,
 	                                 @Param("au") LocalDateTime au,
 	                                 @Param("numero") String numero,
@@ -102,15 +105,6 @@ public interface BonCommandeMereRepo extends JpaRepository<BonCommandeMere, Stri
 	                                 Pageable pageable);
 
 	// ── Tableau de bord ─────────────────────────────────────────────────────
-
-	/** Bons en attente de validation : [étape, nombre, plus ancienne date de soumission]. */
-	@Query("""
-		SELECT bc.etapeValidation, COUNT(bc), MIN(COALESCE(bc.dateSoumission, bc.dateCreation))
-		FROM BonCommandeMere bc
-		WHERE bc.statut = :statut
-		GROUP BY bc.etapeValidation
-		""")
-	List<Object[]> compterEnAttenteParEtape(@Param("statut") BonCommandeMere.StatutBonCommande statut);
 
 	/** Bons d'un statut : [nombre, dont rejetés (motif présent), plus ancienne date de création]. */
 	@Query("""

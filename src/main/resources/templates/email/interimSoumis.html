@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragment/email :: page('Un intérim attend votre validation', 'attente', 'Action requise', ~{::contenu})}">
+<body>
+<th:block th:fragment="contenu">
+    <th:block th:replace="~{fragment/email :: bonjour(${destinataire})}"></th:block>
+    <p style="margin: 0 0 16px;">
+        <th:block th:replace="~{fragment/email :: nom(${declarant})}"></th:block> a déclaré un intérim. Il ne prend effet qu'après validation.
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px; border-top: 1px solid #e6e9f0;">
+        <tr th:replace="~{fragment/email :: lignePersonne('Titulaire', ${titulaire})}"></tr>
+        <tr th:replace="~{fragment/email :: lignePersonne('Intérimaire', ${interimaire})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Période', ${periode})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Droits transmis', ${droits})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Motif', ${motif})}"></tr>
+    </table>
+    <th:block th:replace="~{fragment/email :: bouton(${lien}, 'Ouvrir les intérims')}"></th:block>
+</th:block>
+</body>
+</html>

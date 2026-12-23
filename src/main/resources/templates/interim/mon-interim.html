@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Mon intérim</title>
+    <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
+    <th:block th:insert="~{fragment/font :: font}"></th:block>
+    <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
+    <meta name="context-path" th:content="@{/}" />
+</head>
+<body>
+<div th:replace="~{fragment/sidebar :: sidebar}"></div>
+<div class="main-content">
+    <section>
+        <div th:replace="~{fragment/load_pop_up :: pop_up}"></div>
+
+        <div class="mb-3">
+            <h1 class="fw-bold text-gradient-blue mb-1">
+                <i class="fas fa-user-friends icon-gradient-blue"></i> Mon intérim
+            </h1>
+            <div class="text-muted small">Pendant votre absence, la personne désignée décide à votre place. Vous gardez vos droits.</div>
+        </div>
+        <th:block th:replace="~{fragment/interim :: bandeau(${interimsEnCours})}"></th:block>
+        <div th:replace="~{fragment/interim :: avertissement}"></div>
+
+        <div class="card shadow-lg border-0 mb-4" th:if="${peutDeclarer}">
+            <div class="card-header bg-white py-3"><h5 class="mb-0 fw-bold">Déclarer une absence</h5></div>
+            <div class="card-body">
+                <p class="small">Droits transmis : <strong th:text="${#strings.listJoin(droits, ', ')}"></strong>.</p>
+                <form th:replace="~{fragment/interim :: formulaire(false)}"></form>
+            </div>
+        </div>
+        <div class="alert alert-info" th:if="${#lists.isEmpty(droits)}">
+            Vous ne validez aucun dossier : vous n'avez pas d'intérim à déclarer.
+        </div>
+
+        <div class="card shadow-lg border-0">
+            <div class="card-header bg-white py-3"><h5 class="mb-0 fw-bold">Intérims qui me concernent</h5></div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>Mon rôle</th>
+                            <th>Titulaire</th>
+                            <th>Intérimaire</th>
+                            <th>Période et motif</th>
+                            <th>État</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(interims)}">
+                            <td colspan="5" class="text-center text-muted py-4">Aucun intérim.</td>
+                        </tr>
+                        <tr th:each="i : ${interims}" th:with="e=${i.etatLe(aujourdhui)}">
+                            <td th:text="${i.titulaire.id == moi.id ? 'Remplacé' : 'Intérimaire'}"></td>
+                            <td><th:block th:replace="~{fragment/interim :: personne(${i.titulaire})}"></th:block></td>
+                            <td><th:block th:replace="~{fragment/interim :: personne(${i.interimaire})}"></th:block></td>
+                            <td>
+                                <div th:text="${'du ' + #temporals.format(i.dateDebut, 'dd/MM/yyyy')}"></div>
+                                <div th:text="${'au ' + #temporals.format(i.dateFin, 'dd/MM/yyyy')}"></div>
+                                <div class="small text-muted" th:text="${i.motif}"></div>
+                            </td>
+                            <td>
+                                <span class="badge" th:classappend="${e.badge}" th:text="${e.libelle}"></span>
+                                <div class="mt-2" th:if="${revocables[i.id]}"><button th:replace="~{fragment/interim :: boutonRevoquer(${i})}"></button></div>
+                                <div class="small text-muted" th:if="${i.commentaireDecision != null}" th:text="${i.commentaireDecision}"></div>
+                                <div class="small text-muted" th:if="${i.motifRevocation != null}" th:text="${i.motifRevocation}"></div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+<th:block th:replace="~{fragment/interim :: motif(false)}"></th:block>
+</body>
+</html>

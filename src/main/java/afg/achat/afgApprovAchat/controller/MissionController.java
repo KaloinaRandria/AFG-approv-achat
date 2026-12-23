@@ -10,6 +10,8 @@ import afg.achat.afgApprovAchat.service.perdiem.MissionService.Calcul;
 import afg.achat.afgApprovAchat.service.perdiem.MissionWorkflowService;
 import afg.achat.afgApprovAchat.service.perdiem.MissionReglementService;
 import afg.achat.afgApprovAchat.model.perdiem.PaiementMission;
+import afg.achat.afgApprovAchat.model.perdiem.ValidationMission;
+import afg.achat.afgApprovAchat.service.interim.DroitDecision;
 import org.springframework.util.StringUtils;
 import org.springframework.data.domain.PageImpl;
 import java.time.format.DateTimeFormatter;
@@ -111,7 +113,7 @@ public class MissionController {
                         HttpServletRequest request, Model model) {
         Authentication auth = auth();
         Utilisateur moi = connecte();
-        boolean peutTraiter = !MissionWorkflowService.etapesATraiter(auth).isEmpty();
+        boolean peutTraiter = !workflowService.etapesATraiter(moi, auth).isEmpty();
         boolean aTraiter = "a_traiter".equals(vue) && peutTraiter;
         boolean toutes = "toutes".equals(vue) && MissionService.peutVoirToutes(auth);
         PageRequest pr = PageRequest.of(Math.max(page, 0), TAILLE_PAGE);
@@ -257,7 +259,7 @@ public class MissionController {
         Utilisateur moi = connecte();
         Mission m;
         try {
-            m = missionService.consulter(id, moi, auth());
+            m = consulter(id, moi);
         } catch (IllegalArgumentException | AccessDeniedException e) {
             ra.addFlashAttribute("ko", e.getMessage());
             return "redirect:/mission/liste";
@@ -276,10 +278,14 @@ public class MissionController {
         var historique = workflowService.historique(m);
         model.addAttribute("historique", historique);
         model.addAttribute("frise", afg.achat.afgApprovAchat.service.perdiem.FriseMission.construire(m, historique));
-        boolean peutDecider = MissionWorkflowService.peutDecider(m, moi, auth());
+        DroitDecision droits = workflowService.droits(m, moi, auth());
+        boolean peutDecider = droits.autorise() && m.getStatut().estUneValidation();
+        model.addAttribute("titulaires", droits.titulaires());
+        model.addAttribute("dejaDecide", droits.dejaDecide());
         model.addAttribute("peutDecider", peutDecider);
-        model.addAttribute("peutRenvoyer", MissionWorkflowService.peutRenvoyer(m, moi, auth()));
-        model.addAttribute("bloqueParQuatreYeux", !peutDecider && MissionWorkflowService.aLeRoleDeLEtape(m, auth()));
+        model.addAttribute("peutRenvoyer", peutDecider && m.getStatut() == EtapeMission.VALIDATION_DRH);
+        model.addAttribute("bloqueParQuatreYeux", !peutDecider && !droits.dejaDecide()
+                && MissionWorkflowService.aLeRoleDeLEtape(m, auth()));
         if (peutDecider && m.getStatut() == EtapeMission.VALIDATION_CG) {
             model.addAttribute("centres", missionService.centresBudgetaires());
         }
@@ -292,7 +298,7 @@ public class MissionController {
                 && reglementService.paiementEnAttente(m).isPresent());
         model.addAttribute("modesReglement", PaiementMission.ModeReglement.values());
         model.addAttribute("peutRegulariser", MissionReglementService.peutRegulariser(m, moi, auth(), aujourdhui));
-        model.addAttribute("peutValiderDecompte", MissionReglementService.peutValiderDecompte(m, moi, auth()));
+        model.addAttribute("peutValiderDecompte", droits.autorise() && m.getStatut() == EtapeMission.REGULARISATION_DRH);
         model.addAttribute("peutAnnuler", MissionReglementService.peutAnnuler(m, moi, auth()));
         if (m.getMontantReel() != null) {
             model.addAttribute("ecart", m.ecartRegularisation());
@@ -338,9 +344,10 @@ public class MissionController {
     public String validerDecompte(@PathVariable String id,
                                   @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                                   @RequestParam(name = "commentaire", required = false) String commentaire,
+                                  @RequestParam(name = "titulaireId", required = false) Integer titulaireId,
                                   RedirectAttributes ra) {
         return action(id, ra, () -> {
-            reglementService.validerDecompte(id, etapeVue, connecte(), auth(), commentaire);
+            reglementService.validerDecompte(id, etapeVue, connecte(), auth(), commentaire, titulaireId);
             return "Décompte validé : solde à régler par la Finance.";
         });
     }
@@ -349,9 +356,10 @@ public class MissionController {
     public String renvoyerDecompte(@PathVariable String id,
                                    @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                                    @RequestParam(name = "commentaire", required = false) String commentaire,
+                                   @RequestParam(name = "titulaireId", required = false) Integer titulaireId,
                                    RedirectAttributes ra) {
         return action(id, ra, () -> {
-            reglementService.renvoyerDecompte(id, etapeVue, connecte(), auth(), commentaire);
+            reglementService.renvoyerDecompte(id, etapeVue, connecte(), auth(), commentaire, titulaireId);
             return "Décompte renvoyé au RH pour correction.";
         });
     }
@@ -382,9 +390,10 @@ public class MissionController {
                             @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                             @RequestParam(name = "commentaire", required = false) String commentaire,
                             @RequestParam(name = "idCentreBudgetaire", required = false) Integer idCentreBudgetaire,
+                            @RequestParam(name = "titulaireId", required = false) Integer titulaireId,
                             RedirectAttributes ra) {
         try {
-            Mission m = workflowService.approuver(id, etapeVue, connecte(), auth(), commentaire, idCentreBudgetaire);
+            Mission m = workflowService.approuver(id, etapeVue, connecte(), auth(), commentaire, idCentreBudgetaire, titulaireId);
             ra.addFlashAttribute("ok", m.estEmise()
                     ? "Mission validée : ordre de mission n° " + m.getNumeroOm() + " émis."
                     : "Mission approuvée : " + m.getStatut().getLibelle().toLowerCase() + ".");
@@ -398,9 +407,10 @@ public class MissionController {
     public String refuser(@PathVariable String id,
                           @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                           @RequestParam(name = "commentaire", required = false) String commentaire,
+                          @RequestParam(name = "titulaireId", required = false) Integer titulaireId,
                           RedirectAttributes ra) {
         try {
-            workflowService.refuser(id, etapeVue, connecte(), auth(), commentaire);
+            workflowService.refuser(id, etapeVue, connecte(), auth(), commentaire, titulaireId);
             ra.addFlashAttribute("ok", "Mission refusée.");
         } catch (IllegalArgumentException | AccessDeniedException e) {
             ra.addFlashAttribute("ko", e.getMessage());
@@ -412,9 +422,10 @@ public class MissionController {
     public String renvoyer(@PathVariable String id,
                            @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                            @RequestParam(name = "commentaire", required = false) String commentaire,
+                           @RequestParam(name = "titulaireId", required = false) Integer titulaireId,
                            RedirectAttributes ra) {
         try {
-            workflowService.renvoyer(id, etapeVue, connecte(), auth(), commentaire);
+            workflowService.renvoyer(id, etapeVue, connecte(), auth(), commentaire, titulaireId);
             ra.addFlashAttribute("ok", "Mission renvoyée au RH pour correction.");
         } catch (IllegalArgumentException | AccessDeniedException e) {
             ra.addFlashAttribute("ko", e.getMessage());
@@ -428,7 +439,7 @@ public class MissionController {
     public String ordreMission(@PathVariable String id, Model model, RedirectAttributes ra) {
         Mission m;
         try {
-            m = missionService.consulter(id, connecte(), auth());
+            m = consulter(id, connecte());
         } catch (IllegalArgumentException | AccessDeniedException e) {
             ra.addFlashAttribute("ko", e.getMessage());
             return "redirect:/mission/liste";
@@ -438,8 +449,18 @@ public class MissionController {
             return "redirect:/mission/" + id;
         }
         model.addAttribute("mission", m);
+        // Ordre validé par intérim : le document nomme la personne remplacée
+        workflowService.historique(m).stream()
+                .filter(v -> v.getDecision() == ValidationMission.Decision.APPROBATION && v.getEtape() == EtapeMission.VALIDATION_SG)
+                .reduce((a, b) -> b).ifPresent(v -> model.addAttribute("signatairePour", v.getTitulaire()));
         model.addAttribute("dateOrdre", m.getDateOrdre().format(DATE_LONGUE));
         return "mission/ordre-mission";
+    }
+
+    /** Mission consultable par l'utilisateur, aussi à la place d'une personne absente. */
+    private Mission consulter(String id, Utilisateur u) {
+        Mission m = missionService.mission(id);
+        return workflowService.consulteParInterim(m, u, auth()) ? m : missionService.consulter(id, u, auth());
     }
 
     // ── Utilitaires ──────────────────────────────────────────────────────────

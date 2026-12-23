@@ -16,6 +16,9 @@ import afg.achat.afgApprovAchat.service.BonSortieService;
 import afg.achat.afgApprovAchat.service.bonCommande.BonCommandeService;
 import afg.achat.afgApprovAchat.service.CentreBudgetaireService;
 import afg.achat.afgApprovAchat.service.demande.*;
+import afg.achat.afgApprovAchat.service.interim.DemandesInterimService;
+import afg.achat.afgApprovAchat.service.interim.InterimService;
+import afg.achat.afgApprovAchat.service.securite.Habilitations;
 import afg.achat.afgApprovAchat.service.stock.LotStockService;
 import afg.achat.afgApprovAchat.service.util.CommentaireFinanceService;
 import afg.achat.afgApprovAchat.service.util.HistoriqueFinanceDemandeService;
@@ -121,6 +124,10 @@ public class DemandeController {
     private final DemandeAutreService demandeAutreService;
 
     private final DemandeBrouillonService demandeBrouillonService;
+
+    private final InterimService interimService;
+
+    private final DemandesInterimService demandesInterimService;
 
     /**
      * Les Moyens Généraux, à leur étape, choisissent la devise des prix proforma.
@@ -376,7 +383,7 @@ public class DemandeController {
         }
         // Après le commit : un échec d'envoi ne remet pas la soumission en cause
         try {
-            notifierCreation(demande, utilisateur);
+            notifierCreation(demande);
         } catch (Exception e) {
             log.error("Échec des notifications de soumission de la demande {}", demande.getId(), e);
         }
@@ -404,7 +411,7 @@ public class DemandeController {
     }
 
     /** Mails de création : confirmation au demandeur, puis action requise pour le N+1 et les validateurs assignés. */
-    private void notifierCreation(DemandeMere demandeMere, Utilisateur utilisateur) {
+    private void notifierCreation(DemandeMere demandeMere) {
             // ── Mail 1 : confirmation au demandeur ──────────────────────────────────
             Map<String, Object> propsDemandeur = new HashMap<>();
             propsDemandeur.put("id",          demandeMere.getId());
@@ -421,54 +428,24 @@ public class DemandeController {
             );
             ess.sendEmail(mail);
 
-// ── Mail 2 : notification au N+1 pour validation ────────────────────────
-            Utilisateur superieur = demandeMere.getDemandeur().getSuperieurHierarchique();
-
-            if (superieur != null && superieur.getMail() != null) {
-                Map<String, Object> propsSup = new HashMap<>();
-                propsSup.put("id",           demandeMere.getId());
-                propsSup.put("demandeur",    demandeMere.getDemandeur());
-                propsSup.put("destinataire", superieur);
-                propsSup.put("validateur",   demandeMere.getDemandeur());
-                propsSup.put("etape",        StatutDemande.getLibelle(StatutDemande.CREE));
-                propsSup.put("dateDemande", LocalDateTime.now()
+            // ── Mail 2 : N+1, validateurs assignés et personnes qui les remplacent ──
+            for (InterimService.Destinataire d : interimService.valideursN1(demandeMere.getDemandeur())) {
+                Map<String, Object> props = new HashMap<>();
+                props.put("id",           demandeMere.getId());
+                props.put("demandeur",    demandeMere.getDemandeur());
+                props.put("destinataire", d.personne());
+                props.put("titulaire",    d.titulaire());
+                props.put("validateur",   demandeMere.getDemandeur());
+                props.put("etape",        StatutDemande.getLibelle(StatutDemande.CREE));
+                props.put("dateDemande",  LocalDateTime.now()
                         .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
-                propsSup.put("lienValidation", ess.lienFiche(demandeMere.getId()));
-
-                Mail mailSup = new Mail(
+                props.put("lienValidation", ess.lienFiche(demandeMere.getId()));
+                ess.sendEmail(new Mail(
                         "validSup",
-                        superieur.getMail(),
+                        d.personne().getMail(),
                         "[AFG Bank - Demande Achat] - Action requise : Validation de la demande N°" + demandeMere.getId(),
-                        propsSup
-                );
-                ess.sendEmail(mailSup);
-            }
-
-            // ── Mail 3 : notification aux validateurs ────────────────────────────────
-            Set<Utilisateur> validateurs = utilisateur.getValidateurs();
-
-            if (validateurs != null && !validateurs.isEmpty()) {
-                for (Utilisateur validateur : validateurs) {
-                    if (validateur == null || validateur.getMail() == null) continue;
-
-                    Map<String, Object> propsValidateur = new HashMap<>();
-                    propsValidateur.put("id",           demandeMere.getId());
-                    propsValidateur.put("demandeur",    demandeMere.getDemandeur());
-                    propsValidateur.put("destinataire", validateur);
-                    propsValidateur.put("validateur",   demandeMere.getDemandeur());
-                    propsValidateur.put("etape",        StatutDemande.getLibelle(StatutDemande.CREE));
-                    propsValidateur.put("dateDemande",  LocalDateTime.now()
-                            .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
-                    propsValidateur.put("lienValidation", ess.lienFiche(demandeMere.getId()));
-
-                    Mail mailValidateur = new Mail(
-                            "validSup",
-                            validateur.getMail(),
-                            "[AFG Bank - Demande Achat] - Action requise : Validation de la demande N°" + demandeMere.getId(),
-                            propsValidateur
-                    );
-                    ess.sendEmail(mailValidateur);
-                }
+                        props
+                ));
             }
     }
 
@@ -534,7 +511,16 @@ public class DemandeController {
                 .dateFrom(DemandeMereService.toFrom(dateFrom))
                 .dateTo(DemandeMereService.toTo(dateTo));
 
-        if (isAdmin || isAudit) {
+        // Demandes à traiter par intérim : en plus des siennes, ou seules (portée « Par intérim »)
+        DemandeMereSpec.ParInterim parInterim = isAudit ? null : demandesInterimService.aTraiterPar(current);
+        boolean interimSeulement = parInterim != null && "INTERIM".equalsIgnoreCase(scope);
+        boolean porteePersonnelle = "ME".equalsIgnoreCase(scope) || "CHILDREN".equalsIgnoreCase(scope);
+        if (isBackoffice || !porteePersonnelle) criteriaBuilder.parInterim(parInterim);
+        criteriaBuilder.interimSeulement(interimSeulement);
+        model.addAttribute("aDesInterims", parInterim != null);
+        model.addAttribute("interimsEnCours", interimService.assuresPar(current));
+
+        if (interimSeulement || isAdmin || isAudit) {
             // Admin : aucune restriction sur les demandeurs ni sur les statuts
 
         } else if (isMG || isControleur || isDFC || isSG) {
@@ -563,9 +549,10 @@ public class DemandeController {
                 statut, priorite, motif, num, demandeur, type, typeDemande,
                 dateFrom, dateTo, scope,
                 size, sort, dir,
-                isBackoffice, hasChildren,
+                isBackoffice, hasChildren || parInterim != null,
                 isMG, isControleur, isDFC, isSG, isAdmin
         );
+        model.addAttribute("showDemandeurScopeFilter", hasChildren && !isBackoffice);
         String returnUrl = buildReturnUrl(page, size, sort, dir, statut, priorite, motif, num, demandeur, type, typeDemande, dateFrom, dateTo, scope);
         model.addAttribute("returnUrl", returnUrl);
         model.addAttribute("urlPagination", PaginationUrl.sansPage(request));
@@ -653,7 +640,6 @@ public class DemandeController {
 
         // Visibilité colonnes
         model.addAttribute("showDemandeurColumn",      isBackofficeValidator || hasChildren);
-        model.addAttribute("showDemandeurScopeFilter", hasChildren && !isBackofficeValidator);
 
         // Flags de vue
         model.addAttribute("isMGOnly",         isMG && !isAdmin);
@@ -766,13 +752,14 @@ public class DemandeController {
             return "redirect:/demande/list";
         }
         DemandeMere demande = ligne.getDemandeMere();
-        if (!workflowService.calculerDroits(demande, current, auth).auMoinsUn()
+        DroitsDecision droits = workflowService.calculerDroits(demande, current, auth);
+        if (!droits.auMoinsUn()
                 || demande.getStatut() == StatutDemande.DECISION_CODEP) {
             redirectAttributes.addFlashAttribute("ko", "Vous ne pouvez pas refuser une ligne de cette demande.");
             return "redirect:/demande/fiche/" + demande.getId();
         }
         try {
-            demandeFilleService.refuserLigne(ligne, current, commentaire);
+            demandeFilleService.refuserLigne(ligne, current, droits.titulaireParDefaut(), commentaire);
             redirectAttributes.addFlashAttribute("ok", "Ligne refusée avec succès.");
             return "redirect:/demande/fiche/" + ligne.getDemandeMere().getId();
         } catch (Exception e) {
@@ -861,7 +848,7 @@ public class DemandeController {
         String designation = ligne.getArticle() != null ? ligne.getArticle().getDesignation() : "Article inconnu";
         String codeArticle = ligne.getArticle() != null ? ligne.getArticle().getCodeArticle() : "N/A";
 
-        validationDemandeService.journaliser(demande, current, demande.getStatut(),
+        validationDemandeService.journaliser(demande, current, droits.titulaireParDefaut(), demande.getStatut(),
                 "Modification de quantité — " + codeArticle + " - " + designation
                         + " | Ancienne quantité : " + ancienneQuantite
                         + " → Nouvelle quantité : " + quantite);
@@ -934,6 +921,12 @@ public class DemandeController {
 
         if (demande.estBrouillon()) {
             statutHint = "Brouillon : la demande n'est visible que par vous. Modifiez-la si besoin, puis soumettez-la pour lancer la validation.";
+        } else if (droits.parInterim()) {
+            statutHint = "Vous pouvez décider par intérim de " + droits.titulaires().stream()
+                    .map(t -> t.getPrenom() + " " + t.getNom()).collect(java.util.stream.Collectors.joining(" ou de ")) + ".";
+        } else if (droits.dejaDecide()) {
+            statutHint = "Vous avez déjà décidé d'une autre étape de cette demande : avec un intérim, "
+                    + "une autre personne doit décider de celle-ci.";
         } else if (estValidateurAssigne && demande.getStatut() == StatutDemande.CREE) {
             statutHint = "Vous êtes validateur assigné pour cette demande. Action requise.";
         } else if (isViewerNplus1OfDemandeur && demande.getStatut() == StatutDemande.VALIDATION_N1) {
@@ -992,7 +985,15 @@ public class DemandeController {
         model.addAttribute("modeTraitementImpose", typeCircuit.getModeTraitement());
         model.addAttribute("detailAutre", estAutre ? demandeAutreService.getDetail(demande).orElse(null) : null);
 
-        boolean canVoirPrix = isAdminOrSpecial || isViewerNplus1OfDemandeur || estAutre;
+        // Par intérim à une étape tenue par un rôle : mêmes informations que ce rôle, y compris après sa décision
+        boolean voitCommeUnRole = droits.parInterim() && !droits.n1()
+                || historiques.stream().anyMatch(h -> h.getTitulaire() != null && h.getEtape() != null
+                        && h.getEtape() != StatutDemande.CREE
+                        && Habilitations.estLaMemePersonne(h.getValidateur(), current));
+        boolean canVoirPrix = isAdminOrSpecial || isViewerNplus1OfDemandeur || estAutre || voitCommeUnRole;
+        model.addAttribute("voirTypeAppro", voitCommeUnRole || hasRole(auth, "ROLE_ADMIN")
+                || isMG || isControleur || isDFC || isSG);
+        model.addAttribute("titulaires", droits.parInterim() ? droits.titulaires() : List.of());
         model.addAttribute("canVoirPrix", canVoirPrix);
 
         model.addAttribute("steps", steps);
@@ -1088,6 +1089,7 @@ public class DemandeController {
                            @RequestParam(name = "ligneBudgetaire", required = false) String ligneBudgetaire,
                            @RequestParam(name = "commentaireControleur" , required = false) String commentaireControleur,
                            @RequestParam(value = "priorite", required = false) String priorite,
+                           @RequestParam(value = "titulaireId", required = false) Integer titulaireId,
                            @RequestParam(value = "submissionToken") String submissionToken,
                            HttpSession session,
                            RedirectAttributes redirectAttributes)  {
@@ -1114,7 +1116,7 @@ public class DemandeController {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         Utilisateur current = utilisateurCourant(auth);
         DecisionDemande cmd = new DecisionDemande(commentaire, piecesJointes, natureDemande, priorite,
-                modeTraitement, ligneBudgetaire, commentaireControleur, etapeVue);
+                modeTraitement, ligneBudgetaire, commentaireControleur, etapeVue, titulaireId);
         String action = (decision == null) ? "" : decision.trim().toUpperCase();
 
         try {
@@ -1399,12 +1401,12 @@ public class DemandeController {
         boolean isAdmin = auth.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
 
-        if (!isMG && !isAdmin) {
+        DemandeMere demande = demandeMereService.getDemandeMereById(id).orElse(null);
+        // Les M.G., ou la personne qui les remplace à leur étape
+        if (!isMG && !isAdmin && (demande == null || !workflowService.calculerDroits(demande, current, auth).mg())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "Accès refusé."));
         }
-
-        DemandeMere demande = demandeMereService.getDemandeMereById(id).orElse(null);
         if (demande == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("error", "Demande introuvable."));
@@ -1462,6 +1464,7 @@ public class DemandeController {
                               @RequestParam(value = "priorite", required = false) String prioriteParam,
                               @RequestParam(value = "modeTraitement", required = false) String modeTraitement,
                               @RequestParam(name = "piecesJointes", required = false) MultipartFile[] piecesJointes,
+                              @RequestParam(value = "titulaireId", required = false) Integer titulaireId,
                               RedirectAttributes redirectAttributes) {
 
         DemandeMere demande = demandeMereService.getDemandeMereById(id).orElse(null);
@@ -1473,7 +1476,7 @@ public class DemandeController {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         try {
             workflowService.envoyerAuCodep(demande, utilisateurCourant(auth), auth,
-                    natureDemande, prioriteParam, modeTraitement, piecesJointes);
+                    natureDemande, prioriteParam, modeTraitement, piecesJointes, titulaireId);
             redirectAttributes.addFlashAttribute("ok", "Demande envoyée au CODEP (action irréversible).");
         } catch (WorkflowException e) {
             redirectAttributes.addFlashAttribute("ko", e.getMessage());
@@ -1536,12 +1539,14 @@ public class DemandeController {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         Utilisateur current = utilisateurCourant(auth);
 
-        if (!hasRole(auth, "ROLE_MOYENS_GENERAUX") && !hasRole(auth, "ROLE_ADMIN")) {
+        DemandeMere demande = demandeMereService.getDemandeMereById(id).orElse(null);
+        DroitsDecision droits = demande == null ? null : workflowService.calculerDroits(demande, current, auth);
+        // Les M.G., ou la personne qui les remplace à leur étape
+        if (!hasRole(auth, "ROLE_MOYENS_GENERAUX") && !hasRole(auth, "ROLE_ADMIN") && (droits == null || !droits.mg())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "Accès refusé."));
         }
 
-        DemandeMere demande = demandeMereService.getDemandeMereById(id).orElse(null);
         if (demande == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("error", "Demande introuvable."));
@@ -1572,7 +1577,7 @@ public class DemandeController {
         }
 
         // Une seule entrée d'historique pour tous les fichiers
-        validationDemandeService.journaliserPiecesJointes(demande, current, demande.getStatut(), nomsSauvegardes, "MG");
+        validationDemandeService.journaliserPiecesJointes(demande, current, droits.titulaireParDefaut(), demande.getStatut(), nomsSauvegardes, "MG");
 
         if (!erreurs.isEmpty() && nomsSauvegardes.isEmpty()) {
             return ResponseEntity.badRequest()

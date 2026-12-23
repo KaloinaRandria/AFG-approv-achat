@@ -24,7 +24,7 @@
                     <span th:text="${vueATraiter} ? 'Missions à traiter' : (${vueToutes} ? 'Toutes les missions' : 'Mes missions')">Mes missions</span>
                 </h1>
                 <div class="text-muted small" th:if="${vueATraiter}">
-                    Missions qui attendent une action de votre part : validation (DRH, contrôle de gestion, S.G. ou D.G. pour les missions du S.G.), paiement (Finance), décompte de retour (RH).
+                    Missions qui attendent une action de votre part : validation (DRH, contrôle de gestion, S.G. ou D.G. pour les missions du S.G.), paiement (Finance), décompte de retour (RH). Les missions à valider par intérim y figurent aussi.
                 </div>
                 <div class="text-muted small" th:unless="${vueToutes or vueATraiter}">
                     Missions dont vous êtes le missionnaire ou que vous avez saisies.

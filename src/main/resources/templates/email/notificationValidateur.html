@@ -4,14 +4,21 @@
 <body>
 <th:block th:fragment="contenu">
     <th:block th:replace="~{fragment/email :: bonjour(${destinataire})}"></th:block>
-    <p style="margin: 0 0 16px;">
+    <p style="margin: 0 0 16px;" th:if="${envoiCodep}">
+        La demande <strong th:text="${id}"></strong> a été envoyée au Comité de dépense (CODEP).
+        Après la décision du comité, enregistrez-la sur la fiche de la demande.
+    </p>
+    <p style="margin: 0 0 16px;" th:unless="${envoiCodep}">
         La demande <strong th:text="${id}"></strong> a été validée à l'étape précédente et attend maintenant votre validation.
+    </p>
+    <p style="margin: 0 0 16px;" th:if="${titulaire != null}">
+        Vous êtes prévenu car vous remplacez <strong><th:block th:replace="~{fragment/email :: nom(${titulaire})}"></th:block></strong> par intérim.
     </p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px; border-top: 1px solid #e6e9f0;">
         <tr th:replace="~{fragment/email :: ligne('Référence', ${id})}"></tr>
         <tr th:replace="~{fragment/email :: lignePersonne('Demandeur', ${demandeur})}"></tr>
-        <tr th:replace="~{fragment/email :: ligne('Étape validée', ${etape})}"></tr>
-        <tr th:replace="~{fragment/email :: lignePersonne('Validée par', ${validateur})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne(${envoiCodep == true ? 'Étape précédente' : 'Étape validée'}, ${etape})}"></tr>
+        <tr th:replace="~{fragment/email :: lignePersonne(${envoiCodep == true ? 'Envoyée par' : 'Validée par'}, ${validateur})}"></tr>
         <tr th:replace="~{fragment/email :: ligne('Le', ${dateDecision})}"></tr>
         <tr th:replace="~{fragment/email :: ligne('Étape en cours', ${prochaineEtape})}"></tr>
     </table>

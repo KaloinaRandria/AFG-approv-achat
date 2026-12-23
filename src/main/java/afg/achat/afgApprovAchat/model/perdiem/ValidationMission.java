@@ -68,6 +68,11 @@ public class ValidationMission {
     @JoinColumn(name = "id_acteur", referencedColumnName = "id_utilisateur", nullable = false)
     Utilisateur acteur;
 
+    /** Personne remplacée par l'acteur (intérim) ; {@code null} = décision prise en son nom. */
+    @ManyToOne
+    @JoinColumn(name = "id_titulaire", referencedColumnName = "id_utilisateur")
+    Utilisateur titulaire;
+
     @Column(name = "date_decision", nullable = false)
     LocalDateTime dateDecision;
 
@@ -75,10 +80,16 @@ public class ValidationMission {
     String commentaire;
 
     public ValidationMission(Mission mission, EtapeMission etape, Decision decision, Utilisateur acteur, String commentaire) {
+        this(mission, etape, decision, acteur, null, commentaire);
+    }
+
+    public ValidationMission(Mission mission, EtapeMission etape, Decision decision, Utilisateur acteur,
+                             Utilisateur titulaire, String commentaire) {
         this.mission = mission;
         this.etape = etape;
         this.decision = decision;
         this.acteur = acteur;
+        this.titulaire = titulaire;
         this.commentaire = commentaire;
         this.dateDecision = LocalDateTime.now();
     }

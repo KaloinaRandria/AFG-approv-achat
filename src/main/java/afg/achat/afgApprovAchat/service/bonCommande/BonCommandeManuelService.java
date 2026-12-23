@@ -15,13 +15,14 @@ import afg.achat.afgApprovAchat.model.util.TypeDemande;
 import afg.achat.afgApprovAchat.service.ArticleService;
 import afg.achat.afgApprovAchat.service.demande.DemandeFilleService;
 import afg.achat.afgApprovAchat.service.fournisseur.AdresseFournisseurService;
+import afg.achat.afgApprovAchat.service.interim.DroitDecision;
+import afg.achat.afgApprovAchat.service.interim.InterimService;
 import afg.achat.afgApprovAchat.service.fournisseur.FournisseurService;
 import afg.achat.afgApprovAchat.service.fournisseur.ResponsableFournisseurService;
 import afg.achat.afgApprovAchat.model.util.Devise;
 import afg.achat.afgApprovAchat.service.util.DeviseService;
 import afg.achat.afgApprovAchat.service.util.IdGenerator;
 import afg.achat.afgApprovAchat.service.workflow.WorkflowException;
-import afg.achat.afgApprovAchat.service.workflow.WorkflowService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -32,6 +33,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,7 +45,8 @@ import java.util.Map;
  * <p>Circuit : un créateur (Moyens Généraux) saisit le bon en brouillon et le soumet ;
  * les Moyens Généraux habilités CHECKER (MOYENS_GENERAUX + CHECKER) le valident, puis le S.G. (rôle SG) donne la
  * validation finale. Un rejet, à l'une ou l'autre étape, renvoie le bon en brouillon
- * avec son motif. L'administrateur peut agir à chaque étape.</p>
+ * avec son motif. L'administrateur peut agir à chaque étape. Une personne absente est remplacée par son
+ * intérimaire ({@link #droits}), dont la décision est enregistrée avec le nom du titulaire.</p>
  *
  * <p>Chaque action fait tous ses contrôles avant la première écriture ; une
  * {@link WorkflowException} porte le message à afficher.</p>
@@ -52,7 +55,6 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class BonCommandeManuelService {
 
-    private static final String ROLE_ADMIN = "ROLE_ADMIN";
     /** Écart toléré sur les quantités décimales. */
     private static final double TOLERANCE = 0.001;
 
@@ -67,6 +69,7 @@ public class BonCommandeManuelService {
     private final IdGenerator idGenerator;
     private final DeviseService deviseService;
     private final afg.achat.afgApprovAchat.service.util.CoursOfficielService coursOfficielService;
+    private final InterimService interimService;
 
     // ── Droits ───────────────────────────────────────────────────────────────
 
@@ -91,7 +94,7 @@ public class BonCommandeManuelService {
     }
 
     /**
-     * Valider ou rejeter : le bon attend une validation, l'utilisateur a le rôle de cette étape
+     * Valider ou rejeter en son nom : le bon attend une validation, l'utilisateur a le rôle de cette étape
      * et n'est ni le créateur ni celui qui a soumis le bon (quatre yeux, sauf administrateur).
      */
     public static boolean peutValider(BonCommandeMere bc, Utilisateur current, Authentication auth) {
@@ -103,22 +106,82 @@ public class BonCommandeManuelService {
             return false;
         }
         return Habilitations.aRole(auth, bc.getEtapeValidation().getRole())
-                || WorkflowService.hasRole(auth, ROLE_ADMIN);
+                || Habilitations.estAdmin(auth);
     }
 
     private static boolean respecteQuatreYeux(BonCommandeMere bc, Utilisateur current, Authentication auth) {
         return Habilitations.respecteQuatreYeux(auth, current, bc.getCreateur(), bc.getSoumisPar());
     }
 
-    /** Refuse la décision, avec la raison : étape ou rôle, ou bien bon saisi par la même personne. */
-    private static void exigerDroitDeDecision(BonCommandeMere bc, Utilisateur current, Authentication auth, String verbe) {
+    /** Droit de valider ou de rejeter le bon à son étape actuelle, en son nom ou par intérim. */
+    public DroitDecision droits(BonCommandeMere bc, Utilisateur u, Authentication auth) {
+        EtapeValidation etape = etapeEnAttente(bc);
+        if (etape == null) return DroitDecision.AUCUN;
+        return DroitDecision.calculer(u, auth, etape.getRole(), peutValider(bc, u, auth),
+                () -> interimService.titulairesRemplacesPar(u),
+                () -> etape == EtapeValidation.SG && bc.getValideMgPar() != null
+                        ? List.of(new DroitDecision.DecisionPassee(bc.getValideMgPar(), bc.getValideMgPour())) : List.of(),
+                bc.getCreateur(), bc.getSoumisPar());
+    }
+
+    private static EtapeValidation etapeEnAttente(BonCommandeMere bc) {
+        return bc.getStatut() == StatutBonCommande.EN_ATTENTE_VALIDATION ? bc.getEtapeValidation() : null;
+    }
+
+    /** Étapes tenues par les personnes que l'utilisateur remplace aujourd'hui. */
+    public List<EtapeValidation> etapesParInterim(Utilisateur u) {
+        List<Utilisateur> titulaires = interimService.titulairesRemplacesPar(u);
+        return Arrays.stream(EtapeValidation.values())
+                .filter(e -> titulaires.stream().anyMatch(t -> Habilitations.compteARole(t, e.getRole()))).toList();
+    }
+
+    /** Lecture par intérim : bon qui attend une personne remplacée, ou que l'intérimaire a décidé. */
+    public boolean consulteParInterim(BonCommandeMere bc, Utilisateur u) {
+        EtapeValidation etape = etapeEnAttente(bc);
+        return etape != null && etapesParInterim(u).contains(etape)
+                || bc.getValideMgPour() != null && Habilitations.estLaMemePersonne(bc.getValideMgPar(), u)
+                || bc.getValideSgPour() != null && Habilitations.estLaMemePersonne(bc.getValideSgPar(), u)
+                || bc.getRejetePour() != null && Habilitations.estLaMemePersonne(bc.getRejetePar(), u);
+    }
+
+    /**
+     * Bons à décider par intérim, les plus anciennes soumissions d'abord.
+     *
+     * @param titulaire seulement au nom de cette personne ; {@code null} : de toutes celles remplacées
+     */
+    public List<BonCommandeMere> aDeciderParInterim(Utilisateur u, Authentication auth, Utilisateur titulaire) {
+        if (etapesParInterim(u).isEmpty()) return List.of();
+        return bonCommandeMereRepo.findByStatutOrderByDateSoumissionAsc(StatutBonCommande.EN_ATTENTE_VALIDATION).stream()
+                .filter(bc -> droits(bc, u, auth).parInterimDe(titulaire)).toList();
+    }
+
+    /** Bons que cette personne peut décider, en son nom ou par intérim, les plus anciennes soumissions d'abord. */
+    public List<BonCommandeMere> aDecider(Utilisateur u, Authentication auth) {
+        return bonCommandeMereRepo.findByStatutOrderByDateSoumissionAsc(StatutBonCommande.EN_ATTENTE_VALIDATION).stream()
+                .filter(bc -> droits(bc, u, auth).autorise()).toList();
+    }
+
+    /**
+     * Refuse la décision, avec la raison : étape ou rôle, ou bien bon saisi par la même personne.
+     *
+     * @return personne remplacée ; {@code null} si la décision est prise en son nom
+     */
+    private Utilisateur exigerDroitDeDecision(BonCommandeMere bc, Utilisateur current, Authentication auth,
+                                              Integer titulaireId, String verbe) {
+        DroitDecision droits = droits(bc, current, auth);
+        if (droits.autorise()) {
+            try {
+                return droits.titulaireChoisi(titulaireId);
+            } catch (IllegalArgumentException e) {
+                throw new WorkflowException(e.getMessage());
+            }
+        }
+        if (droits.dejaDecide()) throw new WorkflowException(DroitDecision.MESSAGE_DEJA_DECIDE);
         if (!aLeRoleDeLEtape(bc, auth)) {
             throw new WorkflowException("Ce bon de commande ne peut pas être " + verbe + " par vous.");
         }
-        if (!respecteQuatreYeux(bc, current, auth)) {
-            throw new WorkflowException("Vous avez créé ou soumis ce bon de commande : une autre personne doit le "
-                    + ("validé".equals(verbe) ? "valider." : "rejeter."));
-        }
+        throw new WorkflowException("Vous avez créé ou soumis ce bon de commande : une autre personne doit le "
+                + ("validé".equals(verbe) ? "valider." : "rejeter."));
     }
 
     // ── Saisie ───────────────────────────────────────────────────────────────
@@ -264,28 +327,37 @@ public class BonCommandeManuelService {
         bc.setDateSoumission(LocalDateTime.now());
         // Nouvelle soumission : les validations et le rejet précédents ne valent plus
         bc.setValideMgPar(null);
+        bc.setValideMgPour(null);
         bc.setDateValidationMg(null);
         bc.setValideSgPar(null);
+        bc.setValideSgPour(null);
         bc.setDateValidationSg(null);
         bc.setMotifRejet(null);
         bc.setRejetePar(null);
+        bc.setRejetePour(null);
         bonCommandeMereRepo.save(bc);
     }
 
-    /** Valide l'étape en cours ; renvoie le message de confirmation. */
+    /**
+     * Valide l'étape en cours ; renvoie le message de confirmation.
+     *
+     * @param titulaireId personne remplacée, si l'utilisateur décide par intérim
+     */
     @Transactional
-    public String valider(String id, Utilisateur current, Authentication auth) {
-        BonCommandeMere bc = charger(id);
-        exigerDroitDeDecision(bc, current, auth, "validé");
+    public String valider(String id, Utilisateur current, Authentication auth, Integer titulaireId) {
+        BonCommandeMere bc = verrouiller(id);
+        Utilisateur titulaire = exigerDroitDeDecision(bc, current, auth, titulaireId, "validé");
 
         String message;
         if (bc.getEtapeValidation() == EtapeValidation.MG) {
             bc.setValideMgPar(current);
+            bc.setValideMgPour(titulaire);
             bc.setDateValidationMg(LocalDateTime.now());
             bc.setEtapeValidation(EtapeValidation.SG);
             message = "Bon de commande validé par les Moyens Généraux, transmis au S.G.";
         } else {
             bc.setValideSgPar(current);
+            bc.setValideSgPour(titulaire);
             bc.setDateValidationSg(LocalDateTime.now());
             bc.setEtapeValidation(null);
             bc.setStatut(StatutBonCommande.VALIDE);
@@ -297,9 +369,9 @@ public class BonCommandeManuelService {
 
     /** Rejette le bon à l'étape en cours : il revient en brouillon avec le motif. */
     @Transactional
-    public void rejeter(String id, Utilisateur current, Authentication auth, String motif) {
-        BonCommandeMere bc = charger(id);
-        exigerDroitDeDecision(bc, current, auth, "rejeté");
+    public void rejeter(String id, Utilisateur current, Authentication auth, String motif, Integer titulaireId) {
+        BonCommandeMere bc = verrouiller(id);
+        Utilisateur titulaire = exigerDroitDeDecision(bc, current, auth, titulaireId, "rejeté");
         if (motif == null || motif.isBlank()) {
             throw new WorkflowException("Le motif est obligatoire pour rejeter un bon de commande.");
         }
@@ -308,6 +380,7 @@ public class BonCommandeManuelService {
         bc.setEtapeValidation(null);
         bc.setMotifRejet(motif.trim());
         bc.setRejetePar(current);
+        bc.setRejetePour(titulaire);
         bonCommandeMereRepo.save(bc);
     }
 
@@ -323,6 +396,12 @@ public class BonCommandeManuelService {
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    /** Le titulaire et son intérimaire peuvent décider en même temps : la seconde décision voit la première. */
+    private BonCommandeMere verrouiller(String id) {
+        return bonCommandeMereRepo.verrouiller(id)
+                .orElseThrow(() -> new WorkflowException("Bon de commande introuvable."));
+    }
 
     private BonCommandeMere charger(String id) {
         return bonCommandeMereRepo.findById(id)

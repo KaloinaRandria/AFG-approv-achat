@@ -16,6 +16,8 @@
                             : (e.etat.name() == 'REFUSE' ? 'Refusé'
                             : (e.etat.name() == 'ANNULEE_ICI' ? 'Annulé'
                             : (e.etat.name() == 'ABANDONNE' ? '—' : 'En attente'))))}">En attente</div>
+            <div class="ui-step-date" th:if="${e.titulaire != null}"
+                 th:text="${'par intérim de ' + (e.titulaire.prenom != null ? e.titulaire.prenom + ' ' : '') + e.titulaire.nom}"></div>
             <div class="ui-step-date" th:if="${e.date != null}"
                  th:text="${(e.etat.name() == 'REFUSE' ? 'Refusé le ' : (e.etat.name() == 'ANNULEE_ICI' ? 'Annulé le ' : ''))
                             + #temporals.format(e.date, 'dd/MM/yyyy HH:mm')}"></div>

@@ -64,4 +64,5 @@ Package racine : `afg.achat.afgApprovAchat`, découpage classique `controller` �
 `docs/` contient les plans en cours avec leur statut : lire celui qui concerne le domaine avant d'y travailler.
 
 - `docs/plan-per-diem.md` — module per diem / ordre de mission (module à part avec son propre circuit RH → DRH → Contrôleur → SG, pas un nouveau `TypeDemande`) ; lots 0 et 1 faits.
+- `docs/plan-interim.md` — intérim des validations (table `referentiel.interim`, droits calculés à chaque action, `service/interim/InterimService`) ; lots 0 à 4 faits : l'intérimaire décide au nom du titulaire, enregistré avec la décision. Demandes d'achat : `WorkflowService.calculerDroits` et `DemandesInterimService` (liste), à modifier ensemble. Bons de commande, missions et inventaires : règles communes dans `DroitDecision.calculer`, accès aux écrans par `AccesInterim`. afg-rh y recopie l'intérim d'un congé de directeur validé (`source = 'RH'`, `InterimReferentielService` d'afg-rh).
 - `docs/plan-migration-referentiel.md` — schéma `referentiel` partagé entre cette application et AFG-process.

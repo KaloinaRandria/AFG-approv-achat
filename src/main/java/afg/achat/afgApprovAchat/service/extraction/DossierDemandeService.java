@@ -162,6 +162,7 @@ public class DossierDemandeService {
             new Colonne<>("Étape", v -> si(v.getEtape(), e ->
                     EtapeWorkflow.libellesValidateur().getOrDefault(e, "Étape " + e))),
             new Colonne<>("Validateur", v -> nom(v.getValidateur())),
+            new Colonne<>("Par intérim de", v -> v.getTitulaire() == null ? null : nom(v.getTitulaire())),
             new Colonne<>("Décision", v -> si(v.getDecision(), d -> switch (d) {
                 case APPROUVE -> "Approuvée";
                 case REFUSE -> "Refusée";

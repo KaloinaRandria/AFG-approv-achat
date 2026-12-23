@@ -54,6 +54,7 @@ class BonCommandeManuelServiceTest {
     @Mock afg.achat.afgApprovAchat.service.util.DeviseService deviseService;
 
     @Mock afg.achat.afgApprovAchat.service.util.CoursOfficielService coursOfficielService;
+    @Mock afg.achat.afgApprovAchat.service.interim.InterimService interimService;
     @InjectMocks BonCommandeManuelService service;
 
     private final Authentication createur = auth("ROLE_MOYENS_GENERAUX", "ROLE_MAKER");
@@ -87,6 +88,7 @@ class BonCommandeManuelServiceTest {
         bc.setFournisseur(fournisseur);
         bc.getLignes().add(new BonCommandeFille());
         when(bonCommandeMereRepo.findById("BC9")).thenReturn(Optional.of(bc));
+        when(bonCommandeMereRepo.verrouiller("BC9")).thenReturn(Optional.of(bc));
     }
 
     // ── Saisie ───────────────────────────────────────────────────────────────
@@ -515,13 +517,13 @@ class BonCommandeManuelServiceTest {
         assertEquals(EtapeValidation.MG, bc.getEtapeValidation());
         assertSame(current, bc.getSoumisPar());
 
-        service.valider("BC9", agentMg, validateurMg);
+        service.valider("BC9", agentMg, validateurMg, null);
         assertEquals(StatutBonCommande.EN_ATTENTE_VALIDATION, bc.getStatut());
         assertEquals(EtapeValidation.SG, bc.getEtapeValidation());
         assertSame(agentMg, bc.getValideMgPar());
         assertNotNull(bc.getDateValidationMg());
 
-        service.valider("BC9", agentSg, sg);
+        service.valider("BC9", agentSg, sg, null);
         assertEquals(StatutBonCommande.VALIDE, bc.getStatut());
         assertNull(bc.getEtapeValidation());
         assertSame(agentSg, bc.getValideSgPar());
@@ -533,19 +535,19 @@ class BonCommandeManuelServiceTest {
         service.soumettre("BC9", current, createur);
 
         // À l'étape MG : ni le S.G. ni le créateur ne valident
-        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentSg, sg));
-        assertThrows(WorkflowException.class, () -> service.valider("BC9", current, createur));
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentSg, sg, null));
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", current, createur, null));
 
-        service.valider("BC9", agentMg, validateurMg);
+        service.valider("BC9", agentMg, validateurMg, null);
 
         // À l'étape S.G. : le validateur MG ne valide plus
-        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentMg, validateurMg));
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentMg, validateurMg, null));
         assertEquals(EtapeValidation.SG, bc.getEtapeValidation());
     }
 
     @Test
     void unBrouillonNeSeValidePas() {
-        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentMg, validateurMg));
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentMg, validateurMg, null));
     }
 
     @Test
@@ -560,10 +562,10 @@ class BonCommandeManuelServiceTest {
     @Test
     void rejetRenvoieEnBrouillonAvecLeMotif() {
         service.soumettre("BC9", current, createur);
-        service.valider("BC9", agentMg, validateurMg);
+        service.valider("BC9", agentMg, validateurMg, null);
 
-        assertThrows(WorkflowException.class, () -> service.rejeter("BC9", agentSg, sg, "  "));
-        service.rejeter("BC9", agentSg, sg, " Montant à revoir ");
+        assertThrows(WorkflowException.class, () -> service.rejeter("BC9", agentSg, sg, "  ", null));
+        service.rejeter("BC9", agentSg, sg, " Montant à revoir ", null);
 
         assertEquals(StatutBonCommande.BROUILLON, bc.getStatut());
         assertNull(bc.getEtapeValidation());
@@ -574,8 +576,8 @@ class BonCommandeManuelServiceTest {
     @Test
     void nouvelleSoumissionEffaceLeRejetEtLesValidations() {
         service.soumettre("BC9", current, createur);
-        service.valider("BC9", agentMg, validateurMg);
-        service.rejeter("BC9", agentSg, sg, "Montant à revoir");
+        service.valider("BC9", agentMg, validateurMg, null);
+        service.rejeter("BC9", agentSg, sg, "Montant à revoir", null);
 
         service.soumettre("BC9", current, createur);
 
@@ -588,8 +590,8 @@ class BonCommandeManuelServiceTest {
     void adminAgitAChaqueEtape() {
         Authentication admin = auth("ROLE_ADMIN");
         service.soumettre("BC9", current, admin);
-        service.valider("BC9", current, admin);
-        service.valider("BC9", current, admin);
+        service.valider("BC9", current, admin, null);
+        service.valider("BC9", current, admin, null);
         assertEquals(StatutBonCommande.VALIDE, bc.getStatut());
     }
 
@@ -602,23 +604,23 @@ class BonCommandeManuelServiceTest {
 
         assertFalse(BonCommandeManuelService.peutValider(bc, agentMg, validateurMg));
         WorkflowException e = assertThrows(WorkflowException.class,
-                () -> service.valider("BC9", agentMg, validateurMg));
+                () -> service.valider("BC9", agentMg, validateurMg, null));
         assertTrue(e.getMessage().contains("une autre personne doit le valider"));
-        assertThrows(WorkflowException.class, () -> service.rejeter("BC9", agentMg, validateurMg, "Motif"));
+        assertThrows(WorkflowException.class, () -> service.rejeter("BC9", agentMg, validateurMg, "Motif", null));
         assertEquals(EtapeValidation.MG, bc.getEtapeValidation());
     }
 
     @Test
     void celuiQuiASoumisNeValidePasNonPlusALEtapeSg() {
         service.soumettre("BC9", agentSg, createur);
-        service.valider("BC9", agentMg, validateurMg);
+        service.valider("BC9", agentMg, validateurMg, null);
 
         assertFalse(BonCommandeManuelService.peutValider(bc, agentSg, sg));
-        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentSg, sg));
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentSg, sg, null));
 
         Utilisateur autreSg = utilisateur(4);
         assertTrue(BonCommandeManuelService.peutValider(bc, autreSg, sg));
-        service.valider("BC9", autreSg, sg);
+        service.valider("BC9", autreSg, sg, null);
         assertEquals(StatutBonCommande.VALIDE, bc.getStatut());
     }
 
@@ -657,5 +659,126 @@ class BonCommandeManuelServiceTest {
     private static Authentication auth(String... roles) {
         return new UsernamePasswordAuthenticationToken("u", null,
                 Arrays.stream(roles).map(SimpleGrantedAuthority::new).toList());
+    }
+
+    // ── Intérim ──────────────────────────────────────────────────────────────
+
+    private static Utilisateur avecRoles(int id, String... roles) {
+        Utilisateur u = utilisateur(id);
+        u.setRoles(Arrays.stream(roles).map(r -> {
+            var role = new afg.achat.afgApprovAchat.model.utilisateur.Role();
+            role.setRole(r);
+            return role;
+        }).collect(java.util.stream.Collectors.toSet()));
+        return u;
+    }
+
+    private final Authentication sansRole = auth("ROLE_USER");
+
+    private void remplace(Utilisateur interimaire, Utilisateur... titulaires) {
+        when(interimService.titulairesRemplacesPar(interimaire)).thenReturn(List.of(titulaires));
+    }
+
+    @Test
+    void lInterimaireValideAuNomDuTitulaire() {
+        Utilisateur checker = avecRoles(20, "MOYENS_GENERAUX", "CHECKER");
+        Utilisateur remplacant = utilisateur(21);
+        remplace(remplacant, checker);
+        service.soumettre("BC9", current, createur);
+
+        assertTrue(service.consulteParInterim(bc, remplacant));
+        // Il doit dire au nom de qui
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", remplacant, sansRole, null));
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", remplacant, sansRole, 99));
+        service.valider("BC9", remplacant, sansRole, 20);
+
+        assertEquals(EtapeValidation.SG, bc.getEtapeValidation());
+        assertSame(remplacant, bc.getValideMgPar());
+        assertSame(checker, bc.getValideMgPour());
+        assertTrue(service.consulteParInterim(bc, remplacant));   // il garde la lecture de ce qu'il a décidé
+    }
+
+    @Test
+    void leRoleComposeDoitEtrePorteEnEntierParLeTitulaire() {
+        Utilisateur remplacant = utilisateur(21);
+        remplace(remplacant, avecRoles(20, "MOYENS_GENERAUX"));
+        service.soumettre("BC9", current, createur);
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", remplacant, sansRole, 20));
+    }
+
+    @Test
+    void quatreYeuxPourLInterimaireEtPourLeTitulaire() {
+        service.soumettre("BC9", current, createur);
+        // Le créateur remplace le valideur
+        remplace(current, avecRoles(20, "MOYENS_GENERAUX", "CHECKER"));
+        assertFalse(service.droits(bc, current, createur).autorise());
+        // Le titulaire remplacé est le créateur
+        Utilisateur remplacant = utilisateur(21);
+        remplace(remplacant, avecRoles(1, "MOYENS_GENERAUX", "CHECKER"));
+        assertFalse(service.droits(bc, remplacant, sansRole).autorise());
+    }
+
+    @Test
+    void unePersonneNeTientPasLesDeuxEtapesSiLUneEstParInterim() {
+        Utilisateur titulaireSg = avecRoles(30, "SG");
+        service.soumettre("BC9", current, createur);
+        // M.G. en son nom, puis S.G. par intérim
+        service.valider("BC9", agentMg, validateurMg, null);
+        remplace(agentMg, titulaireSg);
+        assertTrue(service.droits(bc, agentMg, validateurMg).dejaDecide());
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentMg, validateurMg, 30));
+
+        // M.G. par intérim, puis S.G. en son nom
+        bc.setValideMgPar(agentSg);
+        bc.setValideMgPour(avecRoles(20, "MOYENS_GENERAUX", "CHECKER"));
+        assertThrows(WorkflowException.class, () -> service.valider("BC9", agentSg, sg, null));
+    }
+
+    @Test
+    void leRejetParInterimEstTraceEtEffaceALaNouvelleSoumission() {
+        Utilisateur checker = avecRoles(20, "MOYENS_GENERAUX", "CHECKER");
+        Utilisateur remplacant = utilisateur(21);
+        remplace(remplacant, checker);
+        service.soumettre("BC9", current, createur);
+        service.rejeter("BC9", remplacant, sansRole, "Prix à revoir", 20);
+        assertSame(checker, bc.getRejetePour());
+        service.soumettre("BC9", current, createur);
+        assertNull(bc.getRejetePour());
+    }
+
+    @Test
+    void lAuditNeDecideJamaisParInterim() {
+        Utilisateur auditeur = utilisateur(40);
+        remplace(auditeur, avecRoles(20, "MOYENS_GENERAUX", "CHECKER"));
+        service.soumettre("BC9", current, createur);
+        assertFalse(service.droits(bc, auditeur, auth("ROLE_AUDIT")).autorise());
+    }
+
+    /** Rappel du matin : sans connexion, et pour un seul titulaire. */
+    @Test
+    void aDeciderParInterimSansConnexion() {
+        Utilisateur checker = avecRoles(20, "MOYENS_GENERAUX", "CHECKER");
+        Utilisateur remplacant = utilisateur(21);
+        remplace(remplacant, checker);
+        service.soumettre("BC9", current, createur);
+        when(bonCommandeMereRepo.findByStatutOrderByDateSoumissionAsc(StatutBonCommande.EN_ATTENTE_VALIDATION)).thenReturn(List.of(bc));
+        assertEquals(List.of(bc), service.aDeciderParInterim(remplacant, null, checker));
+        assertTrue(service.aDeciderParInterim(remplacant, null, utilisateur(50)).isEmpty());
+    }
+
+    /** Liste « à valider » : mêmes bons que ceux que la fiche permet de décider. */
+    @Test
+    void aDeciderEcarteLeBonDontLaPersonneADejaDecideParInterim() {
+        when(bonCommandeMereRepo.findByStatutOrderByDateSoumissionAsc(StatutBonCommande.EN_ATTENTE_VALIDATION)).thenReturn(List.of(bc));
+        Utilisateur checker = avecRoles(20, "MOYENS_GENERAUX", "CHECKER");
+        Utilisateur remplacant = utilisateur(21);
+        remplace(remplacant, checker, avecRoles(30, "SG"));
+        service.soumettre("BC9", current, createur);
+        assertEquals(List.of(bc), service.aDecider(remplacant, sansRole));
+        assertTrue(service.aDecider(current, createur).isEmpty());   // il l'a créé et soumis
+
+        service.valider("BC9", remplacant, sansRole, 20);
+        assertTrue(service.aDecider(remplacant, sansRole).isEmpty());
+        assertEquals(List.of(bc), service.aDecider(agentSg, sg));
     }
 }

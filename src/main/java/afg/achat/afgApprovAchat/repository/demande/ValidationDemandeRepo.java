@@ -24,6 +24,22 @@ public interface ValidationDemandeRepo extends JpaRepository<ValidationDemande, 
                                        @org.springframework.data.repository.query.Param("refus") ValidationDemande.DecisionValidation refus);
 
     /**
+     * Demandes dont cette personne a décidé une étape déjà franchie. La décision d'une étape est sa
+     * dernière ligne d'approbation : les autres sont des modifications (prix, pièce jointe…). L'étape
+     * CODEP, enregistrée par les M.G., ne compte pas ({@code WorkflowService} applique la même règle).
+     */
+    @Query("""
+        SELECT d.id FROM ValidationDemande v JOIN v.demandeMere d
+        WHERE v.validateur.id = :validateurId AND v.decision = :approuve
+          AND v.etape <> d.statut AND v.etape <> :codep AND d.statut <> :codep
+          AND v.dateAction = (SELECT MAX(w.dateAction) FROM ValidationDemande w
+                              WHERE w.demandeMere = d AND w.etape = v.etape AND w.decision = :approuve)
+        """)
+    List<String> demandesDejaDecideesPar(@org.springframework.data.repository.query.Param("validateurId") int validateurId,
+                                         @org.springframework.data.repository.query.Param("approuve") ValidationDemande.DecisionValidation approuve,
+                                         @org.springframework.data.repository.query.Param("codep") int codep);
+
+    /**
      * Dernière action à chaque étape, pour les demandes émises sur la période :
      * [id demande, date de la demande, statut actuel, étape, date de la dernière action à cette étape].
      * La dernière action d'une étape quittée marque la sortie de cette étape.

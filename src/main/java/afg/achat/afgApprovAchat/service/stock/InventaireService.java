@@ -17,6 +17,8 @@ import afg.achat.afgApprovAchat.repository.stock.LotStockRepo;
 import afg.achat.afgApprovAchat.repository.stock.StockMereRepo;
 import afg.achat.afgApprovAchat.repository.stock.inventaire.InventaireLigneRepo;
 import afg.achat.afgApprovAchat.repository.stock.inventaire.InventaireRepo;
+import afg.achat.afgApprovAchat.service.interim.DroitDecision;
+import afg.achat.afgApprovAchat.service.interim.InterimService;
 import afg.achat.afgApprovAchat.service.securite.Habilitations;
 import afg.achat.afgApprovAchat.service.util.PrixArticleService;
 import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
@@ -68,6 +70,7 @@ public class InventaireService {
     private final PrixArticleService prixArticleService;
     private final UtilisateurService utilisateurService;
     private final EmailSenderService emailSenderService;
+    private final InterimService interimService;
 
     /** Synthèse d'un inventaire pour les listes et la fiche. */
     public record Synthese(long lignes, long comptees, long ecarts, double valeurPlus, double valeurMoins) {
@@ -93,10 +96,40 @@ public class InventaireService {
         return Habilitations.peutValider(auth, Habilitations.MG);
     }
 
-    /** Valider ou rejeter cet inventaire : soumis, valideur habilité, autre personne que l'auteur et le compteur. */
+    /** Valider ou rejeter cet inventaire en son nom : soumis, valideur habilité, autre personne que l'auteur et le compteur. */
     public boolean peutDecider(Inventaire inv, Utilisateur u, Authentication auth) {
         if (inv == null || !inv.estSoumis() || !peutValider(auth)) return false;
         return Habilitations.respecteQuatreYeux(auth, u, inv.getCreePar(), inv.getSoumisPar());
+    }
+
+    /** Droit de valider ou de rejeter l'inventaire, en son nom ou par intérim. */
+    public DroitDecision droits(Inventaire inv, Utilisateur u, Authentication auth) {
+        if (inv == null || !inv.estSoumis()) return DroitDecision.AUCUN;
+        return DroitDecision.calculer(u, auth, Habilitations.roleChecker(Habilitations.MG), peutDecider(inv, u, auth),
+                () -> interimService.titulairesRemplacesPar(u), List::of, inv.getCreePar(), inv.getSoumisPar());
+    }
+
+    /** Remplace aujourd'hui une personne qui valide les inventaires. */
+    public boolean remplaceUnValideur(Utilisateur u) {
+        return interimService.titulairesRemplacesPar(u).stream()
+                .anyMatch(t -> Habilitations.compteARole(t, Habilitations.roleChecker(Habilitations.MG)));
+    }
+
+    /** Lecture par intérim : inventaire qui attend une personne remplacée, ou que l'intérimaire a décidé. */
+    public boolean consulteParInterim(Inventaire inv, Utilisateur u) {
+        return inv.estSoumis() && remplaceUnValideur(u) || inv.getEvenements().stream()
+                .anyMatch(e -> e.getTitulaire() != null && Habilitations.estLaMemePersonne(e.getAuteur(), u));
+    }
+
+    /**
+     * Inventaires à décider par intérim, les plus anciens d'abord.
+     *
+     * @param titulaire seulement au nom de cette personne ; {@code null} : de toutes celles remplacées
+     */
+    public List<Inventaire> aDeciderParInterim(Utilisateur u, Authentication auth, Utilisateur titulaire) {
+        if (!remplaceUnValideur(u)) return List.of();
+        return inventaireRepo.findByStatutInOrderByDateOuvertureAsc(List.of(Statut.SOUMIS)).stream()
+                .filter(i -> droits(i, u, auth).parInterimDe(titulaire)).toList();
     }
 
     public boolean peutCompter(Inventaire inv, Authentication auth) {
@@ -309,10 +342,10 @@ public class InventaireService {
      * dépasse le stock du jour (sorties depuis le comptage), rien n'est appliqué.
      */
     @Transactional
-    public Inventaire valider(int id, Utilisateur valideur, Authentication auth) {
+    public Inventaire valider(int id, Utilisateur valideur, Authentication auth, Integer titulaireId) {
         Inventaire inv = inventaireRepo.verrouiller(id)
                 .orElseThrow(() -> new IllegalArgumentException("Inventaire introuvable : " + id));
-        exigerDroitDeDecision(inv, valideur, auth);
+        Utilisateur titulaire = exigerDroitDeDecision(inv, valideur, auth, titulaireId);
 
         List<InventaireLigne> ecarts = inv.getLignes().stream().filter(InventaireLigne::aEcart).toList();
 
@@ -355,22 +388,22 @@ public class InventaireService {
         inv.setStatut(Statut.VALIDE);
         inv.setValidePar(valideur);
         inv.setDateCloture(LocalDateTime.now());
-        journaliser(inv, Action.VALIDATION, valideur,
+        journaliser(inv, Action.VALIDATION, valideur, titulaire,
                 ecarts.isEmpty() ? "Aucun écart" : ecarts.size() + " écart(s) passé(s) en stock");
         return notifierMaker(inventaireRepo.save(inv), true);
     }
 
     /** Renvoie l'inventaire en comptage, avec un motif obligatoire. */
     @Transactional
-    public Inventaire rejeter(int id, Utilisateur valideur, Authentication auth, String motif) {
+    public Inventaire rejeter(int id, Utilisateur valideur, Authentication auth, String motif, Integer titulaireId) {
         Inventaire inv = inventaireRepo.verrouiller(id)
                 .orElseThrow(() -> new IllegalArgumentException("Inventaire introuvable : " + id));
-        exigerDroitDeDecision(inv, valideur, auth);
+        Utilisateur titulaire = exigerDroitDeDecision(inv, valideur, auth, titulaireId);
         String m = texte(motif);
         if (m == null) throw new IllegalArgumentException("Le motif du rejet est obligatoire.");
         inv.setStatut(Statut.EN_COURS);
         inv.setMotifRejet(m);
-        journaliser(inv, Action.REJET, valideur, m);
+        journaliser(inv, Action.REJET, valideur, titulaire, m);
         return notifierMaker(inventaireRepo.save(inv), false);
     }
 
@@ -390,18 +423,19 @@ public class InventaireService {
         return inventaireRepo.save(inv);
     }
 
-    private void exigerDroitDeDecision(Inventaire inv, Utilisateur valideur, Authentication auth) {
+    /** @return personne remplacée ; {@code null} si la décision est prise en son nom */
+    private Utilisateur exigerDroitDeDecision(Inventaire inv, Utilisateur valideur, Authentication auth, Integer titulaireId) {
         if (!inv.estSoumis()) {
             throw new IllegalArgumentException("L'inventaire " + inv.getReference() + " n'attend pas de validation ("
                     + inv.getStatut().getLibelle().toLowerCase() + ").");
         }
+        DroitDecision droits = droits(inv, valideur, auth);
+        if (droits.autorise()) return droits.titulaireChoisi(titulaireId);
         if (!peutValider(auth)) {
             throw new IllegalArgumentException("La validation des inventaires est réservée au rôle "
                     + Habilitations.libelle(Habilitations.roleChecker(Habilitations.MG)) + ".");
         }
-        if (!peutDecider(inv, valideur, auth)) {
-            throw new IllegalArgumentException("Vous avez ouvert ou compté cet inventaire : une autre personne doit le valider.");
-        }
+        throw new IllegalArgumentException("Vous avez ouvert ou compté cet inventaire : une autre personne doit le valider.");
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
@@ -428,7 +462,12 @@ public class InventaireService {
     }
 
     private static void journaliser(Inventaire inv, Action action, Utilisateur auteur, String commentaire) {
-        inv.getEvenements().add(new InventaireEvenement(inv, action, auteur, commentaire));
+        journaliser(inv, action, auteur, null, commentaire);
+    }
+
+    private static void journaliser(Inventaire inv, Action action, Utilisateur auteur, Utilisateur titulaire,
+                                    String commentaire) {
+        inv.getEvenements().add(new InventaireEvenement(inv, action, auteur, titulaire, commentaire));
     }
 
     private static Double quantite(String valeur) {
@@ -465,14 +504,12 @@ public class InventaireService {
 
     private static final DateTimeFormatter FORMAT_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy à HH:mm");
 
-    /** Prévient les MOYENS_GENERAUX + CHECKER (sauf l'auteur et le compteur) qu'un inventaire attend. */
+    /** Prévient les MOYENS_GENERAUX + CHECKER (sauf l'auteur et le compteur) et leurs intérimaires qu'un inventaire attend. */
     private Inventaire notifierCheckers(Inventaire inv) {
-        Map<String, Utilisateur> destinataires = new LinkedHashMap<>();
-        for (Utilisateur u : utilisateurService.getUtilisateursByRole(Habilitations.roleChecker(Habilitations.MG))) {
-            if (u.getMail() == null || u.getMail().isBlank()) continue;
-            if (Habilitations.estAuteur(u, inv.getCreePar(), inv.getSoumisPar())) continue;
-            destinataires.putIfAbsent(u.getMail().trim().toLowerCase(), u);
-        }
+        List<InterimService.Destinataire> destinataires = interimService.avecInterimaires(
+                utilisateurService.getUtilisateursByRole(Habilitations.roleChecker(Habilitations.MG)).stream()
+                        .filter(u -> !Habilitations.estAuteur(u, inv.getCreePar(), inv.getSoumisPar())).toList(),
+                inv.getCreePar(), inv.getSoumisPar());
         if (destinataires.isEmpty()) {
             log.warn("Inventaire {} : aucun valideur (MOYENS_GENERAUX + CHECKER) à prévenir.", inv.getReference());
             return inv;
@@ -481,9 +518,10 @@ public class InventaireService {
         String sujet = "[AFG Bank - Achat] - Inventaire à valider : " + inv.getReference()
                 + " — " + inv.getLibellePerimetre();
         List<Mail> mails = new ArrayList<>();
-        for (Utilisateur dest : destinataires.values()) {
+        for (InterimService.Destinataire dest : destinataires) {
             Map<String, Object> props = new HashMap<>();
-            props.put("destinataire", dest);
+            props.put("destinataire", dest.personne());
+            props.put("titulaire", dest.titulaire());
             props.put("maker", inv.getSoumisPar());
             props.put("reference", inv.getReference());
             props.put("perimetre", inv.getLibellePerimetre());
@@ -491,7 +529,7 @@ public class InventaireService {
             props.put("ecarts", inv.getLignes().stream().filter(InventaireLigne::aEcart).count());
             props.put("dateSoumission", inv.getDateSoumission().format(FORMAT_DATE));
             props.put("lien", emailSenderService.lien("/stock/inventaire/" + inv.getId()));
-            mails.add(new Mail("inventaireSoumis", dest.getMail(), sujet, props));
+            mails.add(new Mail("inventaireSoumis", dest.personne().getMail(), sujet, props));
         }
         apresCommit(() -> mails.forEach(emailSenderService::sendEmail));
         return inv;

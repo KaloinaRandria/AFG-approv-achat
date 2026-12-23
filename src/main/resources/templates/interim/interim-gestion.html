@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="fr"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Intérims</title>
+    <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
+    <th:block th:insert="~{fragment/font :: font}"></th:block>
+    <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
+    <meta name="context-path" th:content="@{/}" />
+</head>
+<body>
+<div th:replace="~{fragment/sidebar :: sidebar}"></div>
+<div class="main-content">
+    <section>
+        <div th:replace="~{fragment/load_pop_up :: pop_up}"></div>
+
+        <div class="mb-3">
+            <h1 class="fw-bold text-gradient-blue mb-1">
+                <i class="fas fa-user-friends icon-gradient-blue"></i> Intérims
+            </h1>
+            <div class="text-muted small">
+                Le titulaire ou <strong>IT + MAKER</strong> déclare ; <strong>IT + CHECKER</strong>, une personne non concernée, valide.
+            </div>
+        </div>
+        <div th:replace="~{fragment/interim :: avertissement}"></div>
+
+        <!-- ── En attente ── -->
+        <div class="card shadow-lg border-0 mb-4">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-bold">
+                    En attente de validation
+                    <span class="badge bg-warning text-dark ms-1" th:text="${#lists.size(enAttente)}">0</span>
+                </h5>
+            </div>
+            <div class="card-body">
+                <div th:if="${#lists.isEmpty(enAttente)}" class="text-muted">Aucun intérim en attente.</div>
+                <!--/* Blocs plutôt qu'un tableau : les boutons restent visibles sur un petit écran */-->
+                <div class="border rounded-3 p-3" th:each="i, it : ${enAttente}" th:classappend="${it.last ? '' : 'mb-3'}">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="fw-semibold">
+                                <th:block th:replace="~{fragment/interim :: personne(${i.interimaire})}"></th:block>
+                                <span class="fw-normal text-muted">remplace</span>
+                                <th:block th:replace="~{fragment/interim :: personne(${i.titulaire})}"></th:block>
+                            </div>
+                            <div th:text="${#temporals.format(i.dateDebut, 'dd/MM/yyyy') + ' – ' + #temporals.format(i.dateFin, 'dd/MM/yyyy')}"></div>
+                            <div th:text="${'Motif : ' + i.motif}"></div>
+                            <div class="small text-muted">
+                                Déclaré par <th:block th:replace="~{fragment/interim :: personne(${i.saisiPar})}"></th:block>
+                                <span th:text="${'le ' + #temporals.format(i.dateSaisie, 'dd/MM/yyyy HH:mm')}"></span>
+                            </div>
+                        </div>
+                        <div class="col-md-6 small">
+                            <div class="text-muted">Droits transmis</div>
+                            <div th:each="d : ${droits[i.id]}" th:text="${d}"></div>
+                            <span th:if="${#lists.isEmpty(droits[i.id])}" class="text-danger">Aucun</span>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2 justify-content-end flex-wrap mt-3">
+                            <th:block th:if="${decidables[i.id]}">
+                                <form method="post" th:action="@{/interim/{id}/valider(id=${i.id})}"
+                                      data-confirmer="Valider cet intérim ?"
+                                      data-confirmer-texte="L'intérimaire recevra les droits de validation du titulaire pendant la période."
+                                      data-confirmer-bouton="Valider"
+                                      data-confirmer-type="question"
+                                      data-chargement="Validation…">
+                                    <button type="submit" class="btn btn-sm btn-gradient-green text-nowrap">
+                                        <i class="fas fa-check me-1"></i> Valider
+                                    </button>
+                                </form>
+                                <button type="button" class="btn btn-sm btn-outline-danger text-nowrap"
+                                        data-bs-toggle="modal" data-bs-target="#motifModal"
+                                        th:data-action="@{/interim/{id}/refuser(id=${i.id})}" data-titre="Refuser l'intérim">
+                                    <i class="fas fa-times me-1"></i> Refuser
+                                </button>
+                            </th:block>
+                            <th:block th:if="${revocables[i.id] and !decidables[i.id]}"><button th:replace="~{fragment/interim :: boutonRevoquer(${i})}"></button></th:block>
+                        </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Déclaration pour une autre personne ── -->
+        <div class="card shadow-lg border-0 mb-4" th:if="${peutDeclarer}">
+            <div class="card-header bg-white py-3"><h5 class="mb-0 fw-bold">Déclarer pour une personne absente</h5></div>
+            <div class="card-body">
+                <form th:replace="~{fragment/interim :: formulaire(true)}"></form>
+            </div>
+        </div>
+
+        <!-- ── Tous les intérims ── -->
+        <div class="card shadow-lg border-0">
+            <div class="card-header bg-white py-3"><h5 class="mb-0 fw-bold">Tous les intérims</h5></div>
+            <div class="card-body">
+                <form method="get" th:action="@{/interim/gestion}" class="row g-2 align-items-end mb-3">
+                    <div class="col-md-3">
+                        <label class="form-label mb-1" for="fEtat">État</label>
+                        <select class="form-select" id="fEtat" name="etat">
+                            <option value="">Tous</option>
+                            <option th:each="x : ${etats}" th:value="${x.name()}" th:text="${x.libelle}"
+                                    th:selected="${etat == x.name()}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label mb-1" for="fTexte">Personne</label>
+                        <input class="form-control" type="text" id="fTexte" name="texte" th:value="${texte}"
+                               placeholder="Titulaire ou intérimaire">
+                    </div>
+                    <div th:replace="~{fragment/pagination :: taille(${size})}"></div>
+                    <div class="col-md-4 d-flex gap-2">
+                        <button class="btn btn-gradient-blue" type="submit"><i class="fas fa-filter me-1"></i>Filtrer</button>
+                        <a class="btn btn-outline-secondary" th:href="@{/interim/gestion}">Réinitialiser</a>
+                    </div>
+                </form>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                        <tr>
+                            <th>Titulaire</th>
+                            <th>Intérimaire</th>
+                            <th>Période</th>
+                            <th>État</th>
+                            <th>Suivi</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${lignes.totalElements == 0}">
+                            <td colspan="5" class="text-center text-muted py-4">Aucun intérim.</td>
+                        </tr>
+                        <tr th:each="i : ${lignes.content}" th:with="e=${i.etatLe(aujourdhui)}">
+                            <td><th:block th:replace="~{fragment/interim :: personne(${i.titulaire})}"></th:block></td>
+                            <td><th:block th:replace="~{fragment/interim :: personne(${i.interimaire})}"></th:block></td>
+                            <td class="text-nowrap">
+                                <div th:text="${'du ' + #temporals.format(i.dateDebut, 'dd/MM/yyyy')}"></div>
+                                <div th:text="${'au ' + #temporals.format(i.dateFin, 'dd/MM/yyyy')}"></div>
+                            </td>
+                            <td><span class="badge" th:classappend="${e.badge}" th:text="${e.libelle}"></span>
+                                <div class="mt-2" th:if="${revocables[i.id] and !i.estEnAttente()}"><button th:replace="~{fragment/interim :: boutonRevoquer(${i})}"></button></div>
+                            </td>
+                            <td class="small">
+                                <div class="text-muted" th:text="${'Origine : ' + i.source.libelle}"></div>
+                                <div th:if="${i.dateDecision != null}">
+                                    <span th:text="${i.commentaireDecision != null ? 'Refusé par' : 'Validé par'}"></span>
+                                    <th:block th:replace="~{fragment/interim :: personne(${i.decidePar})}"></th:block>
+                                    <span th:text="${'le ' + #temporals.format(i.dateDecision, 'dd/MM/yyyy HH:mm')}"></span>
+                                    <span th:if="${i.commentaireDecision != null}" th:text="${': ' + i.commentaireDecision}"></span>
+                                </div>
+                                <div th:if="${i.dateRevocation != null}">
+                                    Fin par <th:block th:replace="~{fragment/interim :: personne(${i.revoquePar})}"></th:block>
+                                    <span th:text="${'le ' + #temporals.format(i.dateRevocation, 'dd/MM/yyyy HH:mm') + ' : ' + i.motifRevocation}"></span>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div th:replace="~{fragment/pagination :: pagination(${lignes}, ${urlPagination})}"></div>
+            </div>
+        </div>
+    </section>
+</div>
+<th:block th:replace="~{fragment/interim :: motif(true)}"></th:block>
+</body>
+</html>

@@ -22,6 +22,9 @@ public class ValidationDemande {
     DemandeMere demandeMere;
     @ManyToOne @JoinColumn(name = "id_validateur" , referencedColumnName = "id_utilisateur")
     Utilisateur validateur;
+    /** Personne remplacée par le validateur (intérim) ; {@code null} = décision prise en son nom. */
+    @ManyToOne @JoinColumn(name = "id_titulaire" , referencedColumnName = "id_utilisateur")
+    Utilisateur titulaire;
     // étape réelle
     private Integer etape;
 

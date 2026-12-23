@@ -46,6 +46,7 @@ class MissionWorkflowServiceTest {
     @Mock MissionNotificationService notificationService;
     @Mock VerrouMission verrouMission;
     @Mock MissionReglementService reglementService;
+    @Mock afg.achat.afgApprovAchat.service.interim.InterimService interimService;
 
     @InjectMocks MissionWorkflowService service;
 
@@ -94,15 +95,15 @@ class MissionWorkflowServiceTest {
     void circuitDrhPuisControleurPuisSgEmetLOrdreDeMission() {
         when(compteurRepo.verrouiller(anyInt())).thenReturn(Optional.of(new CompteurOrdreMission(LocalDate.now().getYear(), 93)));
 
-        service.approuver("MS00000007", null, drh, drhAuth, null, null);
+        service.approuver("MS00000007", null, drh, drhAuth, null, null, null);
         assertEquals(EtapeMission.VALIDATION_CG, mission.getStatut());
         verify(notificationService).aValider(mission);
 
-        service.approuver("MS00000007", null, controleur, controleurAuth, "Budget disponible", 51);
+        service.approuver("MS00000007", null, controleur, controleurAuth, "Budget disponible", 51, null);
         assertEquals(EtapeMission.VALIDATION_SG, mission.getStatut());
         assertSame(centre, mission.getCentreBudgetaire());
 
-        service.approuver("MS00000007", null, sg, sgAuth, null, null);
+        service.approuver("MS00000007", null, sg, sgAuth, null, null, null);
         int annee = LocalDate.now().getYear();
         assertEquals(EtapeMission.EMISE, mission.getStatut());
         assertEquals(Mission.formaterNumero(94, annee), mission.getNumeroOm());   // suite de la numérotation papier
@@ -127,7 +128,6 @@ class MissionWorkflowServiceTest {
     @Test
     void leRhCheckerValideALEtapeDrh() {
         assertTrue(MissionWorkflowService.peutDecider(mission, drh, drhAuth));
-        assertTrue(MissionWorkflowService.peutRenvoyer(mission, drh, drhAuth));
     }
 
     @Test
@@ -135,7 +135,7 @@ class MissionWorkflowServiceTest {
         assertFalse(MissionWorkflowService.peutDecider(mission, drh, rhMakerAuth));
         assertFalse(MissionWorkflowService.peutDecider(mission, drh, collaborateurAuth));
         assertFalse(MissionWorkflowService.peutDecider(mission, controleur, controleurAuth));
-        assertThrows(AccessDeniedException.class, () -> service.approuver("MS00000007", null, controleur, controleurAuth, null, null));
+        assertThrows(AccessDeniedException.class, () -> service.approuver("MS00000007", null, controleur, controleurAuth, null, null, null));
         assertEquals(EtapeMission.VALIDATION_DRH, mission.getStatut());
     }
 
@@ -143,7 +143,7 @@ class MissionWorkflowServiceTest {
     void leDrhNeValidePasUneMissionQuIlASaisieNiLaSienne() {
         mission.setSaisiPar(drh);
         assertFalse(MissionWorkflowService.peutDecider(mission, drh, drhAuth));
-        assertThrows(AccessDeniedException.class, () -> service.approuver("MS00000007", null, drh, drhAuth, null, null));
+        assertThrows(AccessDeniedException.class, () -> service.approuver("MS00000007", null, drh, drhAuth, null, null, null));
 
         mission.setSaisiPar(gestionnaireRh);
         mission.setMissionnaire(drh);
@@ -155,7 +155,6 @@ class MissionWorkflowServiceTest {
         mission.setStatut(EtapeMission.VALIDATION_CG);
         assertTrue(MissionWorkflowService.peutDecider(mission, controleur, controleurAuth));
         assertFalse(MissionWorkflowService.peutDecider(mission, drh, drhAuth));
-        assertFalse(MissionWorkflowService.peutRenvoyer(mission, controleur, controleurAuth));
 
         mission.setStatut(EtapeMission.VALIDATION_SG);
         assertTrue(MissionWorkflowService.peutDecider(mission, sg, sgAuth));
@@ -180,11 +179,11 @@ class MissionWorkflowServiceTest {
         assertFalse(MissionWorkflowService.peutDecider(mission, autreSg, sgAuth));
 
         AccessDeniedException e = assertThrows(AccessDeniedException.class,
-                () -> service.approuver("MS00000007", null, autreSg, sgAuth, null, null));
+                () -> service.approuver("MS00000007", null, autreSg, sgAuth, null, null, null));
         assertTrue(e.getMessage().contains("D.G."));
 
         when(compteurRepo.verrouiller(anyInt())).thenReturn(Optional.of(new CompteurOrdreMission(LocalDate.now().getYear(), 93)));
-        service.approuver("MS00000007", null, dg, dgAuth, null, null);
+        service.approuver("MS00000007", null, dg, dgAuth, null, null, null);
         assertEquals(EtapeMission.EMISE, mission.getStatut());
         assertSame(dg, mission.getSignataire());
     }
@@ -217,7 +216,7 @@ class MissionWorkflowServiceTest {
     void leControleurNApprouvePasSansImputation() {
         mission.setStatut(EtapeMission.VALIDATION_CG);
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> service.approuver("MS00000007", null, controleur, controleurAuth, null, null));
+                () -> service.approuver("MS00000007", null, controleur, controleurAuth, null, null, null));
         assertTrue(e.getMessage().contains("imputation"));
         assertEquals(EtapeMission.VALIDATION_CG, mission.getStatut());
     }
@@ -226,7 +225,7 @@ class MissionWorkflowServiceTest {
     void lImputationSaisieParLeRhSuffitAuControleur() {
         mission.setStatut(EtapeMission.VALIDATION_CG);
         mission.setCentreBudgetaire(centre);
-        service.approuver("MS00000007", null, controleur, controleurAuth, null, null);
+        service.approuver("MS00000007", null, controleur, controleurAuth, null, null, null);
         assertEquals(EtapeMission.VALIDATION_SG, mission.getStatut());
     }
 
@@ -234,10 +233,10 @@ class MissionWorkflowServiceTest {
 
     @Test
     void refusAvecMotifObligatoire() {
-        assertThrows(IllegalArgumentException.class, () -> service.refuser("MS00000007", null, drh, drhAuth, "  "));
+        assertThrows(IllegalArgumentException.class, () -> service.refuser("MS00000007", null, drh, drhAuth, "  ", null));
         assertEquals(EtapeMission.VALIDATION_DRH, mission.getStatut());
 
-        service.refuser("MS00000007", null, drh, drhAuth, "Mission non prioritaire");
+        service.refuser("MS00000007", null, drh, drhAuth, "Mission non prioritaire", null);
         assertEquals(EtapeMission.REFUSEE, mission.getStatut());
         verify(notificationService).decision(eq(mission), argThat(v -> v.getDecision() == Decision.REFUS
                 && "Mission non prioritaire".equals(v.getCommentaire())));
@@ -246,9 +245,9 @@ class MissionWorkflowServiceTest {
     @Test
     void leDrhRenvoieAuRhMakerQuiRetrouveSonBrouillon() {
         mission.setDateSoumission(java.time.LocalDateTime.now());
-        assertThrows(IllegalArgumentException.class, () -> service.renvoyer("MS00000007", null, drh, drhAuth, null));
+        assertThrows(IllegalArgumentException.class, () -> service.renvoyer("MS00000007", null, drh, drhAuth, null, null));
 
-        service.renvoyer("MS00000007", null, drh, drhAuth, "Corriger la date de retour");
+        service.renvoyer("MS00000007", null, drh, drhAuth, "Corriger la date de retour", null);
         assertEquals(EtapeMission.BROUILLON, mission.getStatut());
         assertNull(mission.getDateSoumission());
         assertTrue(MissionService.peutModifier(mission, gestionnaireRh, rhMakerAuth));
@@ -258,15 +257,15 @@ class MissionWorkflowServiceTest {
     @Test
     void seulLeDrhRenvoie() {
         mission.setStatut(EtapeMission.VALIDATION_CG);
-        assertThrows(IllegalArgumentException.class, () -> service.renvoyer("MS00000007", null, controleur, controleurAuth, "À revoir"));
+        assertThrows(IllegalArgumentException.class, () -> service.renvoyer("MS00000007", null, controleur, controleurAuth, "À revoir", null));
     }
 
     @Test
     void uneMissionHorsValidationNeSeDecidePas() {
         mission.setStatut(EtapeMission.BROUILLON);
-        assertThrows(IllegalArgumentException.class, () -> service.approuver("MS00000007", null, drh, drhAuth, null, null));
+        assertThrows(IllegalArgumentException.class, () -> service.approuver("MS00000007", null, drh, drhAuth, null, null, null));
         mission.setStatut(EtapeMission.EMISE);
-        assertThrows(IllegalArgumentException.class, () -> service.refuser("MS00000007", null, sg, sgAuth, "non"));
+        assertThrows(IllegalArgumentException.class, () -> service.refuser("MS00000007", null, sg, sgAuth, "non", null));
     }
 
     // ── Décisions simultanées ────────────────────────────────────────────────
@@ -276,9 +275,9 @@ class MissionWorkflowServiceTest {
         EtapeMission vue = EtapeMission.VALIDATION_DRH;
         when(verrouMission.verrouiller("MS00000007", vue)).thenThrow(new IllegalArgumentException("déjà traitée"));
 
-        assertThrows(IllegalArgumentException.class, () -> service.approuver("MS00000007", vue, drh, drhAuth, null, null));
-        assertThrows(IllegalArgumentException.class, () -> service.refuser("MS00000007", vue, drh, drhAuth, "Non"));
-        assertThrows(IllegalArgumentException.class, () -> service.renvoyer("MS00000007", vue, drh, drhAuth, "À revoir"));
+        assertThrows(IllegalArgumentException.class, () -> service.approuver("MS00000007", vue, drh, drhAuth, null, null, null));
+        assertThrows(IllegalArgumentException.class, () -> service.refuser("MS00000007", vue, drh, drhAuth, "Non", null));
+        assertThrows(IllegalArgumentException.class, () -> service.renvoyer("MS00000007", vue, drh, drhAuth, "À revoir", null));
 
         verify(verrouMission, times(3)).verrouiller("MS00000007", vue);
         assertEquals(EtapeMission.VALIDATION_DRH, mission.getStatut());
@@ -309,5 +308,63 @@ class MissionWorkflowServiceTest {
     private static Authentication auth(String... roles) {
         return new UsernamePasswordAuthenticationToken("u", "p",
                 Arrays.stream(roles).map(SimpleGrantedAuthority::new).toList());
+    }
+
+    // ── Intérim ──────────────────────────────────────────────────────────────
+
+    private static Utilisateur avecRoles(int id, String... roles) {
+        Utilisateur u = utilisateur(id);
+        u.setRoles(java.util.Arrays.stream(roles).map(r -> {
+            var role = new afg.achat.afgApprovAchat.model.utilisateur.Role();
+            role.setRole(r);
+            return role;
+        }).collect(java.util.stream.Collectors.toSet()));
+        return u;
+    }
+
+    @Test
+    void lInterimaireDuDrhApprouveMaisPasLeControleEnsuite() {
+        Utilisateur titulaire = avecRoles(10, "RH", "CHECKER");
+        Utilisateur remplacant = utilisateur(11);
+        when(interimService.titulairesRemplacesPar(remplacant)).thenReturn(List.of(titulaire, avecRoles(12, "CONTROLEUR")));
+
+        assertTrue(service.consulteParInterim(mission, remplacant, collaborateurAuth));
+        assertTrue(service.etapesATraiter(remplacant, collaborateurAuth).containsAll(
+                List.of(EtapeMission.VALIDATION_DRH, EtapeMission.VALIDATION_CG, EtapeMission.REGULARISATION_DRH)));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.approuver("MS00000007", null, remplacant, collaborateurAuth, null, null, null));
+        service.approuver("MS00000007", null, remplacant, collaborateurAuth, null, null, 10);
+
+        ArgumentCaptor<ValidationMission> v = ArgumentCaptor.forClass(ValidationMission.class);
+        verify(validationRepo).save(v.capture());
+        assertSame(titulaire, v.getValue().getTitulaire());
+
+        // Étape suivante, au nom d'une autre personne : refusée
+        when(validationRepo.historique("MS00000007")).thenReturn(List.of(v.getValue()));
+        assertEquals(EtapeMission.VALIDATION_CG, mission.getStatut());
+        assertThrows(AccessDeniedException.class,
+                () -> service.approuver("MS00000007", null, remplacant, collaborateurAuth, null, 51, 12));
+    }
+
+    @Test
+    void lePaiementEtLaSaisieNeSeTransmettentPas() {
+        Utilisateur remplacant = utilisateur(11);
+        when(interimService.titulairesRemplacesPar(remplacant)).thenReturn(List.of(avecRoles(10, "RH", "MAKER"), avecRoles(12, "FINANCE", "MAKER")));
+        assertTrue(service.etapesATraiter(remplacant, collaborateurAuth).isEmpty());
+        mission.setStatut(EtapeMission.EMISE);
+        assertFalse(service.droits(mission, remplacant, collaborateurAuth).autorise());
+        assertFalse(service.consulteParInterim(mission, remplacant, collaborateurAuth));
+    }
+
+    @Test
+    void leDecompteResteValidableParLInterimaireQuiAValideLaMission() {
+        Utilisateur titulaire = avecRoles(10, "RH", "CHECKER");
+        Utilisateur remplacant = utilisateur(11);
+        when(interimService.titulairesRemplacesPar(remplacant)).thenReturn(List.of(titulaire));
+        when(validationRepo.historique("MS00000007")).thenReturn(List.of(
+                new ValidationMission(mission, EtapeMission.VALIDATION_DRH, Decision.APPROBATION, remplacant, titulaire, null)));
+        mission.setStatut(EtapeMission.REGULARISATION_DRH);
+        mission.setRegularisePar(gestionnaireRh);
+        assertTrue(service.droits(mission, remplacant, collaborateurAuth).autorise());
     }
 }

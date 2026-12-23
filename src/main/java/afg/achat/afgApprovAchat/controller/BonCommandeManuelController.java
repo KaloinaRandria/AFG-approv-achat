@@ -44,7 +44,8 @@ import java.util.stream.Collectors;
 public class BonCommandeManuelController {
 
     private static final String ROLES_CREATION = "hasAnyRole('ADMIN','MOYENS_GENERAUX')";
-    private static final String ROLES_VALIDATION = "hasAnyRole('ADMIN','SG') or (hasRole('MOYENS_GENERAUX') and hasRole('CHECKER'))";
+    private static final String ROLES_VALIDATION = "hasAnyRole('ADMIN','SG') or (hasRole('MOYENS_GENERAUX') and hasRole('CHECKER'))"
+            + " or @accesInterim.bonsCommande(authentication)";
 
     private final BonCommandeManuelService bonCommandeManuelService;
     private final BonCommandeService bonCommandeService;
@@ -218,10 +219,11 @@ public class BonCommandeManuelController {
 
     @PreAuthorize(ROLES_VALIDATION)
     @PostMapping("/{id}/valider")
-    public String valider(@PathVariable String id, RedirectAttributes redirectAttributes) {
+    public String valider(@PathVariable String id, @RequestParam(required = false) Integer titulaireId,
+                          RedirectAttributes redirectAttributes) {
         try {
             redirectAttributes.addFlashAttribute("ok",
-                    bonCommandeManuelService.valider(id, utilisateurCourant(), auth()));
+                    bonCommandeManuelService.valider(id, utilisateurCourant(), auth(), titulaireId));
         } catch (WorkflowException e) {
             redirectAttributes.addFlashAttribute("ko", e.getMessage());
         }
@@ -232,9 +234,10 @@ public class BonCommandeManuelController {
     @PostMapping("/{id}/rejeter")
     public String rejeter(@PathVariable String id,
                           @RequestParam(required = false) String motif,
+                          @RequestParam(required = false) Integer titulaireId,
                           RedirectAttributes redirectAttributes) {
         try {
-            bonCommandeManuelService.rejeter(id, utilisateurCourant(), auth(), motif);
+            bonCommandeManuelService.rejeter(id, utilisateurCourant(), auth(), motif, titulaireId);
             redirectAttributes.addFlashAttribute("ok", "Bon de commande rejeté : il revient en brouillon chez son créateur.");
         } catch (WorkflowException e) {
             redirectAttributes.addFlashAttribute("ko", e.getMessage());

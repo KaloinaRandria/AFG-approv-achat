@@ -49,8 +49,14 @@ public final class FriseCircuit {
      * @param icone   icône Font Awesome de l'étape
      * @param acteur  auteur de la décision de l'étape (faite, refusée ou annulée), sinon {@code null}
      * @param date    date de cette décision, sinon {@code null}
+     * @param titulaire personne remplacée par l'acteur (intérim), sinon {@code null}
      */
-    public record Etape(String libelle, String qui, String icone, Etat etat, Utilisateur acteur, LocalDateTime date) {
+    public record Etape(String libelle, String qui, String icone, Etat etat, Utilisateur acteur, LocalDateTime date,
+                        Utilisateur titulaire) {
+
+        public Etape(String libelle, String qui, String icone, Etat etat, Utilisateur acteur, LocalDateTime date) {
+            this(libelle, qui, icone, etat, acteur, date, null);
+        }
 
         public static Etape faite(String libelle, String icone, Utilisateur acteur, LocalDateTime date) {
             return new Etape(libelle, null, icone, Etat.FAIT, acteur, date);

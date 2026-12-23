@@ -61,6 +61,10 @@
         <div th:if="${alerte != null}" class="alert alert-warning">
             <i class="fas fa-exclamation-triangle me-2"></i><span th:text="${alerte}"></span>
         </div>
+        <div th:if="${dejaDecide}" class="alert alert-info">
+            <i class="fas fa-user-shield me-2"></i>
+            <span th:text="${T(afg.achat.afgApprovAchat.service.interim.DroitDecision).MESSAGE_DEJA_DECIDE}"></span>
+        </div>
         <div th:if="${bloqueParQuatreYeux}" class="alert alert-info">
             <i class="fas fa-user-shield me-2"></i>
             Vous avez saisi cette mission ou en êtes le missionnaire : une autre personne doit la valider.
@@ -92,6 +96,7 @@
                 <form id="formDecision" method="post" th:action="@{/mission/{id}/approuver(id=${m.id})}"
                       data-chargement="Enregistrement…">
                     <input type="hidden" name="etapeVue" th:value="${m.statut.name()}">
+                    <th:block th:replace="~{fragment/interim :: titulaireChoisi(${titulaires})}"></th:block>
                     <div class="mb-3" th:if="${centres != null}">
                         <label for="idCentreBudgetaire" class="form-label required-field">Imputation budgétaire</label>
                         <select id="idCentreBudgetaire" name="idCentreBudgetaire" class="select2 form-select">
@@ -245,6 +250,7 @@
                 </p>
                 <form method="post" th:action="@{/mission/{id}/decompte/valider(id=${m.id})}" data-chargement="Enregistrement…">
                     <input type="hidden" name="etapeVue" th:value="${m.statut.name()}">
+                    <th:block th:replace="~{fragment/interim :: titulaireChoisi(${titulaires})}"></th:block>
                     <div class="mb-3">
                         <label for="commentaireDrh" class="form-label">Commentaire</label>
                         <textarea id="commentaireDrh" name="commentaire" class="form-control" rows="2"
@@ -458,7 +464,8 @@
                                 </span>
                                 <span class="ms-timeline-date" th:text="${#temporals.format(v.dateDecision, 'dd/MM/yyyy HH:mm')}"></span>
                             </div>
-                            <div class="ms-timeline-acteur" th:text="${v.acteur.nom + ' ' + (v.acteur.prenom != null ? v.acteur.prenom : '')}"></div>
+                            <div class="ms-timeline-acteur" th:text="${v.acteur.nom + ' ' + (v.acteur.prenom != null ? v.acteur.prenom : '')
+                                                                     + (v.titulaire != null ? ', par intérim de ' + v.titulaire.nom + ' ' + (v.titulaire.prenom != null ? v.titulaire.prenom : '') : '')}"></div>
                             <div th:if="${v.commentaire != null}" class="ms-timeline-commentaire texte-pre-line" th:text="${v.commentaire}"></div>
                         </li>
                     </ol>

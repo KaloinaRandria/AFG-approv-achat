@@ -44,6 +44,7 @@ public class DemandeFilleService {
     @Transactional
     public void refuserLigne(DemandeFille ligne,
                              Utilisateur validateur,
+                             Utilisateur titulaire,
                              String commentaire) {
 
         ligne.setStatut(StatutDemande.REFUSE);
@@ -61,6 +62,7 @@ public class DemandeFilleService {
         ValidationDemande historique = new ValidationDemande();
         historique.setDemandeMere(demande);
         historique.setValidateur(validateur);
+        historique.setTitulaire(titulaire);
 
         historique.setEtape(etapeCourante); // étape réelle
         historique.setDecision(ValidationDemande.DecisionValidation.APPROUVE); // décision

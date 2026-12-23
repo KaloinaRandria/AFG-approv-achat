@@ -5,6 +5,7 @@ import afg.achat.afgApprovAchat.email.Mail;
 import afg.achat.afgApprovAchat.model.CentreBudgetaire;
 import afg.achat.afgApprovAchat.model.demande.DemandeFille;
 import afg.achat.afgApprovAchat.model.demande.DemandeMere;
+import afg.achat.afgApprovAchat.model.demande.ValidationDemande;
 import afg.achat.afgApprovAchat.model.util.CommentaireFinance;
 import afg.achat.afgApprovAchat.model.util.EtapeWorkflow;
 import afg.achat.afgApprovAchat.model.util.ModeTraitement;
@@ -14,6 +15,8 @@ import afg.achat.afgApprovAchat.service.CentreBudgetaireService;
 import afg.achat.afgApprovAchat.service.demande.DemandeFilleService;
 import afg.achat.afgApprovAchat.service.demande.DemandeMereService;
 import afg.achat.afgApprovAchat.service.demande.ValidationDemandeService;
+import afg.achat.afgApprovAchat.service.interim.DroitDecision;
+import afg.achat.afgApprovAchat.service.interim.InterimService;
 import afg.achat.afgApprovAchat.service.securite.Habilitations;
 import afg.achat.afgApprovAchat.service.util.CommentaireFinanceService;
 import afg.achat.afgApprovAchat.service.util.ModeTraitementService;
@@ -32,6 +35,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * Règles du workflow de validation des demandes : droits, transitions,
@@ -57,6 +61,7 @@ public class WorkflowService {
     private final EmailSenderService ess;
     private final afg.achat.afgApprovAchat.service.util.CoursOfficielService coursOfficielService;
     private final afg.achat.afgApprovAchat.service.demande.DeviseDemandeService deviseDemandeService;
+    private final InterimService interimService;
 
     // ── Rôles ────────────────────────────────────────────────────────────────
 
@@ -86,34 +91,114 @@ public class WorkflowService {
 
     // ── Droits ───────────────────────────────────────────────────────────────
 
+    /**
+     * Droits propres d'abord ; à défaut, droits des titulaires que l'utilisateur remplace aujourd'hui
+     * ({@code docs/plan-interim.md}). Ils sont recalculés à chaque appel : un intérim terminé ou révoqué
+     * ne donne plus rien, sans attendre la reconnexion.
+     */
     public DroitsDecision calculerDroits(DemandeMere demande, Utilisateur current, Authentication auth) {
-        Integer demandeurId = demande.getDemandeur() != null ? demande.getDemandeur().getId() : null;
-        int statut = demande.getStatut();
-
         // Quatre yeux à toutes les étapes : le demandeur ne décide jamais de sa propre demande
         // (sauf l'administrateur aux étapes par rôle, comme partout dans l'application)
-        boolean estDemandeur = Habilitations.estAuteur(current, demande.getDemandeur());
         boolean quatreYeux = Habilitations.respecteQuatreYeux(auth, current, demande.getDemandeur());
+        DroitsDecision propres = droits(demande, current, role -> quatreYeux && Habilitations.aRole(auth, role),
+                List.of());
+        if (propres.auMoinsUn()) {
+            return !hasRole(auth, "ROLE_ADMIN") && DroitDecision.tientUneAutreEtape(current, true, autresEtapes(demande)) ? bloques(propres) : propres;
+        }
 
-        boolean estNPlus1 = demandeurId != null && !estDemandeur
-                && utilisateurService.getIdsUtilisateurVisible(current.getId()).contains(demandeurId);
-        boolean estValidateurAssigne = demandeurId != null && !estDemandeur
-                && utilisateurService.getIdsUtilisateursAValider(current.getId()).contains(demandeurId);
+        DroitsDecision parInterim = droitsParInterim(demande, current, auth);
+        if (!parInterim.auMoinsUn()) return propres;
+        return DroitDecision.tientUneAutreEtape(current, false, autresEtapes(demande)) ? bloques(propres) : parInterim;
+    }
 
+    /** Droits d'une personne à l'étape actuelle, selon ses rôles et sa place auprès du demandeur. */
+    private DroitsDecision droits(DemandeMere demande, Utilisateur personne, Predicate<String> aLeRole,
+                                  List<Utilisateur> titulaires) {
+        Integer demandeurId = demande.getDemandeur() != null ? demande.getDemandeur().getId() : null;
+        boolean autre = demandeurId != null && !Habilitations.estAuteur(personne, demande.getDemandeur());
+        // Le demandeur remplace son propre N+1 : le supérieur de celui-ci valide à sa place, en son nom
+        boolean estNPlus1 = autre && (utilisateurService.getIdsUtilisateurVisible(personne.getId()).contains(demandeurId)
+                || titulaires.isEmpty() && interimService.demandeursASuppleer(personne).contains(demandeurId));
+        boolean estValidateurAssigne = autre
+                && utilisateurService.getIdsUtilisateursAValider(personne.getId()).contains(demandeurId);
+
+        int statut = demande.getStatut();
         return new DroitsDecision(
                 estNPlus1,
                 estValidateurAssigne,
                 statut == StatutDemande.CREE && (estNPlus1 || estValidateurAssigne),
-                quatreYeux && peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N1),
-                quatreYeux && peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N2),
-                quatreYeux && peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N3),
-                quatreYeux && peutDeciderAvecRole(auth, statut, EtapeWorkflow.VALIDATION_N4),
-                quatreYeux && peutDeciderAvecRole(auth, statut, EtapeWorkflow.DECISION_CODEP)
+                decide(statut, EtapeWorkflow.VALIDATION_N1, aLeRole),
+                decide(statut, EtapeWorkflow.VALIDATION_N2, aLeRole),
+                decide(statut, EtapeWorkflow.VALIDATION_N3, aLeRole),
+                decide(statut, EtapeWorkflow.VALIDATION_N4, aLeRole),
+                decide(statut, EtapeWorkflow.DECISION_CODEP, aLeRole),
+                titulaires, false
         );
     }
 
-    private static boolean peutDeciderAvecRole(Authentication auth, int statut, EtapeWorkflow etape) {
-        return statut == etape.getStatut() && Habilitations.aRole(auth, etape.getRoleValidateur());
+    private static boolean decide(int statut, EtapeWorkflow etape, Predicate<String> aLeRole) {
+        return statut == etape.getStatut() && aLeRole.test(etape.getRoleValidateur());
+    }
+
+    /**
+     * Droits des titulaires remplacés. Un rôle composé doit être porté en entier par le titulaire : on
+     * ne combine jamais ses rôles avec ceux de l'intérimaire. L'audit ne décide jamais.
+     */
+    private DroitsDecision droitsParInterim(DemandeMere demande, Utilisateur current, Authentication auth) {
+        DroitsDecision retenus = null;
+        List<Utilisateur> titulaires = new java.util.ArrayList<>();
+        for (Utilisateur t : Habilitations.estAudit(auth) ? List.<Utilisateur>of()
+                : interimService.titulairesRemplacesPar(current)) {
+            if (!Habilitations.respecteQuatreYeuxParInterim(current, t, demande.getDemandeur())) continue;
+            DroitsDecision d = droits(demande, t, role -> Habilitations.compteARole(t, role), List.of(t));
+            if (!d.auMoinsUn()) continue;
+            titulaires.add(t);
+            // Une demande n'a qu'une étape en cours : tous les titulaires retenus ont le même droit
+            if (retenus == null || d.estNPlus1()) retenus = d;
+        }
+        if (retenus == null) return droitsVides();
+        return new DroitsDecision(retenus.estNPlus1(), retenus.estValidateurAssigne(), retenus.n1(), retenus.mg(),
+                retenus.controleur(), retenus.dfc(), retenus.sg(), retenus.codep(), List.copyOf(titulaires), false);
+    }
+
+    private static DroitsDecision droitsVides() {
+        return new DroitsDecision(false, false, false, false, false, false, false, false, List.of(), false);
+    }
+
+    /** Mêmes liens avec le demandeur, mais aucune décision possible : une autre étape est déjà la sienne. */
+    private static DroitsDecision bloques(DroitsDecision d) {
+        return new DroitsDecision(d.estNPlus1(), d.estValidateurAssigne(), false, false, false, false, false, false,
+                List.of(), true);
+    }
+
+    /**
+     * Décisions des étapes franchies de cette demande ; le CODEP, enregistré par les M.G., n'est pas compté.
+     *
+     * <p>La décision d'une étape est sa dernière ligne d'approbation : les lignes précédentes, et toutes
+     * celles de l'étape en cours, ne tracent que des modifications.</p>
+     */
+    private List<DroitDecision.DecisionPassee> autresEtapes(DemandeMere demande) {
+        if (demande.getStatut() == StatutDemande.DECISION_CODEP) return List.of();
+        Map<Integer, ValidationDemande> decisions = new HashMap<>();
+        for (ValidationDemande v : validationDemandeService.getHistorique(demande)) {
+            if (v.getEtape() != null && v.getEtape() != demande.getStatut() && v.getEtape() != StatutDemande.DECISION_CODEP
+                    && v.getDecision() == ValidationDemande.DecisionValidation.APPROUVE) {
+                decisions.put(v.getEtape(), v);
+            }
+        }
+        return decisions.values().stream()
+                .map(v -> new DroitDecision.DecisionPassee(v.getValidateur(), v.getTitulaire())).toList();
+    }
+
+    /**
+     * Personne à inscrire comme remplacée ; {@code null} si l'utilisateur décide en son nom. L'intérimaire
+     * doit l'avoir indiquée : il ne décide jamais pour quelqu'un sans l'avoir vu à l'écran.
+     */
+    private static Utilisateur titulaireChoisi(DroitsDecision droits, Integer titulaireId) {
+        if (!droits.parInterim()) return null;
+        return droits.titulaires().stream().filter(t -> titulaireId != null && t.getId() == titulaireId).findFirst()
+                .orElseThrow(() -> new WorkflowException("Vous décidez par intérim : indiquez au nom de qui, "
+                        + "après avoir rechargé la fiche."));
     }
 
     /** Droit de consulter une demande (fiche et pièces jointes). */
@@ -161,7 +246,16 @@ public class WorkflowService {
         Integer demandeurId = demande.getDemandeur() != null ? demande.getDemandeur().getId() : null;
         if (demandeurId == null) return false;
         return utilisateurService.getIdsUtilisateurVisible(current.getId()).contains(demandeurId)
-                || utilisateurService.getIdsUtilisateursAValider(current.getId()).contains(demandeurId);
+                || utilisateurService.getIdsUtilisateursAValider(current.getId()).contains(demandeurId)
+                || interimService.demandeursASuppleer(current).contains(demandeurId)
+                || droitsParInterim(demande, current, auth).auMoinsUn()
+                || aDecideParInterim(demande, current);
+    }
+
+    /** L'intérimaire garde la lecture des demandes qu'il a décidées, même après la fin de l'intérim. */
+    private boolean aDecideParInterim(DemandeMere demande, Utilisateur current) {
+        return validationDemandeService.getHistorique(demande).stream()
+                .anyMatch(v -> v.getTitulaire() != null && Habilitations.estLaMemePersonne(v.getValidateur(), current));
     }
 
     // ── Décisions simultanées ────────────────────────────────────────────────
@@ -184,7 +278,7 @@ public class WorkflowService {
     @Transactional
     public void rejeter(DemandeMere demande, Utilisateur current, Authentication auth, DecisionDemande cmd) {
         verrouiller(demande, cmd.etapeVue());
-        exigerDroitDeDecision(demande, current, auth);
+        Utilisateur titulaire = titulaireChoisi(exigerDroitDeDecision(demande, current, auth), cmd.titulaireId());
 
         String cmt = cmd.commentaireNettoye();
         if (cmt.isBlank()) {
@@ -194,7 +288,7 @@ public class WorkflowService {
 
         int etape = demande.getStatut();
         pieceJointeService.enregistrerPourDemande(cmd.piecesJointes(), demande, "PJ_REFUS");
-        validationDemandeService.logRefus(demande, current, cmt, etape);
+        validationDemandeService.logRefus(demande, current, titulaire, cmt, etape);
         demandeMereService.appliquerDecisionGlobale(demande, StatutDemande.REFUSE);
 
         apresCommit(() -> envoyerMailRefus(demande, current, cmt, etape));
@@ -207,14 +301,15 @@ public class WorkflowService {
     public String approuver(DemandeMere demande, Utilisateur current, Authentication auth, DecisionDemande cmd) {
         verrouiller(demande, cmd.etapeVue());
         DroitsDecision droits = exigerDroitDeDecision(demande, current, auth);
+        Utilisateur titulaire = titulaireChoisi(droits, cmd.titulaireId());
         pieceJointeService.verifierFormats(cmd.piecesJointes());
 
         EtapeWorkflow etape = EtapeWorkflow.fromStatut(demande.getStatut());
 
-        if (droits.n1() || droits.codep() || droits.mg() || droits.controleur() || droits.dfc() || droits.sg()) {
+        if (droits.auMoinsUn()) {
             // ── 1. Contrôles propres à l'étape (avant toute écriture) ──
             Runnable completerDemande = switch (etape) {
-                case VALIDATION_N1 -> preparerValidationMG(demande, current, cmd);
+                case VALIDATION_N1 -> preparerValidationMG(demande, current, titulaire, cmd);
                 case VALIDATION_N2 -> preparerValidationControleur(demande, current, cmd);
                 default -> () -> { };
             };
@@ -223,12 +318,12 @@ public class WorkflowService {
             List<String> pj = (etape == EtapeWorkflow.DECISION_CODEP)
                     ? pieceJointeService.enregistrerPourCodep(cmd.piecesJointes(), demande, etape.getPrefixePieceJointe())
                     : pieceJointeService.enregistrerPourDemande(cmd.piecesJointes(), demande, etape.getPrefixePieceJointe());
-            validationDemandeService.journaliserPiecesJointes(demande, current, etape.getStatut(), pj,
+            validationDemandeService.journaliserPiecesJointes(demande, current, titulaire, etape.getStatut(), pj,
                     etape == EtapeWorkflow.DECISION_CODEP ? "CODEP" : "");
 
             completerDemande.run();
             EtapeWorkflow suivante = etape.suivante(demande.getTypeDemandeEffectif());
-            passerALEtapeSuivante(demande, current, cmd.commentaireNettoye(), etape, suivante);
+            passerALEtapeSuivante(demande, current, titulaire, cmd.commentaireNettoye(), etape, suivante);
             return messageApprobation(etape, suivante);
         }
 
@@ -247,7 +342,7 @@ public class WorkflowService {
             if (suivante == EtapeWorkflow.VALIDE) {
                 demandeMereService.preparerTransmissionFinance(demande);
             }
-            validationDemandeService.logValidation(demande, current, cmd.commentaireNettoye(), etape.getStatut());
+            validationDemandeService.logValidation(demande, current, null, cmd.commentaireNettoye(), etape.getStatut());
             return "Statut mis à jour (ADMIN).";
         }
 
@@ -258,7 +353,8 @@ public class WorkflowService {
      * Contrôles MG (prix, cours de la devise, OPEX/CAPEX, priorité, mode de traitement).
      * Renvoie les modifications à appliquer une fois tous les contrôles passés.
      */
-    private Runnable preparerValidationMG(DemandeMere demande, Utilisateur current, DecisionDemande cmd) {
+    private Runnable preparerValidationMG(DemandeMere demande, Utilisateur current, Utilisateur titulaire,
+                                          DecisionDemande cmd) {
         verifierPrixLignes(demande, "Impossible de valider");
         coursOfficielService.exiger(demande);
         DemandeMere.NatureDemande nature = parseNature(cmd.natureDemande());
@@ -271,9 +367,9 @@ public class WorkflowService {
 
         return () -> {
             demande.setNatureDemande(nature);
-            appliquerPriorite(demande, current, priorite);
+            appliquerPriorite(demande, current, titulaire, priorite);
             demande.setModeTraitement(mode);
-            validationDemandeService.journaliser(demande, current, demande.getStatut(),
+            validationDemandeService.journaliser(demande, current, titulaire, demande.getStatut(),
                     "Ajout du mode de traitement : " + mode.getLibelle());
             deviseDemandeService.figerCours(demande);
             demandeMereService.recalculerTotal(demande);
@@ -311,24 +407,31 @@ public class WorkflowService {
         };
     }
 
-    private void passerALEtapeSuivante(DemandeMere demande, Utilisateur current, String cmt,
+    private void passerALEtapeSuivante(DemandeMere demande, Utilisateur current, Utilisateur titulaire, String cmt,
                                        EtapeWorkflow etape, EtapeWorkflow suivante) {
         demandeMereService.appliquerDecisionGlobale(demande, suivante.getStatut());
         if (suivante == EtapeWorkflow.VALIDE) {
             demandeMereService.preparerTransmissionFinance(demande);
         }
-        validationDemandeService.logValidation(demande, current, cmt, etape.getStatut());
+        validationDemandeService.logValidation(demande, current, titulaire, cmt, etape.getStatut());
 
         apresCommit(() -> {
             ess.envoyerMailDemandeur(demande, current, cmt, etape.getStatut(), suivante.getStatut());
             if (suivante == EtapeWorkflow.VALIDE) {
-                ess.envoyerMailValidateur(demande, current, etape.getStatut(), suivante.getStatut(), null);
+                ess.envoyerMailValidateur(demande, current, etape.getStatut(), suivante.getStatut(), null, null);
             } else {
-                for (Utilisateur u : utilisateurService.getUtilisateursByRole(suivante.getRoleValidateur())) {
-                    ess.envoyerMailValidateur(demande, current, etape.getStatut(), suivante.getStatut(), u);
-                }
+                prevenirValideurs(demande, current, etape.getStatut(), suivante);
             }
         });
+    }
+
+    /** Mail « à valider » à chaque valideur de l'étape suivante et aux personnes qui les remplacent. */
+    private void prevenirValideurs(DemandeMere demande, Utilisateur current, int etape, EtapeWorkflow suivante) {
+        for (InterimService.Destinataire d : DroitDecision.sansDejaDecide(interimService.avecInterimaires(
+                utilisateurService.getUtilisateursByRole(suivante.getRoleValidateur()), demande.getDemandeur()),
+                autresEtapes(demande))) {
+            ess.envoyerMailValidateur(demande, current, etape, suivante.getStatut(), d.personne(), d.titulaire());
+        }
     }
 
     private static String messageApprobation(EtapeWorkflow etape, EtapeWorkflow suivante) {
@@ -362,12 +465,14 @@ public class WorkflowService {
     @Transactional
     public void envoyerAuCodep(DemandeMere demande, Utilisateur current, Authentication auth,
                                String natureDemande, String prioriteParam, String modeTraitement,
-                               MultipartFile[] piecesJointes) {
+                               MultipartFile[] piecesJointes, Integer titulaireId) {
         // Réservé à une seule étape (M.G.) : le contrôle des droits suffit après la relecture
         verrouiller(demande, null);
-        if (!calculerDroits(demande, current, auth).mg()) {
+        DroitsDecision droits = calculerDroits(demande, current, auth);
+        if (!droits.mg()) {
             throw new WorkflowException("Vous ne pouvez pas envoyer cette demande au CODEP.");
         }
+        Utilisateur titulaire = titulaireChoisi(droits, titulaireId);
 
         // ── 1. Contrôles ──
         verifierPrixLignes(demande, "Impossible d'envoyer au CODEP");
@@ -385,21 +490,23 @@ public class WorkflowService {
         // ── 2. Écritures ──
         int etape = demande.getStatut();
         demande.setNatureDemande(nature);
-        appliquerPriorite(demande, current, priorite);
+        appliquerPriorite(demande, current, titulaire, priorite);
         if (mode != null) {
             demande.setModeTraitement(mode);
-            validationDemandeService.journaliser(demande, current, etape,
+            validationDemandeService.journaliser(demande, current, titulaire, etape,
                     "Ajout du mode de traitement : " + mode.getLibelle());
         }
         demande.setViaCodep(true);
 
         List<String> pj = pieceJointeService.enregistrerPourCodep(piecesJointes, demande, "PJ_CODEP");
-        validationDemandeService.journaliserPiecesJointes(demande, current, etape, pj, "");
+        validationDemandeService.journaliserPiecesJointes(demande, current, titulaire, etape, pj, "");
 
         deviseDemandeService.figerCours(demande);
         demandeMereService.recalculerTotal(demande);
         demandeMereService.appliquerDecisionGlobale(demande, StatutDemande.DECISION_CODEP);
-        validationDemandeService.logValidation(demande, current, "Envoi au CODEP", etape);
+        validationDemandeService.logValidation(demande, current, titulaire, "Envoi au CODEP", etape);
+
+        apresCommit(() -> prevenirValideurs(demande, current, etape, EtapeWorkflow.DECISION_CODEP));
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
@@ -419,6 +526,10 @@ public class WorkflowService {
             if (Habilitations.estAuteur(current, demande.getDemandeur())) {
                 throw new WorkflowException("Vous ne pouvez pas décider de votre propre demande : "
                         + "un autre valideur doit la traiter.");
+            }
+            if (droits.dejaDecide()) {
+                throw new WorkflowException("Vous avez déjà décidé d'une autre étape de cette demande : "
+                        + "avec un intérim, une autre personne doit décider de celle-ci.");
             }
             throw new WorkflowException("Cette demande ne peut pas être traitée par vous.");
         }
@@ -495,11 +606,12 @@ public class WorkflowService {
     }
 
     /** Change la priorité (sans sauvegarder) et l'historise si elle a changé. */
-    private void appliquerPriorite(DemandeMere demande, Utilisateur auteur, DemandeMere.PrioriteDemande nouvelle) {
+    private void appliquerPriorite(DemandeMere demande, Utilisateur auteur, Utilisateur titulaire,
+                                   DemandeMere.PrioriteDemande nouvelle) {
         if (nouvelle == null || nouvelle == demande.getPriorite()) return;
         String ancienne = demande.getPriorite() != null ? demande.getPriorite().name() : "N/A";
         demande.setPriorite(nouvelle);
-        validationDemandeService.journaliser(demande, auteur, demande.getStatut(),
+        validationDemandeService.journaliser(demande, auteur, titulaire, demande.getStatut(),
                 "Modification de priorité : " + ancienne + " → " + nouvelle.name());
     }
 

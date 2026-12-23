@@ -73,6 +73,8 @@
 
     <div class="signature">
         <div th:text="${m.signataire != null ? (m.signataire.prenom != null ? m.signataire.prenom + ' ' : '') + m.signataire.nom : ''}">Sophie DAGO</div>
+        <div th:if="${signatairePour != null}"
+             th:text="${'par intérim de ' + (signatairePour.prenom != null ? signatairePour.prenom + ' ' : '') + signatairePour.nom}"></div>
         <div class="valide" th:text="'Validé électroniquement le ' + ${#temporals.format(m.dateOrdre, 'dd/MM/yyyy')}">Validé électroniquement le 21/10/2026</div>
         <div th:text="${m.fonctionSignataire()}">Secrétaire Général</div>
     </div>

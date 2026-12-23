@@ -201,12 +201,13 @@ public class EmailSenderService {
         ));
     }
 
-    // Mail individuel au validateur suivant (pas de mail demandeur)
+    /** Mail au validateur suivant ; {@code titulaire} : personne qu'il remplace, {@code null} s'il est prévenu en son nom. */
     public void envoyerMailValidateur(DemandeMere demande,
                                       Utilisateur validateur,
                                       int etapeCourante,
                                       int prochaineEtape,
-                                      Utilisateur prochainValidateur) {
+                                      Utilisateur prochainValidateur,
+                                      Utilisateur titulaire) {
         if (prochainValidateur == null || prochainValidateur.getMail() == null) return;
 
         String dateDecision = LocalDateTime.now()
@@ -217,9 +218,12 @@ public class EmailSenderService {
         props.put("demandeur",      demande.getDemandeur());
         props.put("validateur",     validateur);
         props.put("destinataire",   prochainValidateur);
+        props.put("titulaire",      titulaire);
         props.put("dateDecision",   dateDecision);
         props.put("etape",          StatutDemande.getLibelle(etapeCourante));
         props.put("prochaineEtape", StatutDemande.getLibelle(prochaineEtape));
+        // Envoi au comité : les Moyens Généraux n'ont pas validé la demande, ils l'ont transmise
+        props.put("envoiCodep",     prochaineEtape == StatutDemande.DECISION_CODEP);
         props.put("lienValidation", baseUrl + "/demande/fiche/" + demande.getId());
 
         this.sendEmail(new Mail(

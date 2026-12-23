@@ -112,7 +112,8 @@ public final class FriseMission {
             // Mission du S.G. : l'étape S.G. est tenue par le D.G.
             String libelle = i == 3 && m.missionnaireEstSG() ? "Validation D.G." : ETAPES[i][0];
             frise.add(new Etape(libelle, ETAPES[i][1], ETAPES[i][2], etat,
-                    v != null ? v.getActeur() : null, v != null ? v.getDateDecision() : null));
+                    v != null ? v.getActeur() : null, v != null ? v.getDateDecision() : null,
+                    v != null ? v.getTitulaire() : null));
         }
         return frise;
     }

@@ -92,6 +92,12 @@ public class Inventaire {
     @OrderBy("date ASC, id ASC")
     private List<InventaireEvenement> evenements = new ArrayList<>();
 
+    /** Personne remplacée par le valideur (intérim) ; {@code null} s'il a validé en son nom, ou pas encore. */
+    public Utilisateur getValidePour() {
+        return evenements.stream().filter(e -> e.getAction() == InventaireEvenement.Action.VALIDATION)
+                .reduce((a, b) -> b).map(InventaireEvenement::getTitulaire).orElse(null);
+    }
+
     public boolean estEnCours() { return statut == Statut.EN_COURS; }
     public boolean estSoumis()  { return statut == Statut.SOUMIS; }
     /** En cours ou soumis : le stock n'est pas encore ajusté. */
