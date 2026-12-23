@@ -1,0 +1,716 @@
+@charset "UTF-8";
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Mode sombre (chargé en dernier par fragment/load_css).
+
+   Activé par l'attribut data-theme="sombre" sur <html>, posé avant l'affichage
+   par le script de fragment/load_css à partir du choix mémorisé (localStorage,
+   clé « afg.theme », commune à Procure, Process et afg-rh) ; le bouton lune /
+   soleil du menu latéral bascule ce choix.
+
+   Principe : les jetons --ui-* de theme.css sont redéfinis (gris graphite
+   légèrement teinté vers le bleu nuit de la charte) et les composants qui
+   écrivent leurs couleurs en dur (Bootstrap 5.1 / 5.3, Select2, SweetAlert2…)
+   sont ramenés sur ces jetons. Toutes les règles sont dans @media screen :
+   l'impression garde le thème clair.
+
+   Les documents (demande, bons de livraison, de sortie et de commande) passent
+   aussi en sombre à l'écran ; imprimés, ils gardent leur fond blanc.
+
+   Les sections 1 à 9 sont identiques dans les trois applications ; la
+   section 10 est propre à chacune.
+
+   1. Jetons
+   2. Page, textes et utilitaires
+   3. Cartes, listes, onglets, accordéons
+   4. Formulaires
+   5. Boutons, badges, alertes
+   6. Tableaux
+   7. Modales, menus, pagination, infobulles
+   8. Bibliothèques (Select2, SweetAlert2, jQuery Filer, intl-tel-input)
+   9. Documents
+   10. Propre à l'application
+   ════════════════════════════════════════════════════════════════════════════ */
+
+@media screen {
+
+/* ── 1. Jetons ───────────────────────────────────────────────────────────── */
+
+html[data-theme="sombre"] {
+    color-scheme: dark;
+
+    --ui-plane:     #0f1219;
+    --ui-surface:   #161a23;
+    --ui-surface-2: #1c212b;
+    --ui-champ:     #12151d;
+    --ui-line:      #2a303c;
+    --ui-line-2:    #222732;
+    --ui-input:     #343b49;
+    --ui-ink:       #e4e7ee;
+    --ui-ink-2:     #a9b0bf;
+    --ui-muted:     #7f8799;
+    --ui-brand:     #b4c0ff;   /* bleu nuit de la charte, éclairci pour se lire sur fond sombre */
+    --ui-brand-2:   #8394ff;
+    --ui-action:    #2a3fcf;   /* fond des boutons de la charte (#001051 se confond avec le fond) */
+    --ui-action-h:  #3349dc;
+    --ui-survol:    rgba(255, 255, 255, .04);
+    --ui-shadow:    none;
+    --ui-shadow-h:  0 12px 32px rgba(0, 0, 0, .5);
+    --ui-focus:     0 0 0 3px rgba(131, 148, 255, .3);
+
+    /* Tons sémantiques : fond teinté, texte éclairci */
+    --ui-ok-bg:      rgba(52, 168, 96, .15);   --ui-ok:      #7fd39f;  --ui-ok-line:      rgba(52, 168, 96, .32);
+    --ui-ko-bg:      rgba(229, 72, 77, .15);   --ui-ko:      #f4a3a8;  --ui-ko-line:      rgba(229, 72, 77, .34);
+    --ui-attente-bg: rgba(232, 166, 42, .15);  --ui-attente: #f1c56c;  --ui-attente-line: rgba(232, 166, 42, .32);
+    --ui-info-bg:    rgba(131, 148, 255, .15); --ui-info:    #b4c0ff;  --ui-info-line:    rgba(131, 148, 255, .32);
+    --ui-cyan-bg:    rgba(64, 176, 214, .15);  --ui-cyan:    #8fd3ea;  --ui-cyan-line:    rgba(64, 176, 214, .32);
+
+    /* Variables de Bootstrap (5.3 surtout ; 5.1 n'en lit que quelques-unes) */
+    --bs-body-bg: var(--ui-plane);
+    --bs-body-bg-rgb: 15, 18, 25;
+    --bs-body-color: var(--ui-ink);
+    --bs-body-color-rgb: 228, 231, 238;
+    --bs-emphasis-color: #fff;
+    --bs-emphasis-color-rgb: 255, 255, 255;
+    --bs-secondary-color: var(--ui-ink-2);
+    --bs-secondary-bg: var(--ui-surface-2);
+    --bs-tertiary-color: var(--ui-muted);
+    --bs-tertiary-bg: var(--ui-surface-2);
+    --bs-heading-color: inherit;
+    --bs-border-color: var(--ui-line);
+    --bs-border-color-translucent: rgba(226, 232, 245, .1);
+    --bs-link-color: #9aaaff;
+    --bs-link-color-rgb: 154, 170, 255;
+    --bs-link-hover-color: #c3ccff;
+    --bs-link-hover-color-rgb: 195, 204, 255;
+    --bs-code-color: #f08cbf;
+    --bs-highlight-bg: rgba(232, 166, 42, .3);
+    --bs-form-valid-color: var(--ui-ok);
+    --bs-form-valid-border-color: var(--ui-ok-line);
+    --bs-form-invalid-color: var(--ui-ko);
+    --bs-form-invalid-border-color: #c4434a;
+}
+
+
+/* ── 2. Page, textes et utilitaires ─────────────────────────────────────── */
+
+html[data-theme="sombre"] body { background-color: var(--ui-plane); color: var(--ui-ink); }
+html[data-theme="sombre"] .main-content { background: var(--ui-plane) !important; }
+
+html[data-theme="sombre"] h1, html[data-theme="sombre"] h2, html[data-theme="sombre"] h3,
+html[data-theme="sombre"] h4, html[data-theme="sombre"] h5, html[data-theme="sombre"] h6 { color: inherit; }
+
+/* Liens : spécificité minimale (:where) pour que toute couleur posée par une classe l'emporte */
+html[data-theme="sombre"] :where(a:not(.btn, .dropdown-item, .nav-link, .page-link, .list-group-item, .badge, #sidebar *)) { color: var(--bs-link-color); }
+html[data-theme="sombre"] :where(a:not(.btn, .dropdown-item, .nav-link, .page-link, .list-group-item, .badge, #sidebar *)):hover { color: var(--bs-link-hover-color); }
+
+html[data-theme="sombre"] .bg-white,
+html[data-theme="sombre"] .bg-body { background-color: var(--ui-surface) !important; }
+html[data-theme="sombre"] .bg-light,
+html[data-theme="sombre"] .bg-body-tertiary,
+html[data-theme="sombre"] .bg-body-secondary { background-color: var(--ui-surface-2) !important; }
+
+html[data-theme="sombre"] .text-dark,
+html[data-theme="sombre"] .text-black,
+html[data-theme="sombre"] .text-body,
+html[data-theme="sombre"] .text-body-emphasis { color: var(--ui-ink) !important; }
+html[data-theme="sombre"] .text-muted,
+html[data-theme="sombre"] .text-body-secondary,
+html[data-theme="sombre"] .text-black-50 { color: var(--ui-muted) !important; }
+html[data-theme="sombre"] .text-secondary { color: var(--ui-ink-2) !important; }
+
+/* Couleurs de texte Bootstrap éclaircies pour garder le contraste sur fond sombre */
+html[data-theme="sombre"] .text-primary { color: #8fb0ff !important; }
+html[data-theme="sombre"] .text-success { color: var(--ui-ok) !important; }
+html[data-theme="sombre"] .text-danger  { color: #f3868f !important; }
+html[data-theme="sombre"] .text-warning { color: var(--ui-attente) !important; }
+html[data-theme="sombre"] .text-info    { color: var(--ui-cyan) !important; }
+html[data-theme="sombre"] .text-primary-emphasis   { color: var(--ui-info) !important; }
+html[data-theme="sombre"] .text-success-emphasis   { color: var(--ui-ok) !important; }
+html[data-theme="sombre"] .text-danger-emphasis    { color: var(--ui-ko) !important; }
+html[data-theme="sombre"] .text-warning-emphasis   { color: var(--ui-attente) !important; }
+html[data-theme="sombre"] .text-info-emphasis      { color: var(--ui-cyan) !important; }
+html[data-theme="sombre"] .text-secondary-emphasis { color: var(--ui-ink-2) !important; }
+
+html[data-theme="sombre"] .bg-primary-subtle   { background-color: var(--ui-info-bg) !important; }
+html[data-theme="sombre"] .bg-success-subtle   { background-color: var(--ui-ok-bg) !important; }
+html[data-theme="sombre"] .bg-danger-subtle    { background-color: var(--ui-ko-bg) !important; }
+html[data-theme="sombre"] .bg-warning-subtle   { background-color: var(--ui-attente-bg) !important; }
+html[data-theme="sombre"] .bg-info-subtle      { background-color: var(--ui-cyan-bg) !important; }
+html[data-theme="sombre"] .bg-secondary-subtle,
+html[data-theme="sombre"] .bg-light-subtle     { background-color: var(--ui-surface-2) !important; }
+
+/* Bordures neutres (les bordures colorées .border-primary, .border-danger… restent) */
+html[data-theme="sombre"] .border:not(.border-primary):not(.border-secondary):not(.border-success):not(.border-danger):not(.border-warning):not(.border-info):not(.border-dark),
+html[data-theme="sombre"] .border-top:not(.border-primary):not(.border-success):not(.border-danger):not(.border-warning):not(.border-info),
+html[data-theme="sombre"] .border-bottom:not(.border-primary):not(.border-success):not(.border-danger):not(.border-warning):not(.border-info),
+html[data-theme="sombre"] .border-start:not(.border-primary):not(.border-success):not(.border-danger):not(.border-warning):not(.border-info),
+html[data-theme="sombre"] .border-end:not(.border-primary):not(.border-success):not(.border-danger):not(.border-warning):not(.border-info),
+html[data-theme="sombre"] .border-light,
+html[data-theme="sombre"] .border-white { border-color: var(--ui-line) !important; }
+
+html[data-theme="sombre"] hr { color: var(--ui-line); opacity: 1; }
+
+html[data-theme="sombre"] .shadow,
+html[data-theme="sombre"] .shadow-sm,
+html[data-theme="sombre"] .shadow-lg { box-shadow: var(--ui-shadow) !important; }
+
+html[data-theme="sombre"] .text-gradient-blue,
+html[data-theme="sombre"] .icon-gradient-blue { color: var(--ui-brand) !important; }
+
+html[data-theme="sombre"] mark, html[data-theme="sombre"] .mark { background: var(--bs-highlight-bg); color: inherit; }
+
+/* Barres de défilement discrètes */
+html[data-theme="sombre"] * { scrollbar-color: #3a4150 transparent; }
+
+
+/* ── 3. Cartes, listes, onglets, accordéons ──────────────────────────────── */
+
+html[data-theme="sombre"] .card {
+    background-color: var(--ui-surface);
+    color: var(--ui-ink);
+    --bs-card-bg: var(--ui-surface);
+    --bs-card-color: var(--ui-ink);
+    --bs-card-cap-bg: var(--ui-surface-2);
+    --bs-card-border-color: var(--ui-line);
+}
+html[data-theme="sombre"] .card-header:not([class*="bg-"]):not([class*="btn-gradient"]):not([class*="grad-"]) { background-color: transparent; color: var(--ui-ink); }
+html[data-theme="sombre"] .card-footer { background: var(--ui-surface-2); border-top-color: var(--ui-line-2); }
+html[data-theme="sombre"] .card-title, html[data-theme="sombre"] .card-text { color: inherit; }
+
+html[data-theme="sombre"] .list-group { --bs-list-group-bg: var(--ui-surface); --bs-list-group-color: var(--ui-ink); --bs-list-group-border-color: var(--ui-line-2); }
+html[data-theme="sombre"] .list-group-item { background-color: var(--ui-surface); color: var(--ui-ink); border-color: var(--ui-line-2); }
+html[data-theme="sombre"] .list-group-item-action:hover,
+html[data-theme="sombre"] .list-group-item-action:focus { background-color: var(--ui-surface-2); color: var(--ui-ink); }
+html[data-theme="sombre"] .list-group-item.active { background-color: var(--ui-action); border-color: var(--ui-action); color: #fff; }
+html[data-theme="sombre"] .list-group-item.disabled { color: var(--ui-muted); background-color: var(--ui-surface); }
+
+html[data-theme="sombre"] .nav-tabs { border-bottom-color: var(--ui-line); }
+html[data-theme="sombre"] .nav-tabs .nav-link { color: var(--ui-ink-2); }
+html[data-theme="sombre"] .nav-tabs .nav-link:hover { border-color: var(--ui-line-2) var(--ui-line-2) var(--ui-line); color: var(--ui-ink); }
+html[data-theme="sombre"] .nav-tabs .nav-link.active,
+html[data-theme="sombre"] .nav-tabs .nav-item.show .nav-link {
+    background-color: var(--ui-surface);
+    border-color: var(--ui-line) var(--ui-line) var(--ui-surface);
+    color: var(--ui-brand);
+}
+html[data-theme="sombre"] .main-content .nav-pills .nav-link:not(.active) { color: var(--ui-ink-2); }
+html[data-theme="sombre"] .main-content .nav-pills .nav-link.active { background-color: var(--ui-action); color: #fff; }
+
+/* Accordéons du contenu (ceux du menu latéral gardent leur style : sélecteur #sidebar plus fort) */
+html[data-theme="sombre"] .accordion { --bs-accordion-bg: var(--ui-surface); --bs-accordion-color: var(--ui-ink); --bs-accordion-border-color: var(--ui-line); --bs-accordion-active-bg: var(--ui-surface-2); --bs-accordion-active-color: var(--ui-ink); }
+html[data-theme="sombre"] .accordion-item { background-color: var(--ui-surface); border-color: var(--ui-line); color: var(--ui-ink); }
+html[data-theme="sombre"] .accordion-button { background-color: var(--ui-surface); color: var(--ui-ink); }
+html[data-theme="sombre"] .accordion-button:not(.collapsed) { background-color: var(--ui-surface-2); color: var(--ui-ink); box-shadow: inset 0 -1px 0 var(--ui-line); }
+html[data-theme="sombre"] .accordion-button::after { filter: invert(1) grayscale(1) brightness(1.6); }
+html[data-theme="sombre"] .accordion-button:focus { box-shadow: var(--ui-focus); }
+
+html[data-theme="sombre"] .progress { background-color: var(--ui-surface-2); }
+
+html[data-theme="sombre"] .breadcrumb-item, html[data-theme="sombre"] .breadcrumb-item.active { color: var(--ui-muted); }
+html[data-theme="sombre"] .breadcrumb-item + .breadcrumb-item::before { color: var(--ui-muted); }
+
+
+/* ── 4. Formulaires ──────────────────────────────────────────────────────── */
+
+html[data-theme="sombre"] .form-control,
+html[data-theme="sombre"] .form-select {
+    background-color: var(--ui-champ);
+    border-color: var(--ui-input);
+    color: var(--ui-ink);
+}
+html[data-theme="sombre"] .form-control:focus,
+html[data-theme="sombre"] .form-select:focus {
+    background-color: var(--ui-champ);
+    border-color: var(--ui-brand-2);
+    color: var(--ui-ink);
+    box-shadow: var(--ui-focus);
+}
+html[data-theme="sombre"] .form-control::placeholder { color: var(--ui-muted); opacity: 1; }
+html[data-theme="sombre"] .form-control:disabled,
+html[data-theme="sombre"] .form-control[readonly],
+html[data-theme="sombre"] .form-select:disabled,
+html[data-theme="sombre"] input:disabled,
+html[data-theme="sombre"] textarea:disabled,
+html[data-theme="sombre"] select:disabled { background-color: var(--ui-surface-2); color: var(--ui-ink-2); }
+html[data-theme="sombre"] .form-control-plaintext { color: var(--ui-ink); }
+html[data-theme="sombre"] .form-control::file-selector-button { background-color: var(--ui-surface-2); color: var(--ui-ink); border-color: var(--ui-input); }
+
+/* Flèche des listes déroulantes : le SVG de Bootstrap est gris foncé */
+html[data-theme="sombre"] .form-select:not([multiple]):not([size]) {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23a9b0bf' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e");
+}
+
+/* Champs sans classe Bootstrap (anciens écrans) : spécificité minimale */
+html[data-theme="sombre"] :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="submit"], [type="button"], .form-control, .select2-search__field, .swal2-input),
+                                 textarea:not(.form-control, .swal2-textarea),
+                                 select:not(.form-select)) {
+    background-color: var(--ui-champ);
+    border-color: var(--ui-input);
+    color: var(--ui-ink);
+}
+
+html[data-theme="sombre"] .form-check-input { background-color: var(--ui-champ); border-color: #4a5263; }
+html[data-theme="sombre"] .form-check-input:checked { background-color: var(--ui-action); border-color: var(--ui-action); }
+html[data-theme="sombre"] .form-switch .form-check-input:not(:checked) {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%237f8799'/%3e%3c/svg%3e");
+}
+
+html[data-theme="sombre"] .input-group-text { background-color: var(--ui-surface-2); border-color: var(--ui-input); color: var(--ui-muted); }
+html[data-theme="sombre"] .form-label,
+html[data-theme="sombre"] :where(label) { color: var(--ui-ink-2); }
+html[data-theme="sombre"] .form-check-label { color: var(--ui-ink); }
+html[data-theme="sombre"] .form-text { color: var(--ui-muted); }
+html[data-theme="sombre"] .form-floating > label { color: var(--ui-muted); }
+html[data-theme="sombre"] .invalid-feedback { color: var(--ui-ko); }
+html[data-theme="sombre"] .valid-feedback { color: var(--ui-ok); }
+
+/* Icône de calendrier des champs date (Chrome) */
+html[data-theme="sombre"] input::-webkit-calendar-picker-indicator { filter: invert(.8); }
+
+
+/* ── 5. Boutons, badges, alertes ─────────────────────────────────────────── */
+
+/* Boutons de la charte : le bleu nuit #001051 est remplacé par un bleu lisible sur fond sombre */
+html[data-theme="sombre"] .btn-gradient-blue,
+html[data-theme="sombre"] .btn-gradient-primary { background: var(--ui-action) !important; }
+html[data-theme="sombre"] button.btn-gradient-blue:hover,
+html[data-theme="sombre"] a.btn-gradient-blue:hover,
+html[data-theme="sombre"] .btn-gradient-primary:hover { background: var(--ui-action-h) !important; }
+
+html[data-theme="sombre"] .btn-primary { --bs-btn-bg: var(--ui-action); --bs-btn-border-color: var(--ui-action); --bs-btn-hover-bg: var(--ui-action-h); --bs-btn-hover-border-color: var(--ui-action-h); }
+
+html[data-theme="sombre"] .btn-light {
+    background-color: var(--ui-surface-2);
+    border-color: var(--ui-line);
+    color: var(--ui-ink);
+}
+html[data-theme="sombre"] .btn-light:hover, html[data-theme="sombre"] .btn-light:focus { background-color: #262c38; border-color: var(--ui-input); color: #fff; }
+
+html[data-theme="sombre"] .btn-outline-secondary { border-color: var(--ui-input); color: var(--ui-ink-2); }
+html[data-theme="sombre"] .btn-outline-secondary:hover { background-color: var(--ui-surface-2); border-color: var(--ui-input); color: var(--ui-ink); }
+html[data-theme="sombre"] .btn-outline-dark { border-color: var(--ui-input); color: var(--ui-ink); }
+html[data-theme="sombre"] .btn-outline-dark:hover { background-color: var(--ui-ink); border-color: var(--ui-ink); color: var(--ui-plane); }
+html[data-theme="sombre"] .btn-outline-light { border-color: var(--ui-input); color: var(--ui-ink); }
+html[data-theme="sombre"] .btn-outline-primary { border-color: #5b6fe6; color: #a9b6ff; }
+html[data-theme="sombre"] .btn-outline-primary:hover { background-color: var(--ui-action); border-color: var(--ui-action); color: #fff; }
+/* datatables.css pose ce bouton en !important */
+html[data-theme="sombre"] .btn-outline-gradient-blue { border-color: #5b6fe6 !important; color: #a9b6ff !important; }
+html[data-theme="sombre"] .btn-outline-gradient-blue:hover { background: var(--ui-action) !important; border-color: var(--ui-action) !important; color: #fff !important; }
+html[data-theme="sombre"] .btn-outline-success { border-color: var(--ui-ok-line); color: var(--ui-ok); }
+html[data-theme="sombre"] .btn-outline-danger  { border-color: var(--ui-ko-line); color: var(--ui-ko); }
+html[data-theme="sombre"] .btn-outline-warning { border-color: var(--ui-attente-line); color: var(--ui-attente); }
+html[data-theme="sombre"] .btn-outline-info    { border-color: var(--ui-cyan-line); color: var(--ui-cyan); }
+html[data-theme="sombre"] .btn-outline-success:hover,
+html[data-theme="sombre"] .btn-outline-danger:hover,
+html[data-theme="sombre"] .btn-outline-warning:hover,
+html[data-theme="sombre"] .btn-outline-info:hover { color: #fff; }
+html[data-theme="sombre"] .btn-outline-warning:hover { color: #1a1300; }
+html[data-theme="sombre"] .btn-link { color: var(--bs-link-color); }
+html[data-theme="sombre"] .btn-dark { background-color: #2b3240; border-color: #2b3240; }
+
+html[data-theme="sombre"] .btn-close { filter: invert(1) grayscale(1) brightness(1.8); }
+html[data-theme="sombre"] .btn-close-white { filter: none; }
+
+html[data-theme="sombre"] .badge.bg-light,
+html[data-theme="sombre"] .badge.bg-white { background-color: var(--ui-surface-2) !important; color: var(--ui-ink) !important; }
+html[data-theme="sombre"] .badge.bg-warning.text-dark { color: #1a1300 !important; }
+
+html[data-theme="sombre"] .alert { border-color: var(--ui-line); }
+html[data-theme="sombre"] .alert-primary   { background-color: var(--ui-info-bg);    border-color: var(--ui-info-line);    color: var(--ui-info); }
+html[data-theme="sombre"] .alert-success   { background-color: var(--ui-ok-bg);      border-color: var(--ui-ok-line);      color: var(--ui-ok); }
+html[data-theme="sombre"] .alert-danger    { background-color: var(--ui-ko-bg);      border-color: var(--ui-ko-line);      color: var(--ui-ko); }
+html[data-theme="sombre"] .alert-warning   { background-color: var(--ui-attente-bg); border-color: var(--ui-attente-line); color: var(--ui-attente); }
+html[data-theme="sombre"] .alert-info      { background-color: var(--ui-cyan-bg);    border-color: var(--ui-cyan-line);    color: var(--ui-cyan); }
+html[data-theme="sombre"] .alert-secondary,
+html[data-theme="sombre"] .alert-light,
+html[data-theme="sombre"] .alert-dark      { background-color: var(--ui-surface-2);  border-color: var(--ui-line);         color: var(--ui-ink-2); }
+html[data-theme="sombre"] .alert .alert-link,
+html[data-theme="sombre"] .alert a:not(.btn) { color: inherit; }
+
+
+/* ── 6. Tableaux ─────────────────────────────────────────────────────────── */
+
+html[data-theme="sombre"] .table {
+    color: var(--ui-ink);
+    border-color: var(--ui-line-2);
+    --bs-table-color: var(--ui-ink);
+    --bs-table-bg: transparent;
+    --bs-table-border-color: var(--ui-line-2);
+    --bs-table-striped-color: var(--ui-ink);
+    --bs-table-striped-bg: rgba(255, 255, 255, .025);
+    --bs-table-active-color: var(--ui-ink);
+    --bs-table-active-bg: rgba(255, 255, 255, .06);
+    --bs-table-hover-color: var(--ui-ink);
+    --bs-table-hover-bg: var(--ui-survol);
+}
+html[data-theme="sombre"] .table > :not(caption) > * > * { border-bottom-color: var(--ui-line-2); }
+html[data-theme="sombre"] .table-bordered > :not(caption) > *,
+html[data-theme="sombre"] .table-bordered > :not(caption) > * > * { border-color: var(--ui-line-2); }
+
+html[data-theme="sombre"] .table-striped > tbody > tr:nth-of-type(odd) > * { --bs-table-accent-bg: rgba(255, 255, 255, .025); color: var(--ui-ink); }
+html[data-theme="sombre"] .table-hover > tbody > tr:hover > * { --bs-table-accent-bg: var(--ui-survol); color: var(--ui-ink); }
+html[data-theme="sombre"] .clickable-row:hover td { background: var(--ui-surface-2); }
+
+/* Entêtes neutres (theme.css) */
+html[data-theme="sombre"] .main-content .table:not(.dt-head-gradient):not(.bl-table) > thead:not(.table-dark):not([class*="bg-"]) > tr:not([class*="bg-"]) > th:not([class*="bg-"]) {
+    background-color: var(--ui-surface-2);
+    color: var(--ui-ink-2);
+    border-bottom-color: var(--ui-line);
+}
+
+html[data-theme="sombre"] .table-light,
+html[data-theme="sombre"] .table-light > * > * {
+    --bs-table-color: var(--ui-ink-2);
+    --bs-table-bg: var(--ui-surface-2);
+    --bs-table-border-color: var(--ui-line);
+    background-color: var(--ui-surface-2);
+    color: var(--ui-ink-2);
+    border-color: var(--ui-line);
+}
+
+/* Lignes colorées : fond teinté, texte clair */
+html[data-theme="sombre"] .table-success, html[data-theme="sombre"] .table-success > * { --bs-table-bg: var(--ui-ok-bg); --bs-table-color: var(--ui-ink); --bs-table-striped-bg: var(--ui-ok-bg); --bs-table-hover-bg: var(--ui-ok-bg); color: var(--ui-ink); border-color: var(--ui-ok-line); }
+html[data-theme="sombre"] .table-danger,  html[data-theme="sombre"] .table-danger > *  { --bs-table-bg: var(--ui-ko-bg); --bs-table-color: var(--ui-ink); --bs-table-striped-bg: var(--ui-ko-bg); --bs-table-hover-bg: var(--ui-ko-bg); color: var(--ui-ink); border-color: var(--ui-ko-line); }
+html[data-theme="sombre"] .table-warning, html[data-theme="sombre"] .table-warning > * { --bs-table-bg: var(--ui-attente-bg); --bs-table-color: var(--ui-ink); --bs-table-striped-bg: var(--ui-attente-bg); --bs-table-hover-bg: var(--ui-attente-bg); color: var(--ui-ink); border-color: var(--ui-attente-line); }
+html[data-theme="sombre"] .table-info,    html[data-theme="sombre"] .table-info > *    { --bs-table-bg: var(--ui-cyan-bg); --bs-table-color: var(--ui-ink); --bs-table-striped-bg: var(--ui-cyan-bg); --bs-table-hover-bg: var(--ui-cyan-bg); color: var(--ui-ink); border-color: var(--ui-cyan-line); }
+html[data-theme="sombre"] .table-primary, html[data-theme="sombre"] .table-primary > * { --bs-table-bg: var(--ui-info-bg); --bs-table-color: var(--ui-ink); --bs-table-striped-bg: var(--ui-info-bg); --bs-table-hover-bg: var(--ui-info-bg); color: var(--ui-ink); border-color: var(--ui-info-line); }
+html[data-theme="sombre"] .table-secondary, html[data-theme="sombre"] .table-secondary > *,
+html[data-theme="sombre"] .table-active, html[data-theme="sombre"] .table-active > * { --bs-table-bg: var(--ui-surface-2); --bs-table-color: var(--ui-ink); --bs-table-accent-bg: transparent; color: var(--ui-ink); border-color: var(--ui-line); }
+
+/* Entêtes bleu nuit de la charte : un ton plus profond pour ne pas éclairer la page */
+html[data-theme="sombre"] table.dt-head-gradient thead tr,
+html[data-theme="sombre"] table.dt-head-gradient thead th { background-color: #111d4a !important; border-color: #1c2a5e !important; color: #e4e7ee !important; }
+
+
+/* ── 7. Modales, menus, pagination, infobulles ───────────────────────────── */
+
+html[data-theme="sombre"] .modal-content {
+    background-color: var(--ui-surface);
+    color: var(--ui-ink);
+    border: 1px solid var(--ui-line);
+    box-shadow: var(--ui-shadow-h);
+}
+html[data-theme="sombre"] .modal-header { border-bottom-color: var(--ui-line-2); }
+html[data-theme="sombre"] .modal-footer { background: var(--ui-surface-2); border-top-color: var(--ui-line-2); }
+html[data-theme="sombre"] .modal-backdrop.show { opacity: .7; }
+
+html[data-theme="sombre"] .dropdown-menu {
+    --bs-dropdown-bg: var(--ui-surface-2);
+    --bs-dropdown-color: var(--ui-ink);
+    --bs-dropdown-link-color: var(--ui-ink);
+    --bs-dropdown-link-hover-bg: rgba(255, 255, 255, .06);
+    --bs-dropdown-link-hover-color: #fff;
+    --bs-dropdown-border-color: var(--ui-line);
+    background-color: var(--ui-surface-2);
+    border-color: var(--ui-line);
+    color: var(--ui-ink);
+}
+html[data-theme="sombre"] .dropdown-item { color: var(--ui-ink); }
+html[data-theme="sombre"] .dropdown-item:hover,
+html[data-theme="sombre"] .dropdown-item:focus { background-color: rgba(255, 255, 255, .06); color: #fff; }
+html[data-theme="sombre"] .dropdown-item.active,
+html[data-theme="sombre"] .dropdown-item:active { background-color: var(--ui-action); color: #fff; }
+html[data-theme="sombre"] .dropdown-divider { border-top-color: var(--ui-line); }
+html[data-theme="sombre"] .dropdown-header { color: var(--ui-muted); }
+
+html[data-theme="sombre"] .page-link { background-color: var(--ui-surface); border-color: var(--ui-line); color: var(--ui-ink-2); }
+html[data-theme="sombre"] .page-link:hover { background-color: var(--ui-surface-2); border-color: var(--ui-line); color: var(--ui-ink); }
+html[data-theme="sombre"] .page-item.active .page-link,
+html[data-theme="sombre"] .page-link.active { background-color: var(--ui-action); border-color: var(--ui-action); color: #fff; }
+html[data-theme="sombre"] .page-item.disabled .page-link,
+html[data-theme="sombre"] .page-link.disabled { background-color: var(--ui-surface); border-color: var(--ui-line-2); color: var(--ui-muted); }
+
+html[data-theme="sombre"] .popover { background-color: var(--ui-surface-2); border-color: var(--ui-line); --bs-popover-bg: var(--ui-surface-2); --bs-popover-border-color: var(--ui-line); }
+html[data-theme="sombre"] .popover-header { background-color: var(--ui-surface); border-bottom-color: var(--ui-line); color: var(--ui-ink); }
+html[data-theme="sombre"] .popover-body { color: var(--ui-ink); }
+html[data-theme="sombre"] .tooltip-inner { background-color: #2e3442; color: var(--ui-ink); }
+
+html[data-theme="sombre"] .toast { background-color: var(--ui-surface-2); border-color: var(--ui-line); color: var(--ui-ink); }
+html[data-theme="sombre"] .toast-header { background-color: var(--ui-surface); border-bottom-color: var(--ui-line); color: var(--ui-ink-2); }
+html[data-theme="sombre"] .offcanvas { background-color: var(--ui-surface); color: var(--ui-ink); }
+
+
+/* ── 8. Bibliothèques ────────────────────────────────────────────────────── */
+
+/* Select2 (thème par défaut et thème Bootstrap 5) */
+html[data-theme="sombre"] .select2-container .select2-selection,
+html[data-theme="sombre"] .select2-container--default .select2-selection--single,
+html[data-theme="sombre"] .select2-container--default .select2-selection--multiple,
+html[data-theme="sombre"] .select2-container--bootstrap-5 .select2-selection {
+    background-color: var(--ui-champ) !important;
+    border-color: var(--ui-input) !important;
+    color: var(--ui-ink);
+}
+html[data-theme="sombre"] .select2-container .select2-selection__rendered,
+html[data-theme="sombre"] .select2-container--default .select2-selection--single .select2-selection__rendered { color: var(--ui-ink) !important; }
+html[data-theme="sombre"] .select2-container .select2-selection__placeholder { color: var(--ui-muted) !important; }
+html[data-theme="sombre"] .select2-container--default .select2-selection--single .select2-selection__arrow b { border-top-color: var(--ui-ink-2); }
+html[data-theme="sombre"] .select2-container--bootstrap-5 .select2-selection--single {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23a9b0bf' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") !important;
+}
+html[data-theme="sombre"] .select2-dropdown,
+html[data-theme="sombre"] .select2-container--bootstrap-5 .select2-dropdown {
+    background-color: var(--ui-surface-2) !important;
+    border-color: var(--ui-line) !important;
+    color: var(--ui-ink);
+}
+html[data-theme="sombre"] .select2-results__option { color: var(--ui-ink); }
+html[data-theme="sombre"] .select2-results__option--highlighted,
+html[data-theme="sombre"] .select2-results__option[aria-selected="true"],
+html[data-theme="sombre"] .select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option.select2-results__option--highlighted,
+html[data-theme="sombre"] .select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option.select2-results__option--selected {
+    background-color: var(--ui-info-bg) !important;
+    color: #fff !important;
+}
+html[data-theme="sombre"] .select2-search__field,
+html[data-theme="sombre"] .select2-container--bootstrap-5 .select2-dropdown .select2-search .select2-search__field {
+    background-color: var(--ui-champ) !important;
+    border-color: var(--ui-input) !important;
+    color: var(--ui-ink) !important;
+}
+html[data-theme="sombre"] .select2-selection--multiple .select2-selection__choice,
+html[data-theme="sombre"] .select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__rendered .select2-selection__choice {
+    background-color: var(--ui-surface-2) !important;
+    border-color: var(--ui-line) !important;
+    color: var(--ui-ink) !important;
+}
+html[data-theme="sombre"] .select2-selection--multiple .select2-selection__choice__remove { color: var(--ui-ink-2) !important; }
+
+/* SweetAlert2 */
+html[data-theme="sombre"] .swal2-popup { background: var(--ui-surface); color: var(--ui-ink); border: 1px solid var(--ui-line); }
+html[data-theme="sombre"] .swal2-title,
+html[data-theme="sombre"] .swal2-html-container,
+html[data-theme="sombre"] .swal2-content { color: var(--ui-ink); }
+html[data-theme="sombre"] .swal2-input, html[data-theme="sombre"] .swal2-textarea, html[data-theme="sombre"] .swal2-select {
+    background: var(--ui-champ); border-color: var(--ui-input); color: var(--ui-ink);
+}
+html[data-theme="sombre"] .swal2-container.swal2-backdrop-show { background: rgba(0, 0, 0, .6); }
+html[data-theme="sombre"] .swal2-icon.swal2-success [class^="swal2-success-circular-line"],
+html[data-theme="sombre"] .swal2-icon.swal2-success .swal2-success-fix { background-color: var(--ui-surface) !important; }
+
+/* jQuery Filer et dépôt de fichiers */
+html[data-theme="sombre"] .jFiler-input-dragDrop,
+html[data-theme="sombre"] .jFiler-input { background-color: var(--ui-surface-2); border-color: var(--ui-input); color: var(--ui-ink-2); }
+html[data-theme="sombre"] .jFiler-items-default .jFiler-item,
+html[data-theme="sombre"] .jFiler-item .jFiler-item-container { background: var(--ui-surface-2); border-color: var(--ui-line); color: var(--ui-ink); }
+
+/* intl-tel-input */
+html[data-theme="sombre"] .iti__country-list { background-color: var(--ui-surface-2); border-color: var(--ui-line); color: var(--ui-ink); }
+html[data-theme="sombre"] .iti__country.iti__highlight { background-color: rgba(255, 255, 255, .06); }
+html[data-theme="sombre"] .iti__divider { border-bottom-color: var(--ui-line); }
+
+
+/* ── 9. Documents (demande, bon de livraison, bon de sortie, bon de commande) ──
+   À l'écran ils passent en sombre comme le reste ; leur quadrillage noir et leur
+   fond blanc ne valent que pour l'impression, qui n'est pas concernée. */
+
+html[data-theme="sombre"] .bl-document,
+html[data-theme="sombre"] .bc-document { background: var(--ui-surface); color: var(--ui-ink); }
+html[data-theme="sombre"] .bl-header { border-bottom-color: var(--ui-line); }
+html[data-theme="sombre"] .bl-table th,
+html[data-theme="sombre"] .bl-table td { border-color: var(--ui-line); }
+html[data-theme="sombre"] .bl-table thead { background: var(--ui-surface-2); }
+html[data-theme="sombre"] .bl-footer { border-color: var(--ui-line); }
+html[data-theme="sombre"] .ui-doc .bl-infos > div { background: var(--ui-surface-2); border-color: var(--ui-line); }
+html[data-theme="sombre"] .bc-entete td,
+html[data-theme="sombre"] .bc-lignes th, html[data-theme="sombre"] .bc-lignes td,
+html[data-theme="sombre"] .bc-totaux td { border-color: var(--ui-line-2); }
+html[data-theme="sombre"] .bc-entete .bc-libelle,
+html[data-theme="sombre"] .bc-lignes th { background: var(--ui-surface-2); }
+html[data-theme="sombre"] .bc-lignes .bc-objet,
+html[data-theme="sombre"] .bc-totaux tr.bc-ttc td { background: var(--ui-surface-2); }
+html[data-theme="sombre"] .bc-lignes tbody tr:hover td:not(.bc-objet) { background: var(--ui-survol); }
+html[data-theme="sombre"] .bc-bl-icon { background: var(--ui-ok-bg); color: var(--ui-ok); }
+
+} /* fin @media screen */
+
+
+/* ── 10. Propre à l'application ──────────────────────────────────────────── */
+
+/* Bouton lune / soleil du menu latéral (affiché dans les deux thèmes) :
+   même gabarit que le bouton de repli, symétrique en haut à gauche */
+.sidebar-theme {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: rgba(255, 255, 255, .6);
+    font-size: .8125rem;
+    transition: background-color .15s ease, color .15s ease;
+}
+.sidebar-theme:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.sidebar-theme:focus-visible { outline: 2px solid rgba(255, 255, 255, .6); outline-offset: 1px; }
+.sidebar-theme .fa-sun { display: none; }
+html[data-theme="sombre"] .sidebar-theme .fa-moon { display: none; }
+html[data-theme="sombre"] .sidebar-theme .fa-sun { display: inline-block; }
+
+@media print { .sidebar-theme { display: none !important; } }
+
+/* Menu replié : le bouton passe dans la colonne, comme le bouton de repli */
+@media (min-width: 769px) {
+    html.sidebar-reduit #sidebar:not(:hover) .sidebar-theme { position: static; margin: 0 auto 8px; }
+}
+
+@media screen {
+
+/* Menu latéral : bleu nuit de la charte conservé, un ton plus profond */
+html[data-theme="sombre"] #sidebar.sidebar-fond,
+html[data-theme="sombre"] .sidebar-fond { background-color: #0a1433 !important; }
+html[data-theme="sombre"] #sidebar { border-right-color: #1a2347 !important; }
+
+/* Pied de page et frise de validation (commun.css) */
+html[data-theme="sombre"] .pied-de-page { background-color: var(--ui-plane); color: var(--ui-muted); }
+html[data-theme="sombre"] .ui-step.done .ui-step-dot { background: var(--ui-ok-bg); color: var(--ui-ok); }
+html[data-theme="sombre"] .ui-step.current .ui-step-dot { background: var(--ui-info-bg); color: var(--ui-info); }
+html[data-theme="sombre"] .ui-step.refused .ui-step-dot { background: var(--ui-ko-bg); color: var(--ui-ko); }
+html[data-theme="sombre"] .ui-step.refused .ui-step-label,
+html[data-theme="sombre"] .ui-step.refused .ui-step-value { color: var(--ui-ko); }
+
+/* Pastilles de statut (EtapeWorkflow) : même sens, fonds teintés */
+html[data-theme="sombre"] .badge-grey       { background: var(--ui-surface-2); color: var(--ui-ink-2); border-color: var(--ui-line); }
+html[data-theme="sombre"] .badge-blue       { background: var(--ui-info-bg); color: var(--ui-info); border-color: var(--ui-info-line); }
+html[data-theme="sombre"] .badge-light-blue { background: rgba(102, 112, 151, .35); color: #d5daf0; border-color: rgba(102, 112, 151, .55); }
+html[data-theme="sombre"] .badge-green      { background: var(--ui-ok-bg); color: var(--ui-ok); border-color: var(--ui-ok-line); }
+html[data-theme="sombre"] .badge-red        { background: var(--ui-ko-bg); color: var(--ui-ko); border-color: var(--ui-ko-line); }
+html[data-theme="sombre"] .badge-orange,
+html[data-theme="sombre"] .badge-warning    { background: var(--ui-attente-bg); color: var(--ui-attente); border-color: var(--ui-attente-line); }
+html[data-theme="sombre"] .badge-teal       { background: rgba(32, 178, 140, .15); color: #7fdcc0; border-color: rgba(32, 178, 140, .32); }
+
+/* Composants de theme.css aux couleurs écrites en dur */
+html[data-theme="sombre"] .hist-article { background: var(--ui-surface-2); border-color: var(--ui-line); }
+html[data-theme="sombre"] .hist-article-icon,
+html[data-theme="sombre"] .ui-callout-icon { background: var(--ui-info-bg); color: var(--ui-info); }
+html[data-theme="sombre"] table.bl-table.ui-lines > thead > tr > th,
+html[data-theme="sombre"] table.bl-table.ui-lines > tfoot > tr > td { background-color: var(--ui-surface-2); }
+html[data-theme="sombre"] .ui-art-refus { background: var(--ui-ko-bg); color: var(--ui-ko); }
+html[data-theme="sombre"] .ui-type-stock { background: var(--ui-ok-bg); color: var(--ui-ok); }
+html[data-theme="sombre"] .ui-type-achat { background: var(--ui-info-bg); color: var(--ui-info); }
+html[data-theme="sombre"] .ui-callout { background: var(--ui-surface-2); border-color: var(--ui-line); }
+html[data-theme="sombre"] .ui-callout-danger { background: var(--ui-ko-bg); border-color: var(--ui-ko-line); }
+html[data-theme="sombre"] .ui-callout-danger .ui-callout-icon { background: var(--ui-ko-bg); color: var(--ui-ko); }
+html[data-theme="sombre"] .ui-callout-danger .ui-callout-title { color: var(--ui-ko); }
+html[data-theme="sombre"] .ui-doc-statut-ok { background: var(--ui-ok-bg); color: var(--ui-ok); }
+html[data-theme="sombre"] .ui-doc-statut-brouillon { background: var(--ui-attente-bg); color: var(--ui-attente); }
+html[data-theme="sombre"] .ui-doc-statut-annule { background: var(--ui-ko-bg); color: var(--ui-ko); }
+
+/* Fiche demande */
+html[data-theme="sombre"] .dm-avatar { background: var(--ui-action); }
+html[data-theme="sombre"] .dm-sub.dm-late { color: var(--ui-ko); }
+html[data-theme="sombre"] .dm-sub.dm-soon { color: var(--ui-attente); }
+html[data-theme="sombre"] .dm-prio-P0 { background: var(--ui-ko-bg); color: var(--ui-ko); }
+html[data-theme="sombre"] .dm-prio-P1 { background: var(--ui-attente-bg); color: var(--ui-attente); }
+html[data-theme="sombre"] .dm-prio-P2 { background: var(--ui-surface-2); color: var(--ui-ink-2); }
+html[data-theme="sombre"] .dm-text.dm-motif { background: var(--ui-surface-2); }
+html[data-theme="sombre"] .sc-article { background: var(--ui-surface-2); border-color: var(--ui-line); }
+html[data-theme="sombre"] .sc-article-icon { background: var(--ui-info-bg); color: var(--ui-info); }
+html[data-theme="sombre"] .sc-tile { background: var(--ui-surface); border-color: var(--ui-line); }
+html[data-theme="sombre"] .sc-tile-stock { background: var(--ui-ok-bg); border-color: var(--ui-ok-line); }
+html[data-theme="sombre"] .sc-tile-stock.vide { background: var(--ui-ko-bg); border-color: var(--ui-ko-line); }
+html[data-theme="sombre"] .sc-tile-stock.vide .sc-tile-label,
+html[data-theme="sombre"] .sc-tile-stock.vide .sc-tile-sub,
+html[data-theme="sombre"] .sc-tile-stock.vide .sc-tile-value { color: var(--ui-ko); }
+html[data-theme="sombre"] .sc-tile-stock.reserve { background: var(--ui-attente-bg); border-color: var(--ui-attente-line); }
+html[data-theme="sombre"] .sc-part-stock { background: rgba(52, 168, 96, .06); border-color: var(--ui-ok-line); }
+html[data-theme="sombre"] .sc-part-achat { background: rgba(131, 148, 255, .06); border-color: var(--ui-info-line); }
+
+/* Saisie : barres d'actions, autocomplétion, dépôt de fichiers */
+html[data-theme="sombre"] .bs-barre,
+html[data-theme="sombre"] .inv-barre-actions { background: var(--ui-surface); border-color: var(--ui-line); }
+html[data-theme="sombre"] #articleAutocompletePortal { background: var(--ui-surface-2); border-color: var(--ui-line); }
+html[data-theme="sombre"] #articleAutocompletePortal .list-group-item { background: transparent; }
+html[data-theme="sombre"] #articleAutocompletePortal .list-group-item:hover { background: rgba(255, 255, 255, .06); }
+html[data-theme="sombre"] .file-upload-card { background: var(--ui-surface-2); border-color: var(--ui-input); color: var(--ui-ink-2); }
+html[data-theme="sombre"] .file-upload-card:hover { background: #222834; }
+html[data-theme="sombre"] .historique-btn { background: var(--ui-surface-2); border-color: var(--ui-line); color: var(--ui-ink); }
+html[data-theme="sombre"] .historique-btn:hover { background: #222834; }
+html[data-theme="sombre"] .notifications-container::-webkit-scrollbar-track { background: var(--ui-surface); }
+
+/* État de stock : couleurs posées en !important par datatables.css */
+html[data-theme="sombre"] #etatStockTable tbody td.text-entree { color: var(--ui-ok) !important; }
+html[data-theme="sombre"] #etatStockTable tbody td.text-sortie { color: var(--ui-ko) !important; }
+html[data-theme="sombre"] #etatStockTable tbody td.text-stock  { color: #8fb0ff !important; }
+
+/* Inventaire */
+html[data-theme="sombre"] .inv-kpi { background: var(--ui-surface); border-color: var(--ui-line); }
+html[data-theme="sombre"] .inv-table input.qte.modifie { background: var(--ui-info-bg); }
+html[data-theme="sombre"] .inv-table tr.ligne-ecart > * { background: var(--ui-attente-bg); }
+html[data-theme="sombre"] .inv-table .ecart-moins { color: var(--ui-ko); }
+
+/* Devises, demandes de compte */
+html[data-theme="sombre"] .fx-pill.ok { background: var(--ui-ok-bg); color: var(--ui-ok); }
+html[data-theme="sombre"] .fx-pill.warn { background: var(--ui-attente-bg); color: var(--ui-attente); }
+html[data-theme="sombre"] .dc-carte { background: var(--ui-surface); border-color: var(--ui-line); }
+html[data-theme="sombre"] .dc-avant { color: var(--ui-ko); }
+
+/* Tableau de bord : ses propres jetons */
+html[data-theme="sombre"] .db {
+    --db-plane:    var(--ui-plane);
+    --db-surface:  var(--ui-surface);
+    --db-line:     var(--ui-line);
+    --db-line-2:   var(--ui-line-2);
+    --db-ink:      var(--ui-ink);
+    --db-ink-2:    var(--ui-ink-2);
+    --db-muted:    var(--ui-muted);
+    --db-brand:    var(--ui-brand);
+    --db-accent:   #8fb0ff;
+    --db-accent-w: var(--ui-info-bg);
+    --db-good:     var(--ui-ok);
+    --db-good-w:   var(--ui-ok-bg);
+    --db-bad:      var(--ui-ko);
+    --db-bad-w:    var(--ui-ko-bg);
+    --db-warn:     var(--ui-attente);
+    --db-warn-w:   var(--ui-attente-bg);
+    --db-shadow:   none;
+    --db-shadow-h: var(--ui-shadow-h);
+}
+html[data-theme="sombre"] .db-seg button:hover { background: var(--ui-surface-2); }
+html[data-theme="sombre"] .db-seg button.active { background: var(--ui-surface-2); box-shadow: inset 0 0 0 1px var(--ui-line); }
+html[data-theme="sombre"] .db-btn-primary { background: var(--ui-action); }
+html[data-theme="sombre"] .db-btn-primary:hover { background: var(--ui-action-h); }
+html[data-theme="sombre"] .db-action:hover,
+html[data-theme="sombre"] a.db-mini:hover { border-color: var(--ui-input); }
+html[data-theme="sombre"] .tone-blue .db-kpi-icon { background: var(--ui-info-bg); color: #8fb0ff; }
+html[data-theme="sombre"] .db-mini.alerte { background: var(--ui-ko-bg); border-color: var(--ui-ko-line); }
+html[data-theme="sombre"] .db-sla { background: var(--ui-surface-2); }
+html[data-theme="sombre"] .db-table tbody tr.ligne-cliquable:hover { background: var(--ui-surface-2); }
+html[data-theme="sombre"] tr:first-child .db-rank { background: var(--ui-attente-bg); color: var(--ui-attente); }
+html[data-theme="sombre"] .db-refus-quote { background: var(--ui-ko-bg); }
+html[data-theme="sombre"] .db-infobulle-total { border-top-color: var(--ui-line); }
+html[data-theme="sombre"] .db-icone-ok { color: var(--ui-ok); }
+html[data-theme="sombre"] .db-pastille-urgente { color: var(--ui-ko); }
+html[data-theme="sombre"] .db-texte-discret { color: var(--ui-muted); }
+
+/* Pages d'erreur et connexion */
+html[data-theme="sombre"] .erreur-info { background: var(--ui-surface-2); }
+html[data-theme="sombre"] .erreur-bouton-secondaire { background: var(--ui-surface-2); border-color: var(--ui-line); color: var(--ui-ink); }
+html[data-theme="sombre"] .erreur-bouton-secondaire:hover,
+html[data-theme="sombre"] .erreur-bouton-secondaire:focus { background: #222834; border-color: var(--ui-input); }
+html[data-theme="sombre"] {
+    --afg-encre: var(--ui-ink);
+    --afg-gris: var(--ui-ink-2);
+    --afg-ligne: var(--ui-input);
+}
+/* --afg-bleu reste le bleu nuit : il colore aussi le voile de la photo */
+html[data-theme="sombre"] .login-titre { color: var(--ui-brand); }
+html[data-theme="sombre"] .btn-connexion { background: var(--ui-action); }
+html[data-theme="sombre"] .btn-connexion:hover, html[data-theme="sombre"] .btn-connexion:focus { background: var(--ui-action-h); }
+html[data-theme="sombre"] .login-carte .input-group-text { background: var(--ui-champ); }
+
+/* Styles en ligne des gabarits (couleurs de theme.css recopiées) */
+html[data-theme="sombre"] [style*="#e6e9f0"] { border-color: var(--ui-line) !important; }
+html[data-theme="sombre"] [style*="color: #535d75"], html[data-theme="sombre"] [style*="color:#535d75"] { color: var(--ui-ink-2) !important; }
+html[data-theme="sombre"] [style*="color: #0f1b3d"], html[data-theme="sombre"] [style*="color:#0f1b3d"] { color: var(--ui-ink) !important; }
+html[data-theme="sombre"] [style*="background-color: #f4f6fa"], html[data-theme="sombre"] [style*="background-color:#f4f6fa"] { background-color: var(--ui-surface-2) !important; }
+html[data-theme="sombre"] [style*="background-color: #ffffff"], html[data-theme="sombre"] [style*="background-color:#ffffff"],
+html[data-theme="sombre"] [style*="background-color: #fafbfd"] { background-color: var(--ui-surface-2) !important; }
+html[data-theme="sombre"] [style*="background:#fffbeb"], html[data-theme="sombre"] [style*="background: #fffbeb"] { background: var(--ui-attente-bg) !important; color: var(--ui-attente) !important; }
+
+} /* fin @media screen */

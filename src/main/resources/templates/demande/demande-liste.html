@@ -21,7 +21,8 @@
                 <i class="fas fa-list-ul icon-gradient-blue"></i>
                 <span th:text="${titreListe}">Liste des demandes</span>
             </h1>
-            <div>
+            <div class="d-flex flex-wrap gap-2">
+                <a th:replace="~{fragment/extraction :: bouton('demandes', ${urlPagination})}"></a>
                 <!-- Liste des demandes autres : création d'une demande autre ; sinon demande de matériel -->
                 <a th:if="${typeDemande == 'AUTRE'}" th:href="@{/demande/add(type='AUTRE')}" class="btn btn-gradient-green">
                     <i class="fas fa-plus-circle me-1"></i> Nouvelle demande autre
@@ -42,31 +43,22 @@
                     <!-- N° demande -->
                     <div class="col-md-2">
                         <label class="form-label mb-1">N° demande</label>
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="fas fa-hashtag"></i></span>
-                            <input class="form-control" type="text" name="num"
+                        <input class="form-control" type="text" name="num"
                                    th:value="${num}" placeholder="DM..." />
-                        </div>
                     </div>
 
                     <!-- Demandeur -->
                     <div class="col-md-3">
                         <label class="form-label mb-1">Demandeur</label>
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="far fa-user"></i></span>
-                            <input class="form-control" type="text" name="demandeur"
+                        <input class="form-control" type="text" name="demandeur"
                                    th:value="${demandeur}" placeholder="Nom / Prénom ..." />
-                        </div>
                     </div>
 
                     <!-- Motif évoqué -->
                     <div class="col-md-3">
                         <label class="form-label mb-1">Motif évoqué</label>
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="fas fa-comment-alt"></i></span>
-                            <input class="form-control" type="text" name="motif"
+                        <input class="form-control" type="text" name="motif"
                                    th:value="${motif}" placeholder="Motif..." />
-                        </div>
                     </div>
 
                     <!-- Type -->
@@ -97,7 +89,8 @@
                     <div class="col-md-2">
                     <label class="form-label mb-1">Statut</label>
                         <select class="form-select" name="statut">
-                            <option value="0" th:selected="${statut == null || statut == 0}">Tous, sauf refusées</option>
+                            <option value="0" th:selected="${statut == null || statut == 0}"
+                                    th:text="${refuseesMasquees} ? 'Tous, sauf refusées' : 'Tous'">Tous, sauf refusées</option>
 
                             <th:block th:if="${statutFiltre != null}">
                                 <option th:each="entry : ${statutFiltre.entrySet()}"
@@ -133,19 +126,13 @@
                     <!-- Date début -->
                     <div class="col-md-2">
                         <label class="form-label mb-1">Date début</label>
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="far fa-calendar"></i></span>
-                            <input class="form-control" type="date" name="dateFrom" th:value="${dateFrom}">
-                        </div>
+                        <input class="form-control" type="date" name="dateFrom" th:value="${dateFrom}">
                     </div>
 
                     <!-- Date fin -->
                     <div class="col-md-2">
                         <label class="form-label mb-1">Date fin</label>
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="far fa-calendar-check"></i></span>
-                            <input class="form-control" type="date" name="dateTo" th:value="${dateTo}">
-                        </div>
+                        <input class="form-control" type="date" name="dateTo" th:value="${dateTo}">
                     </div>
 
                     <!-- Portée -->
@@ -163,7 +150,7 @@
 
 
                     <!-- Boutons -->
-                    <div class="col-md-12 d-flex gap-2 mt-2">
+                    <div class="col-md d-flex gap-2 align-items-end">
 <!--                        <label class="form-label mb-1 d-none d-md-block">&nbsp;</label>-->
                         <button class="btn btn-gradient-blue" type="submit" title="Filtrer">
                             <i class="fas fa-filter me-1"></i>Filtrer
@@ -188,13 +175,12 @@
             <div class="card-body">
 
                 <!-- total -->
-                <div class="text-end text-muted small mb-2">
-                    <span th:text="${demandesMeres.totalElements}"></span> ligne(s)
-                </div>
+                <div class="text-muted small mb-2"
+                     th:text="${demandesMeres.totalElements} + ' demande(s)'"></div>
 
                 <!-- Tableau -->
                 <div class="table-responsive">
-                    <table id="demandeTable" class="table table-striped table-hover table-bordered dt-head-gradient">
+                    <table id="demandeTable" class="table table-hover align-middle">
                         <thead>
                         <tr>
                             <!-- Tri ID -->
@@ -205,7 +191,6 @@
                                     dateFrom=${dateFrom},dateTo=${dateTo},scope=${scope},
                                     sort='id',dir=${dir=='asc'?'desc':'asc'})}"
                                 >
-                                    <i class="fas fa-hashtag me-2 icon-gradient-light-blue"></i>
                                     N° de la demande
                                 </a>
                             </th>
@@ -218,16 +203,15 @@
                                     dateFrom=${dateFrom},dateTo=${dateTo},scope=${scope},
                                     sort='dateDemande',dir=${dir=='asc'?'desc':'asc'})}"
                                 >
-                                    <i class="far fa-clock me-2 icon-gradient-light-blue"></i>
                                     Date Demande
                                 </a>
                             </th>
 
                             <th th:if="${showDemandeurColumn}">
-                                <i class="far fa-user me-2 icon-gradient-light-blue"></i>Demandeur
+                                Demandeur
                             </th>
                             <th>Motif évoqué</th>
-<!--                            <th sec:authorize="hasAnyRole('ROLE_ADMIN','ROLE_MOYENS_GENERAUX')"><i class="fas fa-tags me-2 icon-gradient-light-blue"></i>Type de demande</th>-->
+<!--                            <th sec:authorize="hasAnyRole('ROLE_ADMIN','ROLE_MOYENS_GENERAUX')">Type de demande</th>-->
                             <th>Type</th>
                             <th>Priorité</th>
                             <th>Statut</th>
@@ -236,11 +220,12 @@
 
                         <tbody>
                         <!-- Pageable -->
-                        <tr th:each="demande : ${demandesMeres.content}"
-                            class="clickable-row"
-                            th:attr="data-href=@{/demande/fiche/{id}(id=${demande.id}, returnUrl=${returnUrl})}">
-
-                            <td th:text="${demande.id}"></td>
+                        <tr th:each="demande : ${demandesMeres.content}">
+                            <td>
+                                <a class="fw-semibold text-decoration-none"
+                                   th:href="@{/demande/fiche/{id}(id=${demande.id}, returnUrl=${returnUrl})}"
+                                   th:text="${demande.id}"></a>
+                            </td>
                             <td th:text="${#temporals.format(demande.dateDemande, 'dd/MM/yyyy HH:mm')}"></td>
                             <td th:if="${showDemandeurColumn}">
                                 <div th:if="${demande.demandeur != null}">
@@ -300,7 +285,22 @@
                                       th:classappend="${badgeClasses[demande.statut] ?: 'badge-info'}">
                                     <span th:text="${statutLabels[demande.statut] ?: 'INCONNU'}"></span>
                                 </span>
+
+                                <!-- Passage par le CODEP (l'attente CODEP a déjà son propre statut) -->
+                                <div th:if="${demande.valideeParCodep}" class="mt-1">
+                                    <span class="badge-status badge-orange"
+                                          title="Demande validée par le Comité de dépense">
+                                        <i class="fas fa-gavel me-1"></i>Validée CODEP
+                                    </span>
+                                </div>
+                                <div th:if="${demande.refuseeApresCodep}" class="mt-1">
+                                    <span class="badge-status badge-orange"
+                                          title="Demande passée par le Comité de dépense">
+                                        <i class="fas fa-gavel me-1"></i>Passée en CODEP
+                                    </span>
+                                </div>
                             </td>
+                        </tr>
 
                         <tr th:if="${demandesMeres.totalElements == 0}">
                             <td class="text-center text-muted py-4"
@@ -319,28 +319,6 @@
         </div>
     </section>
 </div>
-<script th:inline="javascript">
-    /*<![CDATA[*/
-    document.addEventListener("DOMContentLoaded", () => {
-        document.querySelectorAll("tr.clickable-row").forEach(row => {
-            row.addEventListener("click", (e) => {
-                // Si on clique sur un lien/bouton/input à l'intérieur, on laisse le comportement normal
-                if (e.target.closest("a, button, input, select, textarea, label")) return;
-
-                const href = row.getAttribute("data-href");
-                if (!href) return;
-
-                // Ctrl/Cmd click => nouvel onglet
-                if (e.ctrlKey || e.metaKey) {
-                    window.open(href, "_blank");
-                } else {
-                    window.location.href = href;
-                }
-            });
-        });
-    });
-    /*]]>*/
-</script>
 
 </body>
 </html>

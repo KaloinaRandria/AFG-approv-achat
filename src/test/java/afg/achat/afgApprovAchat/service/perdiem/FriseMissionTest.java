@@ -5,13 +5,13 @@ import afg.achat.afgApprovAchat.model.perdiem.Mission;
 import afg.achat.afgApprovAchat.model.perdiem.ValidationMission;
 import afg.achat.afgApprovAchat.model.perdiem.ValidationMission.Decision;
 import afg.achat.afgApprovAchat.model.utilisateur.Utilisateur;
-import afg.achat.afgApprovAchat.service.perdiem.FriseMission.Etape;
-import afg.achat.afgApprovAchat.service.perdiem.FriseMission.Etat;
+import afg.achat.afgApprovAchat.service.workflow.FriseCircuit.Etape;
+import afg.achat.afgApprovAchat.service.workflow.FriseCircuit.Etat;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static afg.achat.afgApprovAchat.service.perdiem.FriseMission.Etat.*;
+import static afg.achat.afgApprovAchat.service.workflow.FriseCircuit.Etat.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FriseMissionTest {
@@ -81,7 +81,7 @@ class FriseMissionTest {
 
     private static Mission mission(EtapeMission statut) {
         Mission m = new Mission();
-        m.setId(7);
+        m.setId("MS00000007");
         m.setStatut(statut);
         return m;
     }

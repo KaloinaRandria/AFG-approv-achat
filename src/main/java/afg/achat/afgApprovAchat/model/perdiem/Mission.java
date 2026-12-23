@@ -4,6 +4,8 @@ import afg.achat.afgApprovAchat.model.CentreBudgetaire;
 import afg.achat.afgApprovAchat.model.util.Devise;
 import afg.achat.afgApprovAchat.model.util.Transport;
 import afg.achat.afgApprovAchat.model.utilisateur.Utilisateur;
+import afg.achat.afgApprovAchat.service.securite.Habilitations;
+import afg.achat.afgApprovAchat.service.util.IdGenerator;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -31,10 +33,14 @@ public class Mission {
 
     public static final String VILLE_DEPART_PAR_DEFAUT = "Antananarivo";
 
+    /** Préfixe de l'identifiant (MS00000001), comme DM, BC ou BL pour les autres documents. */
+    public static final String PREFIXE_ID = "MS";
+    /** Séquence qui fournit le numéro de l'identifiant (créée par le SERIAL d'origine). */
+    public static final String SEQUENCE_ID = "mission_id_mission_seq";
+
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id_mission")
-    Integer id;
+    @Column(name = "id_mission", length = 20)
+    String id;
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "id_missionnaire", referencedColumnName = "id_utilisateur", nullable = false)
@@ -186,6 +192,40 @@ public class Mission {
 
     @Column(name = "date_annulation")
     LocalDateTime dateAnnulation;
+
+    /** Attribue l'identifiant d'une nouvelle mission : MS + numéro sur 8 chiffres. */
+    public void setId(IdGenerator idGenerator) {
+        this.id = idGenerator.generateId(PREFIXE_ID, SEQUENCE_ID);
+    }
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    /** Le missionnaire est le S.G. : sa mission est validée par le D.G. à l'étape VALIDATION_SG. */
+    public boolean missionnaireEstSG() {
+        return Habilitations.compteARole(missionnaire, EtapeMission.VALIDATION_SG.getRoleRequis());
+    }
+
+    /** Rôle de qui agit à l'étape en cours de cette mission (D.G. au lieu du S.G. pour une mission du S.G.). */
+    public String roleRequis() {
+        return statut == null ? null : statut.roleRequisPour(missionnaireEstSG());
+    }
+
+    /** Qui agit à l'étape en cours de cette mission (libellé). */
+    public String valideur() {
+        return valideurDe(statut);
+    }
+
+    /** Qui agit à l'étape indiquée pour cette mission (libellé), par exemple dans l'historique. */
+    public String valideurDe(EtapeMission etape) {
+        return etape == null ? null : etape.valideurPour(missionnaireEstSG());
+    }
+
+    /** Fonction du signataire de l'ordre de mission. */
+    public String fonctionSignataire() {
+        return missionnaireEstSG() ? "Directeur Général" : "Secrétaire Général";
+    }
 
     public boolean estBrouillon() {
         return statut == EtapeMission.BROUILLON;

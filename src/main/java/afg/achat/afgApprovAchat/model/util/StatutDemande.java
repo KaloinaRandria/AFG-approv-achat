@@ -24,6 +24,10 @@ public final class StatutDemande {
     // ----- Etat final négatif -----
     public static final int REFUSE = -1;
 
+    // ----- Demande validée puis abandonnée avant tout engagement (commande, sortie, paiement) -----
+    // (les requêtes de statistiques l'écartent avec la valeur littérale -2)
+    public static final int ANNULEE = -2;
+
     public static String getLibelle(int statut) {
         return switch (statut) {
             case BROUILLON     -> "Brouillon";
@@ -35,6 +39,7 @@ public final class StatutDemande {
             case DECISION_CODEP -> "Décision CODEP";
             case VALIDE -> "Validée";
             case REFUSE        -> "Refusée";
+            case ANNULEE       -> "Annulée";
             default            -> "Étape inconnue";
         };
     }

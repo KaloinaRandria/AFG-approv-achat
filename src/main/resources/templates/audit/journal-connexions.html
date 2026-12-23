@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Journal des connexions</title>
+    <th:block th:insert="~{fragment/load_css :: load_css}"></th:block>
+    <th:block th:insert="~{fragment/font :: font}"></th:block>
+    <th:block th:insert="~{fragment/load_script :: load_script}"></th:block>
+</head>
+<body>
+<div th:replace="~{fragment/sidebar :: sidebar}"></div>
+<div class="main-content">
+    <section>
+        <div th:replace="~{fragment/load_pop_up :: pop_up}"></div>
+
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+            <div>
+                <h1 class="fw-bold text-gradient-blue mb-1">
+                    <i class="fas fa-sign-in-alt icon-gradient-blue"></i> Journal des connexions
+                </h1>
+                <div class="text-muted small">Connexions, échecs et déconnexions. Ce journal ne se modifie pas. Une saisie qui n'est pas une adresse e-mail
+                    n'est pas conservée : ce pourrait être un mot de passe.</div>
+            </div>
+            <a th:replace="~{fragment/extraction :: bouton('connexions', ${urlPagination})}"></a>
+        </div>
+
+        <div class="card shadow-lg border-0 mb-3">
+            <div class="card-body">
+                <form method="get" th:action="@{/audit/connexions}" class="row g-2 align-items-end">
+                    <div class="col-md-2">
+                        <label class="form-label mb-1" for="fEvenement">Événement</label>
+                        <select class="form-select" id="fEvenement" name="evenement">
+                            <option value="">Tous</option>
+                            <option th:each="x : ${evenements}" th:value="${x.name()}" th:text="${x.libelle}"
+                                    th:selected="${evenement == x.name()}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label mb-1" for="fTexte">Recherche</label>
+                        <input class="form-control" type="text" id="fTexte" name="texte" th:value="${texte}"
+                               placeholder="Nom, e-mail ou adresse IP">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label mb-1" for="fDu">Du</label>
+                        <input class="form-control" type="date" id="fDu" name="du" th:value="${du}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label mb-1" for="fAu">Au</label>
+                        <input class="form-control" type="date" id="fAu" name="au" th:value="${au}">
+                    </div>
+                    <div th:replace="~{fragment/pagination :: taille(${size})}"></div>
+                    <div class="col-md-4 d-flex gap-2 align-items-end">
+                        <button class="btn btn-gradient-blue" type="submit">
+                            <i class="fas fa-filter me-1"></i>Filtrer
+                        </button>
+                        <a class="btn btn-outline-secondary" th:href="@{/audit/connexions}">Réinitialiser</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-lg border-0">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Événement</th>
+                            <th>Compte</th>
+                            <th>Motif</th>
+                            <th>Adresse IP</th>
+                            <th>Navigateur</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${lignes.totalElements == 0}">
+                            <td colspan="6" class="text-center text-muted py-4">Aucune connexion enregistrée.</td>
+                        </tr>
+                        <tr th:each="l : ${lignes.content}">
+                            <td class="text-nowrap" th:text="${l.date != null ? #temporals.format(l.date, 'dd/MM/yyyy HH:mm') : '—'}"></td>
+                            <td><span class="badge" th:classappend="${l.evenement.badge}" th:text="${l.evenement.libelle}"></span></td>
+                            <td>
+                                <div th:if="${l.utilisateur != null}" th:text="${l.utilisateur.nom + ' ' + l.utilisateur.prenom}"></div>
+                                <div class="text-muted small" th:text="${l.identifiant ?: 'Saisie non conservée'}"></div>
+                            </td>
+                            <td th:text="${l.motif ?: ''}"></td>
+                            <td class="text-nowrap" th:text="${l.adresseIp ?: '—'}"></td>
+                            <td class="small text-muted text-break" th:text="${l.navigateur ?: ''}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div th:replace="~{fragment/pagination :: pagination(${lignes}, ${urlPagination})}"></div>
+            </div>
+        </div>
+    </section>
+</div>
+</body>
+</html>

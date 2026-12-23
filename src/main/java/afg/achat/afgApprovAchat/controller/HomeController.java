@@ -15,7 +15,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.WebAttributes;
 import org.springframework.stereotype.Controller;
@@ -287,12 +286,7 @@ public class HomeController {
         Utilisateur current = utilisateurService.getUtilisateurByMail(
                 ((Utilisateur) auth.getPrincipal()).getMail());
 
-        boolean isAdminOrSpecial = auth.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(r -> Set.of(
-                        "ROLE_ADMIN","ROLE_MOYENS_GENERAUX","ROLE_CONTROLEUR",
-                        "ROLE_DFC","ROLE_SG"
-                ).contains(r));
+        boolean isAdminOrSpecial = afg.achat.afgApprovAchat.service.workflow.WorkflowService.estBackoffice(auth);
 
         // ── Périmètre ────────────────────────────────────────────────────
         List<Integer> visibleIds  = utilisateurService.getIdsUtilisateurVisible(current.getId());

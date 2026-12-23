@@ -44,6 +44,7 @@ public class InventaireController {
 
     // ── Historique ───────────────────────────────────────────────────────────
 
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')")
     @GetMapping("/inventaires")
     public String liste(Model model, HttpServletRequest request,
                         @RequestParam(required = false) String statut,
@@ -108,6 +109,7 @@ public class InventaireController {
 
     // ── Fiche (comptage, validation, consultation) ───────────────────────────
 
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')")
     @GetMapping("/inventaire/{id}")
     public String fiche(@PathVariable int id, Model model, RedirectAttributes ra) {
         Inventaire inv;
@@ -134,6 +136,7 @@ public class InventaireController {
     }
 
     /** Feuille de comptage imprimable, sans le stock théorique (comptage à l'aveugle). */
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')")
     @GetMapping("/inventaire/{id}/feuille")
     public String feuille(@PathVariable int id, Model model) {
         model.addAttribute("inv", inventaireService.getInventaire(id));

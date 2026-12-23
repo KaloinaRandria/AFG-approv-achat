@@ -18,6 +18,7 @@ import afg.achat.afgApprovAchat.repository.perdiem.MissionRepo;
 import afg.achat.afgApprovAchat.repository.perdiem.PosteCategoriePersonnelRepo;
 import afg.achat.afgApprovAchat.repository.util.TransportRepo;
 import afg.achat.afgApprovAchat.service.securite.Habilitations;
+import afg.achat.afgApprovAchat.service.util.IdGenerator;
 import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -73,6 +74,7 @@ public class MissionService {
     private final UtilisateurService utilisateurService;
     private final ValidationMissionRepo validationRepo;
     private final MissionNotificationService notificationService;
+    private final IdGenerator idGenerator;
     private final VerrouMission verrouMission;
 
     /** Données saisies dans le formulaire ; les identifiants facultatifs peuvent être {@code null}. */
@@ -114,7 +116,7 @@ public class MissionService {
 
     /**
      * Consulter : missionnaire, auteur de la saisie ; une fois soumise, aussi les acteurs du circuit
-     * (RH, contrôleur de gestion, S.G.) et l'administrateur.
+     * (RH, contrôleur de gestion, S.G., D.G.) et l'administrateur.
      */
     public static boolean peutConsulter(Mission m, Utilisateur u, Authentication auth) {
         if (m == null) return false;
@@ -122,7 +124,7 @@ public class MissionService {
         if (m.estBrouillon()) return false;
         if (peutVoirToutes(auth)
                 || Habilitations.aRole(auth, EtapeMission.VALIDATION_CG.getRoleRequis())
-                || Habilitations.aRole(auth, EtapeMission.VALIDATION_SG.getRoleRequis())) {
+                || EtapeMission.VALIDATION_SG.rolesPossibles().stream().anyMatch(r -> Habilitations.aRole(auth, r))) {
             return true;
         }
         // Finance : missions dont l'ordre est émis (paiements), y compris annulées (reversement)
@@ -130,19 +132,19 @@ public class MissionService {
                 && (m.getStatut().estApresEmission() || m.getNumeroOm() != null);
     }
 
-    /** Liste de toutes les missions : rôle RH ou administrateur. */
+    /** Liste de toutes les missions : rôle RH, administrateur, ou audit (lecture seule). */
     public static boolean peutVoirToutes(Authentication auth) {
-        return Habilitations.estAdmin(auth) || Habilitations.aRole(auth, Habilitations.RH);
+        return Habilitations.estAdmin(auth) || Habilitations.aRole(auth, Habilitations.RH) || Habilitations.estAudit(auth);
     }
 
     // ── Lecture ──────────────────────────────────────────────────────────────
 
-    public Mission mission(int id) {
+    public Mission mission(String id) {
         return missionRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("Mission introuvable."));
     }
 
     /** Mission consultable par l'utilisateur. */
-    public Mission consulter(int id, Utilisateur u, Authentication auth) {
+    public Mission consulter(String id, Utilisateur u, Authentication auth) {
         Mission m = mission(id);
         if (!peutConsulter(m, u, auth)) {
             throw new AccessDeniedException("Vous n'avez pas accès à cette mission.");
@@ -156,7 +158,7 @@ public class MissionService {
 
     public Page<Mission> toutes(Authentication auth, Utilisateur u, EtapeMission statut, Pageable pageable) {
         if (!peutVoirToutes(auth)) {
-            throw new AccessDeniedException("La liste de toutes les missions est réservée aux RH.");
+            throw new AccessDeniedException("La liste de toutes les missions est réservée aux RH et à l'audit.");
         }
         return missionRepo.findToutes(u.getId(), statut, pageable);
     }
@@ -247,11 +249,12 @@ public class MissionService {
      * @throws IllegalArgumentException saisie incomplète, dates incohérentes ou chevauchement
      */
     @Transactional
-    public Mission enregistrerBrouillon(Integer id, Saisie s, Utilisateur u, Authentication auth) {
+    public Mission enregistrerBrouillon(String id, Saisie s, Utilisateur u, Authentication auth) {
         verifierDroitDeSaisie(auth);
         Mission m;
-        if (id == null) {
+        if (id == null || id.isBlank()) {
             m = new Mission();
+            m.setId(idGenerator);
             m.setSaisiPar(u);
             m.setStatut(EtapeMission.BROUILLON);
             m.setDateCreation(LocalDateTime.now());
@@ -308,7 +311,7 @@ public class MissionService {
      * @throws IllegalArgumentException per diem non calculé (catégorie absente ou pas de taux validé)
      */
     @Transactional
-    public Mission soumettre(int id, Utilisateur u, Authentication auth) {
+    public Mission soumettre(String id, Utilisateur u, Authentication auth) {
         verifierDroitDeSaisie(auth);
         Mission m = verrouMission.verrouiller(id, null);   // brouillon exigé ci-dessous
         verifierModifiable(m, u);
@@ -334,7 +337,7 @@ public class MissionService {
 
     /** L'auteur supprime son brouillon (suppression réelle : un brouillon n'a ni numéro ni historique). */
     @Transactional
-    public void supprimer(int id, Utilisateur u, Authentication auth) {
+    public void supprimer(String id, Utilisateur u, Authentication auth) {
         verifierDroitDeSaisie(auth);
         Mission m = verrouMission.verrouiller(id, null);   // brouillon exigé ci-dessous
         verifierModifiable(m, u);

@@ -62,6 +62,46 @@ class PaiementDirectServiceTest {
     }
 
     @Test
+    void annuleLePaiementEnGardantLaTransmission() {
+        LocalDateTime transmission = LocalDateTime.of(2026, 12, 8, 10, 0);
+        paiement.setDateTransmission(transmission);
+
+        service.annuler(demande);
+
+        assertThat(paiement.getStatut()).isEqualTo(PaiementDirect.StatutPaiementDirect.ANNULE);
+        assertThat(paiement.getDateTransmission()).isEqualTo(transmission);
+        assertThat(demande.getStatutTransmissionFinance()).isEqualTo(DemandeMere.StatutTransmissionFinance.ANNULEE);
+        verify(repo).save(paiement);
+        // Un paiement annulé ne se paie plus, même si la demande était encore vue comme validée
+        assertThat(service.marquerCommePayee(demande, finance, null, null)).isFalse();
+    }
+
+    @Test
+    void lAnnulationDemandeeBloqueLePaiementJusquAuRefus() {
+        service.demanderAnnulation(demande, finance, "Doublon");
+
+        assertThat(service.getAnnulationEnAttente(demande)).containsSame(paiement);
+        assertThatThrownBy(() -> service.marquerCommePayee(demande, finance, null, null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("annulation");
+        assertThat(paiement.getStatut()).isEqualTo(PaiementDirect.StatutPaiementDirect.TRANSMISE_FINANCE);
+
+        service.refuserAnnulation(paiement);
+
+        assertThat(service.getAnnulationEnAttente(demande)).isEmpty();
+        assertThat(service.marquerCommePayee(demande, finance, null, null)).isTrue();
+    }
+
+    @Test
+    void unPaiementFaitNeSAnnulePas() {
+        paiement.setStatut(PaiementDirect.StatutPaiementDirect.PAYEE);
+
+        assertThatThrownBy(() -> service.annuler(demande)).isInstanceOf(IllegalStateException.class);
+
+        assertThat(paiement.getStatut()).isEqualTo(PaiementDirect.StatutPaiementDirect.PAYEE);
+        verify(repo, never()).save(any());
+    }
+
+    @Test
     void enregistreLeTauxSaisiParLaFinance() {
         enEuros();
 

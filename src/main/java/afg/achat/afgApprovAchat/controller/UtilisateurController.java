@@ -240,6 +240,7 @@ public class UtilisateurController {
      * Liste des utilisateurs : recherche (nom, prénom, email), service, rôle, statut,
      * tri par colonne et pagination. Par défaut, seuls les comptes actifs sont affichés.
      */
+    @PreAuthorize("hasAnyRole('ADMIN','IT','AUDIT')")
     @GetMapping("/list")
     public String listUtilisateurs(
             @RequestParam(defaultValue = "")       String  q,
@@ -473,6 +474,7 @@ public class UtilisateurController {
     // -------------------------------------------------------
 
     /** Demandes en attente (avec ce qui change) et dernières décisions. */
+    @PreAuthorize("hasAnyRole('ADMIN','IT','AUDIT')")
     @GetMapping("/demandes")
     public String demandes(Model model) {
         Authentication auth = auth();

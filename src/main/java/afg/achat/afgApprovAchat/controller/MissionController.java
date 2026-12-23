@@ -10,6 +10,7 @@ import afg.achat.afgApprovAchat.service.perdiem.MissionService.Calcul;
 import afg.achat.afgApprovAchat.service.perdiem.MissionWorkflowService;
 import afg.achat.afgApprovAchat.service.perdiem.MissionReglementService;
 import afg.achat.afgApprovAchat.model.perdiem.PaiementMission;
+import org.springframework.util.StringUtils;
 import org.springframework.data.domain.PageImpl;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -60,7 +61,7 @@ public class MissionController {
     /** Champs du formulaire de saisie (dates au format ISO des champs {@code type="date"}). */
     @Data
     public static class MissionForm {
-        Integer id;
+        String id;
         Integer idMissionnaire;
         Civilite civilite;
         Integer idCategorie;
@@ -139,14 +140,14 @@ public class MissionController {
     // ── Saisie ───────────────────────────────────────────────────────────────
 
     @GetMapping("/saisie")
-    public String saisie(@RequestParam(name = "id", required = false) Integer id, Model model, RedirectAttributes ra) {
+    public String saisie(@RequestParam(name = "id", required = false) String id, Model model, RedirectAttributes ra) {
         Utilisateur moi = connecte();
         if (!MissionService.peutSaisir(auth())) {
             ra.addFlashAttribute("ko", "Seuls les RH (MAKER) saisissent les missions.");
             return "redirect:/mission/liste";
         }
         MissionForm form;
-        if (id != null) {
+        if (StringUtils.hasText(id)) {
             Mission m = missionService.mission(id);
             if (!MissionService.peutModifier(m, moi, auth())) {
                 ra.addFlashAttribute("ko", "Seul l'auteur d'un brouillon peut le modifier.");
@@ -209,6 +210,9 @@ public class MissionController {
             ra.addFlashAttribute("ko", "Seuls les RH (MAKER) saisissent les missions.");
             return "redirect:/mission/liste";
         }
+        if (!StringUtils.hasText(form.getId())) {
+            form.setId(null);   // champ caché vide : création
+        }
         Mission m;
         try {
             m = missionService.enregistrerBrouillon(form.getId(), form.saisie(), moi, auth());
@@ -224,7 +228,7 @@ public class MissionController {
     }
 
     @PostMapping("/{id}/soumettre")
-    public String soumettre(@PathVariable int id, RedirectAttributes ra) {
+    public String soumettre(@PathVariable String id, RedirectAttributes ra) {
         try {
             missionService.soumettre(id, connecte(), auth());
             ra.addFlashAttribute("ok", "Mission soumise : en attente de validation par le DRH.");
@@ -235,7 +239,7 @@ public class MissionController {
     }
 
     @PostMapping("/{id}/supprimer")
-    public String supprimer(@PathVariable int id, RedirectAttributes ra) {
+    public String supprimer(@PathVariable String id, RedirectAttributes ra) {
         try {
             missionService.supprimer(id, connecte(), auth());
             ra.addFlashAttribute("ok", "Brouillon supprimé.");
@@ -249,7 +253,7 @@ public class MissionController {
     // ── Fiche ────────────────────────────────────────────────────────────────
 
     @GetMapping("/{id}")
-    public String fiche(@PathVariable int id, Model model, RedirectAttributes ra) {
+    public String fiche(@PathVariable String id, Model model, RedirectAttributes ra) {
         Utilisateur moi = connecte();
         Mission m;
         try {
@@ -299,7 +303,7 @@ public class MissionController {
     // ── Lot 5 : paiement, décompte de retour, annulation ─────────────────────
 
     @PostMapping("/{id}/regler")
-    public String regler(@PathVariable int id,
+    public String regler(@PathVariable String id,
                          @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                          @RequestParam(name = "modeReglement", required = false) PaiementMission.ModeReglement mode,
                          @RequestParam(name = "reference", required = false) String reference,
@@ -314,7 +318,7 @@ public class MissionController {
     }
 
     @PostMapping("/{id}/decompte")
-    public String saisirDecompte(@PathVariable int id,
+    public String saisirDecompte(@PathVariable String id,
                                  @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                                  @RequestParam(name = "dateDepartReelle", required = false)
                                  @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate depart,
@@ -331,7 +335,7 @@ public class MissionController {
     }
 
     @PostMapping("/{id}/decompte/valider")
-    public String validerDecompte(@PathVariable int id,
+    public String validerDecompte(@PathVariable String id,
                                   @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                                   @RequestParam(name = "commentaire", required = false) String commentaire,
                                   RedirectAttributes ra) {
@@ -342,7 +346,7 @@ public class MissionController {
     }
 
     @PostMapping("/{id}/decompte/renvoyer")
-    public String renvoyerDecompte(@PathVariable int id,
+    public String renvoyerDecompte(@PathVariable String id,
                                    @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                                    @RequestParam(name = "commentaire", required = false) String commentaire,
                                    RedirectAttributes ra) {
@@ -353,7 +357,7 @@ public class MissionController {
     }
 
     @PostMapping("/{id}/annuler")
-    public String annuler(@PathVariable int id,
+    public String annuler(@PathVariable String id,
                           @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                           @RequestParam(name = "motif", required = false) String motif,
                           RedirectAttributes ra) {
@@ -364,7 +368,7 @@ public class MissionController {
     }
 
     /** Exécute l'action, affiche son message (ok) ou l'erreur (ko), puis revient à la fiche. */
-    private static String action(int id, RedirectAttributes ra, java.util.function.Supplier<String> action) {
+    private static String action(String id, RedirectAttributes ra, java.util.function.Supplier<String> action) {
         try {
             ra.addFlashAttribute("ok", action.get());
         } catch (IllegalArgumentException | AccessDeniedException e) {
@@ -374,7 +378,7 @@ public class MissionController {
     }
 
     @PostMapping("/{id}/approuver")
-    public String approuver(@PathVariable int id,
+    public String approuver(@PathVariable String id,
                             @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                             @RequestParam(name = "commentaire", required = false) String commentaire,
                             @RequestParam(name = "idCentreBudgetaire", required = false) Integer idCentreBudgetaire,
@@ -391,7 +395,7 @@ public class MissionController {
     }
 
     @PostMapping("/{id}/refuser")
-    public String refuser(@PathVariable int id,
+    public String refuser(@PathVariable String id,
                           @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                           @RequestParam(name = "commentaire", required = false) String commentaire,
                           RedirectAttributes ra) {
@@ -405,7 +409,7 @@ public class MissionController {
     }
 
     @PostMapping("/{id}/renvoyer")
-    public String renvoyer(@PathVariable int id,
+    public String renvoyer(@PathVariable String id,
                            @RequestParam(name = "etapeVue", required = false) EtapeMission etapeVue,
                            @RequestParam(name = "commentaire", required = false) String commentaire,
                            RedirectAttributes ra) {
@@ -421,7 +425,7 @@ public class MissionController {
     // ── Ordre de mission (impression / PDF) ──────────────────────────────────
 
     @GetMapping("/{id}/ordre-mission")
-    public String ordreMission(@PathVariable int id, Model model, RedirectAttributes ra) {
+    public String ordreMission(@PathVariable String id, Model model, RedirectAttributes ra) {
         Mission m;
         try {
             m = missionService.consulter(id, connecte(), auth());

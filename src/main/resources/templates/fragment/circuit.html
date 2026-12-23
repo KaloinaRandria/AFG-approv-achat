@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Frise d'un circuit de validation, commune aux fiches demande, bon de commande et mission.
+     etapes : List<FriseCircuit.Etape> (FriseDemande, FriseBonCommande, FriseMission). Style : .ui-steps (commun.css). -->
+<div th:fragment="frise(etapes)" class="ui-steps">
+    <div class="ui-step" th:each="e : ${etapes}" th:classappend="${e.etat.classe}">
+        <span class="ui-step-dot"><i class="fas" th:classappend="${e.iconeAffichee()}"></i></span>
+        <div class="ui-step-text">
+            <div class="ui-step-label" th:text="${e.libelle}">Étape</div>
+            <div class="ui-step-value"
+                 th:text="${e.acteur != null
+                            ? (e.acteur.prenom != null ? e.acteur.prenom + ' ' : '') + e.acteur.nom
+                            : (e.estFaite() ? 'Fait'
+                            : (e.etat.name() == 'REFUSE' ? 'Refusé'
+                            : (e.etat.name() == 'ANNULEE_ICI' ? 'Annulé'
+                            : (e.etat.name() == 'ABANDONNE' ? '—' : 'En attente'))))}">En attente</div>
+            <div class="ui-step-date" th:if="${e.date != null}"
+                 th:text="${(e.etat.name() == 'REFUSE' ? 'Refusé le ' : (e.etat.name() == 'ANNULEE_ICI' ? 'Annulé le ' : ''))
+                            + #temporals.format(e.date, 'dd/MM/yyyy HH:mm')}"></div>
+            <div class="ui-step-date" th:if="${e.date == null and e.estEnAttente() and e.qui != null and !#strings.isEmpty(e.qui) and e.qui != e.libelle}"
+                 th:text="${e.qui}"></div>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

@@ -152,45 +152,7 @@
         <div class="no-print card mb-3" th:if="${bonCommandeMere.estManuel()}">
             <div class="card-header">Circuit de validation</div>
             <div class="card-body">
-                <div class="ui-steps">
-                    <div class="ui-step" th:classappend="${bonCommandeMere.createur != null} ? 'done'">
-                        <span class="ui-step-dot"><i class="fas fa-pen"></i></span>
-                        <div class="ui-step-text">
-                            <div class="ui-step-label">Création</div>
-                            <div class="ui-step-value"
-                                 th:text="${bonCommandeMere.createur != null ? bonCommandeMere.createur.prenom + ' ' + bonCommandeMere.createur.nom : '—'}"></div>
-                        </div>
-                    </div>
-                    <div class="ui-step" th:classappend="${bonCommandeMere.dateSoumission != null} ? 'done'">
-                        <span class="ui-step-dot"><i class="fas fa-paper-plane"></i></span>
-                        <div class="ui-step-text">
-                            <div class="ui-step-label">Soumission</div>
-                            <div class="ui-step-value" th:text="${bonCommandeMere.dateSoumission != null ? 'Soumis' : 'En attente'}"></div>
-                            <div class="ui-step-date" th:if="${bonCommandeMere.dateSoumission != null}"
-                                 th:text="${#temporals.format(bonCommandeMere.dateSoumission, 'dd/MM/yyyy HH:mm')}"></div>
-                        </div>
-                    </div>
-                    <div class="ui-step" th:classappend="${bonCommandeMere.valideMgPar != null} ? 'done'">
-                        <span class="ui-step-dot"><i class="fas fa-clipboard-check"></i></span>
-                        <div class="ui-step-text">
-                            <div class="ui-step-label">Moyens Généraux</div>
-                            <div class="ui-step-value"
-                                 th:text="${bonCommandeMere.valideMgPar != null ? bonCommandeMere.valideMgPar.prenom + ' ' + bonCommandeMere.valideMgPar.nom : 'En attente'}"></div>
-                            <div class="ui-step-date" th:if="${bonCommandeMere.valideMgPar != null and bonCommandeMere.dateValidationMg != null}"
-                                 th:text="${#temporals.format(bonCommandeMere.dateValidationMg, 'dd/MM/yyyy HH:mm')}"></div>
-                        </div>
-                    </div>
-                    <div class="ui-step" th:classappend="${bonCommandeMere.valideSgPar != null} ? 'done'">
-                        <span class="ui-step-dot"><i class="fas fa-stamp"></i></span>
-                        <div class="ui-step-text">
-                            <div class="ui-step-label">S.G.</div>
-                            <div class="ui-step-value"
-                                 th:text="${bonCommandeMere.valideSgPar != null ? bonCommandeMere.valideSgPar.prenom + ' ' + bonCommandeMere.valideSgPar.nom : 'En attente'}"></div>
-                            <div class="ui-step-date" th:if="${bonCommandeMere.valideSgPar != null and bonCommandeMere.dateValidationSg != null}"
-                                 th:text="${#temporals.format(bonCommandeMere.dateValidationSg, 'dd/MM/yyyy HH:mm')}"></div>
-                        </div>
-                    </div>
-                </div>
+                <div th:replace="~{fragment/circuit :: frise(${frise})}"></div>
                 <div class="alert alert-warning mb-0 mt-3 py-2"
                      th:if="${bonCommandeMere.motifRejet != null and !#strings.isEmpty(bonCommandeMere.motifRejet)}">
                     <i class="fas fa-exclamation-triangle me-1"></i>
@@ -256,8 +218,8 @@
                                 <span class="bc-bl-icon"><i class="fas fa-clipboard-list"></i></span>
                                 <div class="min-w-0">
                                     <a th:href="@{/bonlivraison/fiche/{id}(id=${bl.id})}" th:text="${bl.id}"
-                                       sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX')"></a>
-                                    <span class="bc-bl-num" th:text="${bl.id}" sec:authorize="!hasAnyRole('ADMIN','MOYENS_GENERAUX')"></span>
+                                       sec:authorize="hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')"></a>
+                                    <span class="bc-bl-num" th:text="${bl.id}" sec:authorize="!hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')"></span>
                                     <div class="text-muted small">
                                         <span th:text="${#temporals.format(bl.dateReception, 'dd/MM/yyyy HH:mm')}"></span>
                                         <span th:if="${bl.description != null and !#strings.isEmpty(bl.description)}"

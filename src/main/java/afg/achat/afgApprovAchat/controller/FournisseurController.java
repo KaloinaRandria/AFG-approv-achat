@@ -72,6 +72,7 @@ public class FournisseurController {
         return "redirect:/fournisseur/list";
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')")
     @GetMapping("/list")
     public String getListFournisseur(@RequestParam(defaultValue = "0") int page,
                                      @RequestParam(defaultValue = "10") int size,
@@ -93,6 +94,7 @@ public class FournisseurController {
     }
 
     /** Recherche instantanée de la liste (index Lucene), même filtres que la page. */
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')")
     @GetMapping("/list/ajax")
     @ResponseBody
     public Page<FournisseurDTO> getListFournisseurAjax(@RequestParam(defaultValue = "0") int page,

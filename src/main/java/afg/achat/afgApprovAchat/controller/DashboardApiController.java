@@ -7,7 +7,6 @@ import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -37,12 +36,7 @@ public class DashboardApiController {
         Utilisateur current = utilisateurService.getUtilisateurByMail(
                 ((Utilisateur) auth.getPrincipal()).getMail());
 
-        boolean isAdminOrSpecial = auth.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(r -> Set.of(
-                        "ROLE_ADMIN","ROLE_MOYENS_GENERAUX","ROLE_CONTROLEUR",
-                        "ROLE_DFC","ROLE_SG"
-                ).contains(r));
+        boolean isAdminOrSpecial = afg.achat.afgApprovAchat.service.workflow.WorkflowService.estBackoffice(auth);
 
         List<Integer> visibleIds  = utilisateurService.getIdsUtilisateurVisible(current.getId());
         List<Integer> idsAValider = utilisateurService.getIdsUtilisateursAValider(current.getId());

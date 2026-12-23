@@ -125,7 +125,7 @@ public class MissionReglementService {
      * mission annulée → la mission reste annulée.
      */
     @Transactional
-    public Mission regler(int idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth, ModeReglement mode,
+    public Mission regler(String idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth, ModeReglement mode,
                           String reference, LocalDate dateReglement, String commentaire) {
         Mission m = verrouMission.verrouiller(idMission, etapeVue);
         if (!estFinance(auth)) {
@@ -175,7 +175,7 @@ public class MissionReglementService {
      * avec un commentaire obligatoire (prolongation, retour anticipé…).
      */
     @Transactional
-    public Mission saisirDecompte(int idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth,
+    public Mission saisirDecompte(String idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth,
                                   LocalDate departReel, LocalDate retourReel, String commentaire) {
         Mission m = verrouMission.verrouiller(idMission, etapeVue);
         if (m.getStatut() != EtapeMission.PAYEE) {
@@ -229,7 +229,7 @@ public class MissionReglementService {
 
     /** Le DRH valide le décompte : complément ou reversement à régler par la Finance. */
     @Transactional
-    public Mission validerDecompte(int idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth, String commentaire) {
+    public Mission validerDecompte(String idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth, String commentaire) {
         Mission m = decompteAValider(idMission, etapeVue, u, auth);
         BigDecimal ecart = m.ecartRegularisation();
         Type type = ecart.signum() > 0 ? Type.COMPLEMENT : Type.REVERSEMENT;
@@ -244,7 +244,7 @@ public class MissionReglementService {
 
     /** Le DRH renvoie le décompte au RH MAKER pour correction (commentaire obligatoire). */
     @Transactional
-    public Mission renvoyerDecompte(int idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth, String commentaire) {
+    public Mission renvoyerDecompte(String idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth, String commentaire) {
         Mission m = decompteAValider(idMission, etapeVue, u, auth);
         String motif = texte(commentaire);
         if (motif == null) throw new IllegalArgumentException("Indiquez ce qui est à corriger dans le décompte.");
@@ -263,7 +263,7 @@ public class MissionReglementService {
      * avance payée → reversement à enregistrer par la Finance. Le numéro d'OM reste attribué.
      */
     @Transactional
-    public Mission annuler(int idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth, String motif) {
+    public Mission annuler(String idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth, String motif) {
         Mission m = verrouMission.verrouiller(idMission, etapeVue);
         if (m.getStatut() != EtapeMission.EMISE && m.getStatut() != EtapeMission.PAYEE) {
             throw new IllegalArgumentException("Seule une mission émise, avant le décompte de retour, peut être annulée.");
@@ -302,7 +302,7 @@ public class MissionReglementService {
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private Mission decompteAValider(int idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth) {
+    private Mission decompteAValider(String idMission, EtapeMission etapeVue, Utilisateur u, Authentication auth) {
         Mission m = verrouMission.verrouiller(idMission, etapeVue);
         if (m.getStatut() != EtapeMission.REGULARISATION_DRH) {
             throw new IllegalArgumentException("Aucun décompte de retour en attente de validation.");

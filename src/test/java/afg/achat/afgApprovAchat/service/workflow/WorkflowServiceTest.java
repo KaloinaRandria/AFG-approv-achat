@@ -155,6 +155,11 @@ class WorkflowServiceTest {
         assertFalse(service.aAccesDemande(demande, current, finance));
         demande.setStatutTransmissionFinance(DemandeMere.StatutTransmissionFinance.TRANSMISE_FINANCE);
         assertTrue(service.aAccesDemande(demande, current, finance));
+        // Annulée : la Finance garde l'accès seulement si elle l'avait reçue
+        demande.setStatutTransmissionFinance(DemandeMere.StatutTransmissionFinance.ANNULEE);
+        assertFalse(service.aAccesDemande(demande, current, finance));
+        demande.setDateTransmissionFinance(java.time.LocalDateTime.of(2026, 12, 8, 10, 0));
+        assertTrue(service.aAccesDemande(demande, current, finance));
     }
 
     @Test
@@ -522,6 +527,15 @@ class WorkflowServiceTest {
                 () -> service.approuver(demande, current, auth("ROLE_ADMIN"), cmd));
 
         assertTrue(e.getMessage().startsWith("Cette demande a déjà été traitée"));
+        verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
+    }
+
+    @Test
+    void lAdminNeRejettePasUneDemandeTerminee() {
+        for (int statut : new int[]{StatutDemande.VALIDE, StatutDemande.REFUSE, StatutDemande.ANNULEE}) {
+            demande.setStatut(statut);
+            assertThrows(WorkflowException.class, () -> service.rejeter(demande, current, auth("ROLE_ADMIN"), cmd()));
+        }
         verify(demandeMereService, never()).appliquerDecisionGlobale(any(), anyInt());
     }
 

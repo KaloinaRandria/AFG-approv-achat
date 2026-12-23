@@ -11,6 +11,7 @@ import afg.achat.afgApprovAchat.service.bonCommande.BesoinAchatService;
 import afg.achat.afgApprovAchat.service.bonCommande.BonCommandeDemandeService;
 import afg.achat.afgApprovAchat.service.bonCommande.BonCommandeManuelService;
 import afg.achat.afgApprovAchat.service.bonCommande.BonCommandeService;
+import afg.achat.afgApprovAchat.service.bonCommande.FriseBonCommande;
 import afg.achat.afgApprovAchat.service.bonCommande.LigneImprimee;
 import afg.achat.afgApprovAchat.service.bonCommande.SaisieBonCommandeDemande;
 import afg.achat.afgApprovAchat.service.bonlivraison.ReceptionBonCommandeService;
@@ -66,6 +67,7 @@ public class BonCommandeController {
 
     // ── Liste ────────────────────────────────────────────────────────────────
 
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','SG','AUDIT')")
     @GetMapping("/list")
     public String bonCommandeList(@RequestParam(defaultValue = "0") int page,
                                   @RequestParam(defaultValue = "10") int size,
@@ -227,6 +229,7 @@ public class BonCommandeController {
 
     // ── Fiche ────────────────────────────────────────────────────────────────
 
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','SG','AUDIT')")
     @GetMapping("/{id}")
     public String afficherBonCommande(@PathVariable String id, Model model, RedirectAttributes redirectAttributes) {
         BonCommandeMere bonCommandeMere = bonCommandeService.getBonCommandeMereById(id).orElse(null);
@@ -261,6 +264,8 @@ public class BonCommandeController {
         model.addAttribute("peutModifier", BonCommandeManuelService.peutModifier(bonCommandeMere, auth));
         model.addAttribute("peutSoumettre", BonCommandeManuelService.peutSoumettre(bonCommandeMere, auth));
         model.addAttribute("peutValider", BonCommandeManuelService.peutValider(bonCommandeMere, utilisateurCourant(), auth));
+        // Frise du circuit de validation (bons manuels)
+        model.addAttribute("frise", FriseBonCommande.construire(bonCommandeMere));
 
         // Réception : bons de livraison rattachés ; saisie réservée aux Moyens Généraux
         boolean gereLaReception = WorkflowService.hasRole(auth, "ROLE_MOYENS_GENERAUX")

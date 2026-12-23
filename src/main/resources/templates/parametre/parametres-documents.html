@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <title>Paramètres des documents</title>
@@ -37,7 +38,7 @@
                 <form th:action="@{/admin/parametres/pied-de-page}" method="post" data-chargement="Enregistrement…">
                     <div class="mb-3">
                         <label for="piedDePage" class="form-label fw-bold required-field">Texte du pied de page</label>
-                        <textarea id="piedDePage" name="piedDePage" class="form-control font-monospace" rows="5"
+                        <textarea id="piedDePage" th:readonly="${!#authorization.expression('hasRole(''ADMIN'')')}" name="piedDePage" class="form-control font-monospace" rows="5"
                                   required th:text="${piedDePageSaisi}"></textarea>
                         <div class="form-text">
                             <i class="fas fa-info-circle me-1"></i>
@@ -59,7 +60,7 @@
                             <span th:if="${parametre.modifiePar != null}"
                                   th:text="'par ' + ${(parametre.modifiePar.prenom != null ? parametre.modifiePar.prenom + ' ' : '') + parametre.modifiePar.nom}"></span>
                         </div>
-                        <button type="submit" class="btn btn-gradient-blue ms-auto">
+                        <button type="submit" class="btn btn-gradient-blue ms-auto" sec:authorize="hasRole('ADMIN')">
                             <i class="fas fa-save me-2"></i>Enregistrer
                         </button>
                     </div>

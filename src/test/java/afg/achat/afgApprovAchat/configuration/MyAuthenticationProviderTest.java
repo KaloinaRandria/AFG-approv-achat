@@ -1,5 +1,6 @@
 package afg.achat.afgApprovAchat.configuration;
 
+import afg.achat.afgApprovAchat.model.utilisateur.Role;
 import afg.achat.afgApprovAchat.model.utilisateur.Utilisateur;
 import afg.achat.afgApprovAchat.service.utilisateur.UtilisateurService;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,7 +36,7 @@ class MyAuthenticationProviderTest {
     void setUp() throws Exception {
         Utilisateur u = new Utilisateur();
         u.setMail(COMPTE);
-        u.setRoles(new java.util.HashSet<>());
+        u.setRoles(new java.util.HashSet<>(List.of(new Role("USER"))));
         when(utilisateurService.getUtilisateurByMail(COMPTE)).thenReturn(u);
         when(activeDir.authentify(anyString(), anyString())).thenReturn(false);
         ReflectionTestUtils.setField(provider, "testLoginPassword", "mdp");
@@ -84,6 +85,25 @@ class MyAuthenticationProviderTest {
                 () -> login(COMPTE, "vraiMdp"));
         assertThrows(org.springframework.security.authentication.DisabledException.class,
                 () -> login(COMPTE, "mdp"));
+    }
+
+    @Test
+    void unCompteSansRoleEstRefuse() throws Exception {
+        Utilisateur sansRole = new Utilisateur();
+        sansRole.setMail(COMPTE);
+        when(utilisateurService.getUtilisateurByMail(COMPTE)).thenReturn(sansRole);
+        when(activeDir.authentify(COMPTE, "vraiMdp")).thenReturn(true);
+
+        var refus = assertThrows(org.springframework.security.authentication.DisabledException.class,
+                () -> login(COMPTE, "vraiMdp"));
+        assertTrue(refus.getMessage().contains("USER"));
+    }
+
+    @Test
+    void leRoleUserSuffitPourSeConnecter() throws Exception {
+        when(activeDir.authentify(COMPTE, "vraiMdp")).thenReturn(true);
+        assertEquals(List.of("ROLE_USER"), login(COMPTE, "vraiMdp").getAuthorities().stream()
+                .map(Object::toString).toList());
     }
 
     @Test

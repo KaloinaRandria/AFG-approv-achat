@@ -71,4 +71,27 @@ class HabilitationsTest {
         return new UsernamePasswordAuthenticationToken("u", "p",
                 Arrays.stream(roles).map(SimpleGrantedAuthority::new).toList());
     }
+
+    @Test
+    void auditNeSeCumuleQuAvecUser() {
+        assertDoesNotThrow(() -> Habilitations.verifierCumulAudit(roles("AUDIT")));
+        assertDoesNotThrow(() -> Habilitations.verifierCumulAudit(roles("AUDIT", "USER")));
+        // Sans AUDIT, aucun contrôle
+        assertDoesNotThrow(() -> Habilitations.verifierCumulAudit(roles("IT", "CHECKER")));
+        assertDoesNotThrow(() -> Habilitations.verifierCumulAudit(null));
+
+        for (String r : new String[]{"ADMIN", "MAKER", "CHECKER", "MOYENS_GENERAUX", "FINANCE", "FINANCE_CONSULT", "SG"}) {
+            var e = assertThrows(IllegalArgumentException.class,
+                    () -> Habilitations.verifierCumulAudit(roles("AUDIT", "USER", r)), r);
+            assertTrue(e.getMessage().contains(r));
+        }
+    }
+
+    private static java.util.List<afg.achat.afgApprovAchat.model.utilisateur.Role> roles(String... noms) {
+        return java.util.Arrays.stream(noms).map(n -> {
+            var r = new afg.achat.afgApprovAchat.model.utilisateur.Role();
+            r.setRole(n);
+            return r;
+        }).toList();
+    }
 }

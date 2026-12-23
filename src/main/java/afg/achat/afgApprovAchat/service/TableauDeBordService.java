@@ -172,7 +172,9 @@ public class TableauDeBordService {
         // ── Bons de sortie à faire (Moyens Généraux ; IT pour le matériel informatique) ──
         // Demandes de matériel validées dont des articles à sortir sont de nouveau en stock
         // (après réception des achats, par exemple)
-        Set<DomaineSortie> domainesSortie = DomaineSortie.visibles(auth);
+        // L'audit consulte les sorties de stock, mais n'a rien à y faire
+        Set<DomaineSortie> domainesSortie = afg.achat.afgApprovAchat.service.securite.Habilitations.estAudit(auth)
+                ? Set.of() : DomaineSortie.visibles(auth);
         if (!domainesSortie.isEmpty()) {
             ajouterSiNonVide(actions, "Bons de sortie à faire",
                     domainesSortie.equals(Set.of(DomaineSortie.IT))
@@ -196,6 +198,14 @@ public class TableauDeBordService {
                     DemandeMere.StatutTransmissionFinance.TRANSMISE_FINANCE));
             ajouterSiNonVide(actions, "Paiements directs à payer", "Transmis par les Moyens Généraux",
                     "fa-money-check-alt", nombre(r[0]), jours(r[1], maintenant),
+                    "/demande/paiements-directs?statutTransmission=TRANSMISE_FINANCE");
+        }
+
+        // ── Finance : annulations demandées par les M.G. après transmission ──
+        if (WorkflowService.hasFinanceAccess(auth)) {
+            Object[] r = premiere(demandeMereRepo.compterAnnulationsAConfirmer());
+            ajouterSiNonVide(actions, "Annulations de paiements à confirmer", "Demandées par les Moyens Généraux, paiement bloqué",
+                    "fa-ban", nombre(r[0]), jours(r[1], maintenant),
                     "/demande/paiements-directs?statutTransmission=TRANSMISE_FINANCE");
         }
 
@@ -233,10 +243,11 @@ public class TableauDeBordService {
                     EtapeWorkflow e = EtapeWorkflow.fromStatut(d.getStatut());
                     String badge = e == EtapeWorkflow.VALIDE ? "bg-success"
                             : e == EtapeWorkflow.REFUSE ? "bg-danger"
-                            : e == EtapeWorkflow.BROUILLON ? "bg-secondary" : "bg-warning text-dark";
+                            : e == EtapeWorkflow.BROUILLON || e == EtapeWorkflow.ANNULEE ? "bg-secondary" : "bg-warning text-dark";
                     String libelle = e == null ? "—"
                             : e == EtapeWorkflow.VALIDE ? "Validée"
-                            : e == EtapeWorkflow.REFUSE ? "Refusée" : e.getLibelleAttente();
+                            : e == EtapeWorkflow.REFUSE ? "Refusée"
+                            : e == EtapeWorkflow.ANNULEE ? "Annulée" : e.getLibelleAttente();
                     return new MaDemande(d.getId(), d.getDateDemande(), d.getMotifEvoque(), libelle, badge);
                 })
                 .toList();
@@ -486,7 +497,7 @@ public class TableauDeBordService {
         return switch (etape) {
             case VALIDATION_DRH -> "Ordres de mission en attente du DRH";
             case VALIDATION_CG -> "Ordres de mission en attente du contrôle de gestion";
-            case VALIDATION_SG -> "Ordres de mission en attente du S.G.";
+            case VALIDATION_SG -> "Ordres de mission en attente du S.G. (du D.G. pour les missions du S.G.)";
             case ANNULEE -> "Missions annulées après paiement de l'avance";
             default -> etape.getLibelle();
         };

@@ -4,6 +4,10 @@ import afg.achat.afgApprovAchat.model.utilisateur.Role;
 import afg.achat.afgApprovAchat.model.utilisateur.Utilisateur;
 import org.springframework.security.core.Authentication;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.stream.Collectors;
+
 /**
  * Habilitations « créateur / valideur », avec deux rôles génériques valables pour tous les domaines :
  * <ul>
@@ -44,6 +48,16 @@ public final class Habilitations {
     public static final String RH = "RH";
 
     public static final String ADMIN = "ADMIN";
+
+    /**
+     * Audit : consulte toute l'application (sauf la configuration des mails) et ne modifie rien.
+     * Ne se cumule qu'avec {@link #USER} ({@link #verifierCumulAudit}). Ne jamais l'ajouter au
+     * contrôle d'accès d'une écriture.
+     */
+    public static final String AUDIT = "AUDIT";
+
+    /** Accès minimal : connexion et saisie de ses propres demandes. */
+    public static final String USER = "USER";
 
     /** Séparateur d'un rôle composé : tous les rôles sont exigés. */
     public static final String ET = "+";
@@ -86,6 +100,10 @@ public final class Habilitations {
 
     public static boolean estAdmin(Authentication auth) {
         return aRole(auth, ADMIN);
+    }
+
+    public static boolean estAudit(Authentication auth) {
+        return aRole(auth, AUDIT);
     }
 
     /**
@@ -157,6 +175,30 @@ public final class Habilitations {
             }
         }
         return true;
+    }
+
+    // ── Rôle AUDIT : indépendant des rôles opérationnels ─────────────────────
+
+    /**
+     * L'audit contrôle les opérations : il ne peut pas en être acteur. Le rôle AUDIT ne se cumule
+     * qu'avec USER.
+     *
+     * @throws IllegalArgumentException si AUDIT est attribué avec un autre rôle
+     */
+    public static void verifierCumulAudit(Collection<Role> roles) {
+        if (roles == null) return;
+        List<String> noms = roles.stream()
+                .map(r -> r.getRole() == null ? "" : r.getRole().trim())
+                .toList();
+        if (!noms.contains(AUDIT)) return;
+        String autres = noms.stream()
+                .filter(n -> !n.isEmpty() && !AUDIT.equals(n) && !USER.equals(n))
+                .sorted()
+                .collect(Collectors.joining(", "));
+        if (!autres.isEmpty()) {
+            throw new IllegalArgumentException("Le rôle AUDIT ne se cumule qu'avec USER : retirez "
+                    + autres + ", ou retirez AUDIT.");
+        }
     }
 
     // ── Rôle ADMIN : réservé aux administrateurs ─────────────────────────────
