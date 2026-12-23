@@ -113,6 +113,8 @@ public class DemandeCompteService {
     @Transactional
     public DemandeCompte soumettreModification(int id, UtilisateurRequestDTO dto, Utilisateur demandeur) {
         Utilisateur cible = cibleSansDemandeEnAttente(id);
+        // Dès la saisie, sans attendre la validation
+        Habilitations.verifierCumulAudit(roleRepo.findAllById(dto.getRoleIds() == null ? Set.of() : dto.getRoleIds()));
         dto.setNom(cible.getNom());
         dto.setPrenom(cible.getPrenom());
         dto.setMail(cible.getMail());

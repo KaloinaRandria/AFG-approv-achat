@@ -48,6 +48,7 @@ class BonCommandeManuelServiceTest {
     @Mock ArticleService articleService;
     @Mock IdGenerator idGenerator;
     @Mock afg.achat.afgApprovAchat.service.demande.DemandeFilleService demandeFilleService;
+    @Mock afg.achat.afgApprovAchat.service.demande.DemandeMereService demandeMereService;
     @Mock BesoinAchatService besoinAchatService;
     // Par défaut lireDevise renvoie null : bon en ariary
     @Mock afg.achat.afgApprovAchat.service.util.DeviseService deviseService;

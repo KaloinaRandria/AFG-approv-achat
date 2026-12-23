@@ -4,6 +4,7 @@ import afg.achat.afgApprovAchat.model.demande.DemandeMere;
 import afg.achat.afgApprovAchat.model.util.ModeTraitementEnum;
 import afg.achat.afgApprovAchat.model.util.StatutDemande;
 import afg.achat.afgApprovAchat.model.util.TypeDemande;
+import afg.achat.afgApprovAchat.repository.util.RechercheTexte;
 import jakarta.persistence.criteria.*;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -56,8 +57,9 @@ public final class DemandeMereSpec {
                 predicates.add(cb.equal(cb.lower(root.get("priorite").as(String.class)),
                         c.priorite().toLowerCase()));
 
+            // Motif : sans casse ni accents, mots dans n'importe quel ordre, une faute de frappe admise
             if (hasText(c.motif()))
-                predicates.add(likeCI(cb, root.get("motifEvoque"), c.motif()));
+                predicates.add(RechercheTexte.contientTolerant(cb, root.get("motifEvoque"), c.motif()));
 
             // ── Statut(s) ────────────────────────────────────────────────────
             if (c.statuts() != null && !c.statuts().isEmpty()) {
@@ -66,9 +68,10 @@ public final class DemandeMereSpec {
                 predicates.add(cb.equal(root.get("statut"), c.statut()));
             }
 
-            // ── Refusées : masquées tant qu'on ne les demande pas par le filtre Statut ──
+            // ── Refusées et annulées : masquées tant qu'on ne les demande pas par le filtre Statut ──
             if (c.masquerRefusees()) {
                 predicates.add(cb.notEqual(root.get("statut"), StatutDemande.REFUSE));
+                predicates.add(cb.notEqual(root.get("statut"), StatutDemande.ANNULEE));
             }
 
             // ── Brouillons : visibles uniquement par leur créateur ──────────
@@ -90,6 +93,11 @@ public final class DemandeMereSpec {
                 predicates.add(root.get("statutTransmissionFinance").in(c.statutsTransmissionFinance()));
             } else if (c.statutTransmissionFinance() != null) {
                 predicates.add(cb.equal(root.get("statutTransmissionFinance"), c.statutTransmissionFinance()));
+            }
+
+            // ── Déjà transmises à la Finance (écarte les annulées avant transmission) ──
+            if (c.transmisesSeulement()) {
+                predicates.add(cb.isNotNull(root.get("dateTransmissionFinance")));
             }
 
             // ── Restriction sur les demandeurs visibles ──────────────────────
@@ -145,7 +153,8 @@ public final class DemandeMereSpec {
             List<Integer>   myVisibleIds,
             TypeDemande     typeDemande,
             Integer         brouillonsDe,
-            boolean         masquerRefusees
+            boolean         masquerRefusees,
+            boolean         transmisesSeulement
     ) {
         // Builder statique
         public static Builder builder() { return new Builder(); }
@@ -170,6 +179,7 @@ public final class DemandeMereSpec {
             private TypeDemande   typeDemande   = null;
             private Integer       brouillonsDe  = null;
             private boolean       masquerRefusees = false;
+            private boolean       transmisesSeulement = false;
 
             public Builder num(String v)              { num = v == null ? "" : v.trim(); return this; }
             public Builder demandeur(String v)        { demandeur = v == null ? "" : v.trim(); return this; }
@@ -198,14 +208,16 @@ public final class DemandeMereSpec {
             public Builder myVisibleIds(List<Integer> v)  { myVisibleIds = v; return this; }
             /** Les brouillons ne sont visibles que par leur créateur (cet utilisateur). */
             public Builder brouillonsDe(Integer v)        { brouillonsDe = v; return this; }
-            /** Écarte les demandes refusées (liste des demandes sans filtre de statut). */
+            /** Écarte les demandes refusées et annulées (liste des demandes sans filtre de statut). */
             public Builder masquerRefusees(boolean v)     { masquerRefusees = v; return this; }
+            /** Paiements directs déjà transmis à la Finance, même annulés depuis. */
+            public Builder transmisesSeulement(boolean v) { transmisesSeulement = v; return this; }
 
             public SearchCriteria build() {
                 return new SearchCriteria(num, demandeur, type, priorite, motif,
                         statut, statuts, paiementDirectOnly, statutTransmissionFinance, statutsTransmissionFinance,
-                        dateFrom, dateTo, demandeurIds, roleStatuts, myStatut, myVisibleIds, typeDemande, brouillonsDe, masquerRefusees);
+                        dateFrom, dateTo, demandeurIds, roleStatuts, myStatut, myVisibleIds, typeDemande, brouillonsDe, masquerRefusees, transmisesSeulement);
             }
         }
     }
-}
+}

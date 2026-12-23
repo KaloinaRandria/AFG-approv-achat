@@ -43,7 +43,7 @@ public class MissionNotificationService {
     public void aValider(Mission m) {
         EtapeMission etape = m.getStatut();
         if (!etape.attendUneAction() || etape == EtapeMission.PAYEE) return;
-        prevenirActeurs(m, etape.getRoleRequis(), etape.getActionAttendue() + " (" + etape.getValideur() + ")");
+        prevenirActeurs(m, m.roleRequis(), etape.getActionAttendue() + " (" + m.valideur() + ")");
     }
 
     /** Mission annulée après le paiement de l'avance : la Finance enregistre le reversement. */
@@ -98,7 +98,7 @@ public class MissionNotificationService {
             case REFUS -> {
                 ajouter(dest, m.getMissionnaire());
                 sujet = SUJET + "Mission refusée : " + resume(m);
-                message = "La mission a été refusée (" + v.getEtape().getValideur() + ").";
+                message = "La mission a été refusée (" + m.valideurDe(v.getEtape()) + ").";
             }
             case APPROBATION -> {
                 if (m.getStatut() != EtapeMission.EMISE) return;

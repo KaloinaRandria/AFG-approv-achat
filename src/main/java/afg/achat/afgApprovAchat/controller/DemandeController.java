@@ -25,6 +25,7 @@ import afg.achat.afgApprovAchat.service.util.ModeTraitementService;
 import afg.achat.afgApprovAchat.service.util.PrixArticleService;
 import afg.achat.afgApprovAchat.service.workflow.DecisionDemande;
 import afg.achat.afgApprovAchat.service.workflow.DroitsDecision;
+import afg.achat.afgApprovAchat.service.workflow.FriseDemande;
 import afg.achat.afgApprovAchat.service.workflow.PieceJointeWorkflowService;
 import afg.achat.afgApprovAchat.service.workflow.WorkflowException;
 import afg.achat.afgApprovAchat.service.workflow.WorkflowService;
@@ -104,6 +105,8 @@ public class DemandeController {
     private final ModeTraitementService modeTraitementService;
 
     private final WorkflowService workflowService;
+
+    private final afg.achat.afgApprovAchat.service.workflow.AnnulationDemandeService annulationDemandeService;
 
     private final PieceJointeWorkflowService pieceJointeService;
 
@@ -514,6 +517,9 @@ public class DemandeController {
         // ── 3. Filtre statut normalisé ───────────────────────────────────────────
         Integer statutFilter = (statut == null || statut == 0) ? null : statut;
 
+        // L'audit voit toutes les demandes, refusées et annulées comprises, sans avoir à filtrer
+        boolean refuseesMasquees = !isAudit;
+
         // ── 4. Construction du SearchCriteria selon le rôle ─────────────────────
         DemandeMereSpec.SearchCriteria.Builder criteriaBuilder = DemandeMereSpec.SearchCriteria.builder()
                 .num(num)
@@ -523,7 +529,7 @@ public class DemandeController {
                 .priorite(priorite)
                 .motif(motif)
                 .statut(statutFilter)
-                .masquerRefusees(statutFilter == null)
+                .masquerRefusees(refuseesMasquees && statutFilter == null)
                 .brouillonsDe(current.getId())
                 .dateFrom(DemandeMereService.toFrom(dateFrom))
                 .dateTo(DemandeMereService.toTo(dateTo));
@@ -568,6 +574,7 @@ public class DemandeController {
         model.addAttribute("nbUtilisateursAValider",  idsAValider.size());
         model.addAttribute("hasDemandesAValider",     !idsAValider.isEmpty());
         model.addAttribute("StatutValide",            StatutDemande.VALIDE);
+        model.addAttribute("refuseesMasquees",        refuseesMasquees);
 
         return "demande/demande-liste";
     }
@@ -604,17 +611,17 @@ public class DemandeController {
         if (isMG) {
             base = List.of(StatutDemande.VALIDATION_N1, StatutDemande.VALIDATION_N2,
                     StatutDemande.VALIDATION_N3, StatutDemande.VALIDATION_N4,
-                    StatutDemande.DECISION_CODEP, StatutDemande.VALIDE, StatutDemande.REFUSE);
+                    StatutDemande.DECISION_CODEP, StatutDemande.VALIDE, StatutDemande.REFUSE, StatutDemande.ANNULEE);
         } else if (isControleur) {
             base = List.of(StatutDemande.VALIDATION_N2, StatutDemande.VALIDATION_N3,
                     StatutDemande.VALIDATION_N4, StatutDemande.DECISION_CODEP,
-                    StatutDemande.VALIDE, StatutDemande.REFUSE);
+                    StatutDemande.VALIDE, StatutDemande.REFUSE, StatutDemande.ANNULEE);
         } else if (isDFC) {
             base = List.of(StatutDemande.VALIDATION_N3, StatutDemande.VALIDATION_N4,
-                    StatutDemande.DECISION_CODEP, StatutDemande.VALIDE, StatutDemande.REFUSE);
+                    StatutDemande.DECISION_CODEP, StatutDemande.VALIDE, StatutDemande.REFUSE, StatutDemande.ANNULEE);
         } else { // isSG
             base = List.of(StatutDemande.VALIDATION_N4, StatutDemande.DECISION_CODEP,
-                    StatutDemande.VALIDE, StatutDemande.REFUSE);
+                    StatutDemande.VALIDE, StatutDemande.REFUSE, StatutDemande.ANNULEE);
         }
 
         if (statutFilter != null) {
@@ -989,6 +996,7 @@ public class DemandeController {
         model.addAttribute("canVoirPrix", canVoirPrix);
 
         model.addAttribute("steps", steps);
+        model.addAttribute("frise", FriseDemande.construire(demande, historiques, isCodepWorkflow, typeCircuit));
         model.addAttribute("historiques", historiques);
         model.addAttribute("historiquesFinance", historiquesFinance);
         // Règlement de la Finance (taux réel du paiement) ; vide hors paiement direct
@@ -998,6 +1006,11 @@ public class DemandeController {
         model.addAttribute("currentStep", currentStep);
         model.addAttribute("isRefused", demande.getStatut() == StatutDemande.REFUSE);
         model.addAttribute("isValidated", demande.getStatut() == StatutDemande.VALIDE);
+        model.addAttribute("isCancelled", demande.getStatut() == StatutDemande.ANNULEE);
+        // Annulation : le bouton reste visible quand la demande est engagée, pour dire pourquoi c'est impossible
+        boolean peutAnnuler = annulationDemandeService.peutAnnuler(demande, current, auth);
+        model.addAttribute("peutAnnuler", peutAnnuler);
+        model.addAttribute("engagement", peutAnnuler ? annulationDemandeService.engagement(demande).orElse(null) : null);
         model.addAttribute("isCodepWorkflow", isCodepWorkflow);
         model.addAttribute("isValidatedCodep", isValidatedCodep);
         model.addAttribute("histoLabels", histoLabels);
@@ -1036,8 +1049,10 @@ public class DemandeController {
         model.addAttribute("canTransmitFinance", canTransmitFinance);
         boolean isFinance = hasFinanceAccess(auth);
         boolean canPayFinance = isFinance
-                && demande.getStatutTransmissionFinance() == DemandeMere.StatutTransmissionFinance.TRANSMISE_FINANCE;
+                && demande.getStatutTransmissionFinance() == DemandeMere.StatutTransmissionFinance.TRANSMISE_FINANCE
+                && paiementDirectService.getAnnulationEnAttente(demande).isEmpty();
         model.addAttribute("canPayFinance", canPayFinance);
+        model.addAttribute("peutRepondreAnnulation", annulationDemandeService.peutRepondre(demande, current, auth));
         // Bons de commande de la demande (lecture seule) : créés depuis la demande (ancien circuit)
         // ou bons groupés qui contiennent au moins une de ses lignes
         model.addAttribute("bonsCommande", bonCommandeService.getBonsCommandeDeLaDemande(demande));
@@ -1121,11 +1136,60 @@ public class DemandeController {
         return redirectFiche;
     }
 
+    /** Les Moyens Généraux (valideur) annulent une demande validée que rien n'engage encore. */
+    @PostMapping("/fiche/{id}/annuler")
+    public String annulerDemande(@PathVariable("id") String id,
+                                 @RequestParam(value = "motif", required = false) String motif,
+                                 RedirectAttributes redirectAttributes) {
+        DemandeMere demande = demandeMereService.getDemandeMereById(id).orElse(null);
+        if (demande == null) {
+            redirectAttributes.addFlashAttribute("ko", "Demande introuvable.");
+            return "redirect:/demande/list";
+        }
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        try {
+            boolean annulee = annulationDemandeService.annuler(demande, utilisateurCourant(auth), auth, motif);
+            redirectAttributes.addFlashAttribute("ok", annulee
+                    ? "Demande annulée : le demandeur et les valideurs sont prévenus."
+                    : "Annulation demandée à la Finance : le paiement est bloqué jusqu'à sa réponse.");
+        } catch (WorkflowException e) {
+            redirectAttributes.addFlashAttribute("ko", e.getMessage());
+        }
+        return "redirect:/demande/fiche/" + id;
+    }
+
+    /** La Finance confirme ou refuse l'annulation d'un paiement direct qui lui était transmis. */
+    @PostMapping("/fiche/{id}/annulation-finance")
+    public String repondreAnnulation(@PathVariable("id") String id,
+                                     @RequestParam("confirmer") boolean confirmer,
+                                     @RequestParam(value = "motif", required = false) String motif,
+                                     RedirectAttributes redirectAttributes) {
+        DemandeMere demande = demandeMereService.getDemandeMereById(id).orElse(null);
+        if (demande == null) {
+            redirectAttributes.addFlashAttribute("ko", "Demande introuvable.");
+            return "redirect:/demande/paiements-directs";
+        }
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        try {
+            if (confirmer) {
+                annulationDemandeService.confirmerParFinance(demande, utilisateurCourant(auth), auth);
+                redirectAttributes.addFlashAttribute("ok", "Annulation confirmée : la demande est annulée.");
+            } else {
+                annulationDemandeService.refuserParFinance(demande, utilisateurCourant(auth), auth, motif);
+                redirectAttributes.addFlashAttribute("ok", "Annulation refusée : la demande reste à payer.");
+            }
+        } catch (WorkflowException e) {
+            redirectAttributes.addFlashAttribute("ko", e.getMessage());
+        }
+        return "redirect:/demande/fiche/" + id;
+    }
+
     /**
      * Liste unique des paiements directs (Moyens Généraux + Finance).
      * Les statuts visibles dépendent du rôle :
-     *  - MG / Admin : à transmettre, transmise à la finance, payée
-     *  - Finance (lecture) : transmise à la finance, payée
+     *  - MG / Admin / Audit (lecture) : à transmettre, transmise à la finance, payée, annulée
+     *  - Finance (lecture) : transmise à la finance, payée, annulée après transmission
+     * Les annulées n'apparaissent que si on les demande par le filtre de statut.
      */
     @GetMapping("/paiements-directs")
     public String listePaiementsDirects(
@@ -1166,10 +1230,13 @@ public class DemandeController {
                 .type(type)
                 .priorite(priorite)
                 .motif(motif)
-                .statut(StatutDemande.VALIDE)
+                .statut(statutChoisi == DemandeMere.StatutTransmissionFinance.ANNULEE
+                        ? StatutDemande.ANNULEE : StatutDemande.VALIDE)
                 .paiementDirectOnly(true)
                 .statutTransmissionFinance(statutChoisi)
                 .statutsTransmissionFinance(statutChoisi == null ? visibles : null)
+                .transmisesSeulement(statutChoisi == DemandeMere.StatutTransmissionFinance.ANNULEE
+                        && !visibles.contains(DemandeMere.StatutTransmissionFinance.A_TRANSMETTRE))
                 .dateFrom(DemandeMereService.toFrom(dateFrom))
                 .dateTo(DemandeMereService.toTo(dateTo))
                 .build();
@@ -1182,6 +1249,7 @@ public class DemandeController {
                 case A_TRANSMETTRE     -> transmissionFiltre.put(st.name(), "À transmettre");
                 case TRANSMISE_FINANCE -> transmissionFiltre.put(st.name(), "Transmise à la finance");
                 case PAYEE             -> transmissionFiltre.put(st.name(), "Payée");
+                case ANNULEE           -> transmissionFiltre.put(st.name(), "Annulée");
                 default -> {}
             }
         }
@@ -1222,16 +1290,19 @@ public class DemandeController {
     }
 
     private static List<DemandeMere.StatutTransmissionFinance> statutsPaiementDirectVisibles(Authentication auth) {
-        if (WorkflowService.peutTransmettreFinance(auth) || hasRole(auth, "ROLE_MOYENS_GENERAUX")) {
+        if (WorkflowService.peutTransmettreFinance(auth) || hasRole(auth, "ROLE_MOYENS_GENERAUX")
+                || hasRole(auth, "ROLE_AUDIT")) {
             return List.of(
                     DemandeMere.StatutTransmissionFinance.A_TRANSMETTRE,
                     DemandeMere.StatutTransmissionFinance.TRANSMISE_FINANCE,
-                    DemandeMere.StatutTransmissionFinance.PAYEE);
+                    DemandeMere.StatutTransmissionFinance.PAYEE,
+                    DemandeMere.StatutTransmissionFinance.ANNULEE);
         }
         if (hasFinanceReadAccess(auth)) {
             return List.of(
                     DemandeMere.StatutTransmissionFinance.TRANSMISE_FINANCE,
-                    DemandeMere.StatutTransmissionFinance.PAYEE);
+                    DemandeMere.StatutTransmissionFinance.PAYEE,
+                    DemandeMere.StatutTransmissionFinance.ANNULEE);
         }
         return List.of();
     }

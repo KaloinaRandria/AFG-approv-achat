@@ -1,5 +1,6 @@
 package afg.achat.afgApprovAchat.controller;
 
+import afg.achat.afgApprovAchat.service.securite.Habilitations;
 import afg.achat.afgApprovAchat.model.Article;
 import afg.achat.afgApprovAchat.DTO.EtatStockAlerteDTO;
 import afg.achat.afgApprovAchat.model.VEtatStock;
@@ -109,7 +110,7 @@ public class StockController {
     }
 
     @GetMapping("/etat-stock")
-    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','IT')")
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','IT','AUDIT')")
     public String getEtatStock(
             Model model,
             HttpServletRequest request,
@@ -128,7 +129,8 @@ public class StockController {
         // Recherche multi-critère
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         boolean hasFullStockAccess = hasRole(authentication, "ROLE_ADMIN")
-                || hasRole(authentication, "ROLE_MOYENS_GENERAUX");
+                || hasRole(authentication, "ROLE_MOYENS_GENERAUX")
+                || Habilitations.estAudit(authentication);
         // Accès complet : filtre de famille au choix ; sinon, seulement la famille autorisée
         Integer familleFiltre = null;
         if (hasFullStockAccess && famille != null && !famille.isBlank()) {

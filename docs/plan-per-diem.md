@@ -71,6 +71,7 @@ du rôle métier, l'action vient de MAKER / CHECKER.
 | `RH` + `CHECKER` | DRH | valider, refuser ou renvoyer au RH MAKER ; valider les modifications du barème |
 | `CONTROLEUR` | Contrôleur de gestion | valider (contrôle budgétaire), refuser |
 | `SG` | Secrétaire Général | valider (émission de l'OM), refuser |
+| `DG` | Directeur Général | valider (émission de l'OM), refuser, **seulement les missions dont le S.G. est le missionnaire** (script `26_role_dg.sql`) |
 | `FINANCE` | Finance | marquer l'avance et le solde comme payés |
 | `RH` (seul) | Consultation RH | consulter toutes les missions, tableau de bord |
 
@@ -97,7 +98,7 @@ REFUSEE : à toute étape de validation (DRH, CG, S.G.), commentaire obligatoire
 | `BROUILLON` | RH MAKER | saisit la mission, applique le barème, ajuste le per diem (motif obligatoire), soumet | `VALIDATION_DRH` |
 | `VALIDATION_DRH` | RH CHECKER (DRH) | approuve / refuse / **renvoie au RH MAKER** | `VALIDATION_CG` |
 | `VALIDATION_CG` | CONTROLEUR | contrôle budgétaire (imputation), approuve / refuse | `VALIDATION_SG` |
-| `VALIDATION_SG` | SG | approuve / refuse | `EMISE` (numéro attribué, OM imprimable) |
+| `VALIDATION_SG` | SG (DG si le missionnaire est le S.G.) | approuve / refuse | `EMISE` (numéro attribué, OM imprimable) |
 | `EMISE` | Finance | paie l'avance | `PAYEE` |
 | `PAYEE` | RH MAKER | saisit le décompte réel au retour (cf. §7) | `CLOTUREE` |
 

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragment/email :: page('Demande annulée', 'ko', 'Annulée', ~{::contenu})}">
+<body>
+<th:block th:fragment="contenu">
+    <th:block th:replace="~{fragment/email :: bonjour(${destinataire})}"></th:block>
+    <p style="margin: 0 0 16px;">
+        La demande <strong th:text="${id}"></strong>, qui était validée, a été annulée. Aucune commande, sortie de stock
+        ni paiement ne sera fait. Si le besoin revient, une nouvelle demande est nécessaire.
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px; border-top: 1px solid #e6e9f0;">
+        <tr th:replace="~{fragment/email :: ligne('Référence', ${id})}"></tr>
+        <tr th:replace="~{fragment/email :: lignePersonne('Demandeur', ${demandeur})}"></tr>
+        <tr th:replace="~{fragment/email :: lignePersonne('Annulée par', ${auteur})}"></tr>
+        <tr th:replace="~{fragment/email :: ligne('Le', ${dateAnnulation})}"></tr>
+    </table>
+    <th:block th:replace="~{fragment/email :: encadre('Motif', ${motif}, 'ko')}"></th:block>
+</th:block>
+</body>
+</html>

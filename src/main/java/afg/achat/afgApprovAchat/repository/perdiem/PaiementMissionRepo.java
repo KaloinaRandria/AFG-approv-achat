@@ -14,9 +14,9 @@ public interface PaiementMissionRepo extends JpaRepository<PaiementMission, Inte
 
     /** Paiements d'une mission, dans l'ordre de création. */
     @Query("SELECT p FROM PaiementMission p WHERE p.mission.id = :idMission ORDER BY p.dateCreation, p.id")
-    List<PaiementMission> deLaMission(@Param("idMission") int idMission);
+    List<PaiementMission> deLaMission(@Param("idMission") String idMission);
 
     /** Paiement en attente de la mission (au plus un, index unique ux_paiement_mission_a_regler). */
     @Query("SELECT p FROM PaiementMission p WHERE p.mission.id = :idMission AND p.statut = 'A_REGLER'")
-    Optional<PaiementMission> enAttente(@Param("idMission") int idMission);
+    Optional<PaiementMission> enAttente(@Param("idMission") String idMission);
 }

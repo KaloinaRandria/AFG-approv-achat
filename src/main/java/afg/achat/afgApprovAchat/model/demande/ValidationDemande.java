@@ -35,7 +35,9 @@ public class ValidationDemande {
 
     public enum DecisionValidation {
         APPROUVE,
-        REFUSE
+        REFUSE,
+        /** Demande validée puis annulée avant tout engagement. */
+        ANNULE
     }
 
     public void setDateAction(String dateAction) {

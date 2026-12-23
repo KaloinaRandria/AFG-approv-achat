@@ -23,6 +23,7 @@ public class ParametreApplicationController {
 
     private final ParametreApplicationService service;
 
+    @PreAuthorize("hasAnyRole('ADMIN','AUDIT')")
     @GetMapping
     public String afficher(Model model) {
         ParametreApplication p = service.parametrePiedDePage().orElse(null);

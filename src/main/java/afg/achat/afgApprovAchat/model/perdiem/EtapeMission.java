@@ -1,6 +1,7 @@
 package afg.achat.afgApprovAchat.model.perdiem;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -14,6 +15,9 @@ import java.util.Set;
  *     sinon REGULARISATION_DRH (DRH) → SOLDE_A_REGLER (Finance : complément ou reversement) → CLOTUREE
  * REFUSEE à une étape de validation ; ANNULEE à EMISE ou PAYEE ; renvoi du DRH → BROUILLON ou PAYEE.
  * </pre>
+ *
+ * <p>Mission du S.G. : à l'étape VALIDATION_SG, c'est le D.G. (rôle {@link #ROLE_DG}) qui valide et
+ * émet l'ordre de mission ({@link #roleRequisPour}, {@link Mission#roleRequis()}).</p>
  *
  * <p>Les noms des constantes sont enregistrés en base : ne pas les renommer.</p>
  */
@@ -31,6 +35,10 @@ public enum EtapeMission {
     CLOTUREE           ("Clôturée",                         "bg-dark",              null,                    null,          null),
     REFUSEE            ("Refusée",                          "bg-danger",            null,                    null,          null),
     ANNULEE            ("Annulée",                          "bg-danger",            null,                    null,          null);
+
+    /** Rôle du D.G. : valide à la place du S.G. les missions dont le S.G. est le missionnaire. */
+    public static final String ROLE_DG = "DG";
+    public static final String VALIDEUR_DG = "D.G.";
 
     /** Étapes de validation de l'ordre de mission (approuver, refuser) : MissionWorkflowService. */
     private static final Set<EtapeMission> VALIDATIONS = EnumSet.of(VALIDATION_DRH, VALIDATION_CG, VALIDATION_SG);
@@ -58,6 +66,25 @@ public enum EtapeMission {
 
     /** Rôle (éventuellement composé, cf. Habilitations.aRole) de qui agit à cette étape. */
     public String getRoleRequis() { return roleRequis; }
+
+    /**
+     * Rôle de qui agit à cette étape pour une mission donnée : le D.G. remplace le S.G. quand le
+     * missionnaire est le S.G. (il ne peut pas valider sa propre mission).
+     */
+    public String roleRequisPour(boolean missionnaireEstSG) {
+        return this == VALIDATION_SG && missionnaireEstSG ? ROLE_DG : roleRequis;
+    }
+
+    /** Qui agit à cette étape pour une mission donnée (libellé) : D.G. pour une mission du S.G. */
+    public String valideurPour(boolean missionnaireEstSG) {
+        return this == VALIDATION_SG && missionnaireEstSG ? VALIDEUR_DG : valideur;
+    }
+
+    /** Rôles qui peuvent agir à cette étape, selon la mission (S.G. ou D.G. à VALIDATION_SG). */
+    public List<String> rolesPossibles() {
+        if (roleRequis == null) return List.of();
+        return this == VALIDATION_SG ? List.of(roleRequis, ROLE_DG) : List.of(roleRequis);
+    }
 
     /** Action attendue à cette étape (listes « à traiter », mails). */
     public String getActionAttendue() { return actionAttendue; }

@@ -52,6 +52,7 @@ public class PerDiemController {
 
     // ── Barème ───────────────────────────────────────────────────────────────
 
+    @PreAuthorize("hasAnyRole('ADMIN','RH','AUDIT')")
     @GetMapping("/bareme")
     public String bareme(@RequestParam(name = "date", required = false)
                          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
@@ -125,6 +126,7 @@ public class PerDiemController {
 
     // ── Référentiels : catégories de personnel et zones ──────────────────────
 
+    @PreAuthorize("hasAnyRole('ADMIN','RH','AUDIT')")
     @GetMapping("/referentiels")
     public String referentiels(@RequestParam(name = "sansCategorie", defaultValue = "false") boolean sansCategorie,
                                Model model) {

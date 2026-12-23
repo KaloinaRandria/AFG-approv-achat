@@ -1,8 +1,81 @@
-/* Frise du circuit : compléments de .approval-stepper (datatables.css) */
-.frise-mission .step { min-width: 96px; max-width: 130px; }
-.frise-mission .qui { font-size: .72rem; color: #6c757d; text-align: center; line-height: 1.15; margin-top: 2px; }
-.frise-mission .step.is-refused { opacity: 1; }
-.frise-mission .step.is-refused .dot { border-color: #dc3545; background: #dc3545; color: #fff; }
-.frise-mission .step.is-refused .label { color: #dc3545; font-weight: 600; }
-.frise-mission .step.is-current .label { font-weight: 600; }
-@media (max-width: 992px) { .frise-mission { overflow-x: auto; } }
+/* Fiche d'une mission : complète les composants .dm-* de la fiche demande (theme.css § 10) */
+
+/* N° d'ordre de mission, dans l'en-tête de la carte */
+.ms-om { font-size: .8125rem; color: var(--ui-ink-2); white-space: nowrap; }
+.ms-om strong { color: var(--ui-ink); font-weight: 600; }
+
+/* Itinéraire, à droite du bandeau */
+.ms-route { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; color: var(--ui-ink); }
+.ms-route i { color: var(--ui-muted); }
+.ms-route strong { font-weight: 600; }
+
+/* Faits clés : quatre tuiles sur une ligne, deux par ligne sur écran moyen (jamais une tuile seule) */
+.ms-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1599.98px) { .ms-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 575.98px) { .ms-facts { grid-template-columns: 1fr; } }
+
+/* Per diem : le montant est l'élément principal de la carte */
+.ms-montant {
+    font-size: 1.75rem; font-weight: 600; line-height: 1.2; color: var(--ui-brand);
+    font-variant-numeric: tabular-nums; margin-bottom: 4px;
+}
+.ms-calc { font-size: .875rem; color: var(--ui-ink-2); font-variant-numeric: tabular-nums; }
+.ms-note {
+    font-size: .8125rem; color: var(--ui-ink-2);
+    margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ui-line-2);
+}
+
+/* Décompte de retour en lecture, au bas de la carte per diem */
+.ms-decompte {
+    margin-top: 16px; padding: 12px; border-radius: 12px;
+    background: var(--ui-plane); border: 1px solid var(--ui-line);
+}
+.ms-decompte .dm-label { margin-bottom: 8px; }
+.ms-ligne {
+    display: flex; justify-content: space-between; gap: 12px;
+    font-size: .875rem; padding: 4px 0; font-variant-numeric: tabular-nums;
+}
+.ms-ligne > span:first-child { color: var(--ui-ink-2); }
+.ms-ligne > span:last-child { color: var(--ui-ink); font-weight: 500; text-align: right; white-space: nowrap; }
+.ms-ecart { border-top: 1px solid var(--ui-line); margin-top: 4px; padding-top: 8px; }
+.ms-ecart > span:last-child { font-weight: 600; }
+.ms-conforme { color: #1e7e34; }
+.ms-conforme > span:first-child { color: #1e7e34; }
+
+/* Historique : frise verticale */
+.ms-timeline { list-style: none; margin: 0; padding: 0; }
+.ms-timeline li { position: relative; padding: 0 0 20px 44px; }
+.ms-timeline li:last-child { padding-bottom: 0; }
+.ms-timeline li::before {
+    content: ""; position: absolute; left: 15px; top: 32px; bottom: 4px;
+    width: 1px; background: var(--ui-line);
+}
+.ms-timeline li:last-child::before { display: none; }
+.ms-timeline-dot {
+    position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--ui-plane); border: 1px solid var(--ui-line); font-size: .8125rem;
+}
+.ms-timeline-head {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap;
+    min-height: 32px; padding-top: 4px;
+}
+.ms-timeline-titre { font-weight: 500; color: var(--ui-ink); }
+.ms-timeline-etape { font-size: .8125rem; font-weight: 400; color: var(--ui-ink-2); margin-left: 4px; }
+.ms-timeline-etape::before { content: "· "; }
+.ms-timeline-date { font-size: .8125rem; color: var(--ui-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ms-timeline-acteur { font-size: .8125rem; color: var(--ui-ink-2); }
+.ms-timeline-commentaire {
+    margin-top: 8px; padding: 8px 12px; border-radius: 8px;
+    background: var(--ui-plane); font-size: .875rem; color: var(--ui-ink);
+}
+
+/* Paiements */
+.ms-paiement { padding: 12px 0; border-bottom: 1px solid var(--ui-line-2); }
+.ms-paiement:first-child { padding-top: 0; }
+.ms-paiement:last-child { border-bottom: 0; padding-bottom: 0; }
+.ms-paiement-montant { font-weight: 600; color: var(--ui-ink); font-variant-numeric: tabular-nums; margin: 4px 0 2px; }
+
+@media (max-width: 768px) {
+    .ms-route { justify-content: flex-start; }
+}

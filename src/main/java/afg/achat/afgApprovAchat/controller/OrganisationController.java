@@ -24,6 +24,7 @@ public class OrganisationController {
 
     private final OrganisationService organisationService;
 
+    @PreAuthorize("hasAnyRole('ADMIN','MOYENS_GENERAUX','AUDIT')")
     @GetMapping
     public String page(@RequestParam(name = "onglet", defaultValue = "directions") String onglet,
                        @RequestParam(name = "direction", required = false) Integer direction,

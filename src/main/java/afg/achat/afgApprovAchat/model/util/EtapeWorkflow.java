@@ -32,7 +32,9 @@ public enum EtapeWorkflow {
     // Décision CODEP : réservée au validateur des Moyens Généraux (les autres M.G. envoient au CODEP et consultent)
     DECISION_CODEP(StatutDemande.DECISION_CODEP, "En attente CODEP",               "Comité de dépense",       "MOYENS_GENERAUX+CHECKER", "PV_CODEP",       "badge-orange",     "badge-codep"),
     VALIDE        (StatutDemande.VALIDE,         "VALIDÉE",                        null,                      null,              null,             "badge-green",      "badge-success"),
-    REFUSE        (StatutDemande.REFUSE,         "REFUSÉE",                        null,                      null,              null,             "badge-red",        "badge-danger");
+    REFUSE        (StatutDemande.REFUSE,         "REFUSÉE",                        null,                      null,              null,             "badge-red",        "badge-danger"),
+    // Demande validée puis annulée par les M.G. avant tout engagement (AnnulationDemandeService)
+    ANNULEE       (StatutDemande.ANNULEE,        "ANNULÉE",                        null,                      null,              null,             "badge-grey",       "badge-wait");
 
     @Getter
     private final int statut;
@@ -64,7 +66,7 @@ public enum EtapeWorkflow {
     }
 
     public boolean estTerminale() {
-        return this == VALIDE || this == REFUSE;
+        return this == VALIDE || this == REFUSE || this == ANNULEE;
     }
 
     /** Étape atteinte quand la demande est approuvée à cette étape ; {@code null} si terminale. */
@@ -77,7 +79,7 @@ public enum EtapeWorkflow {
             case VALIDATION_N2  -> VALIDATION_N3;
             case VALIDATION_N3  -> VALIDATION_N4;
             case VALIDATION_N4  -> VALIDE;
-            case VALIDE, REFUSE -> null;
+            case VALIDE, REFUSE, ANNULEE -> null;
         };
     }
 
@@ -90,6 +92,21 @@ public enum EtapeWorkflow {
             return VALIDE;
         }
         return suivante();
+    }
+
+    /** Icône Font Awesome du validateur de cette étape (frise de la fiche). */
+    public String getIcone() {
+        return switch (this) {
+            case BROUILLON, CREE -> "fa-user-check";
+            case VALIDATION_N1  -> "fa-clipboard-check";
+            case DECISION_CODEP -> "fa-users";
+            case VALIDATION_N2  -> "fa-coins";
+            case VALIDATION_N3  -> "fa-file-invoice-dollar";
+            case VALIDATION_N4  -> "fa-stamp";
+            case VALIDE         -> "fa-check";
+            case REFUSE         -> "fa-times";
+            case ANNULEE        -> "fa-ban";
+        };
     }
 
     public static EtapeWorkflow fromStatut(int statut) {
@@ -144,6 +161,7 @@ public enum EtapeWorkflow {
         m.put(StatutDemande.VALIDATION_N4,  "D.F.C.");
         m.put(StatutDemande.DECISION_CODEP, "Comité de dépense");
         m.put(StatutDemande.REFUSE,         "Refus");
+        m.put(StatutDemande.ANNULEE,        "Annulation");
         m.put(StatutDemande.VALIDE,         viaCodep ? "Comité de dépense" : dernierValidateur);
         return m;
     }
@@ -190,14 +208,14 @@ public enum EtapeWorkflow {
         return complet.subList(0, circuit(viaCodep, type).size());
     }
 
-    /** Position (1-based) du statut dans le circuit standard ; -1 si refusée, 1 si inconnu. */
+    /** Position (1-based) du statut dans le circuit standard ; -1 si refusée ou annulée, 1 si inconnu. */
     public static int numeroDansCircuit(int statut, boolean viaCodep) {
         return numeroDansCircuit(statut, viaCodep, TypeDemande.STANDARD);
     }
 
-    /** Position (1-based) du statut dans le circuit du type donné ; -1 si refusée, 1 si inconnu. */
+    /** Position (1-based) du statut dans le circuit du type donné ; -1 si refusée ou annulée, 1 si inconnu. */
     public static int numeroDansCircuit(int statut, boolean viaCodep, TypeDemande type) {
-        if (statut == StatutDemande.REFUSE) return -1;
+        if (statut == StatutDemande.REFUSE || statut == StatutDemande.ANNULEE) return -1;
         if (statut == StatutDemande.BROUILLON) return 0;   // pas encore soumise
         int index = Arrays.stream(values()).anyMatch(e -> e.statut == statut)
                 ? circuit(viaCodep, type).indexOf(fromStatut(statut))

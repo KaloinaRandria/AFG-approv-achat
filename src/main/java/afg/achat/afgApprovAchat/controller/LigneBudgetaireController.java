@@ -18,6 +18,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class LigneBudgetaireController {
     private final CentreBudgetaireService centreBudgetaireService;
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','DFC','CONTROLEUR','AUDIT')")
     @GetMapping("/ligne-budgetaire-pages")
     public String goToligneBudgetairePage(Model model) {
         CentreBudgetaire[] centreBudgetaires = centreBudgetaireService.getAllCentreBudgetaires();

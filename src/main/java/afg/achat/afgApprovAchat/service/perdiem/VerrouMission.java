@@ -31,7 +31,7 @@ public class VerrouMission {
      * @throws IllegalArgumentException mission introuvable, ou déjà traitée par quelqu'un d'autre
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public Mission verrouiller(int id, EtapeMission etapeVue) {
+    public Mission verrouiller(String id, EtapeMission etapeVue) {
         Mission m = missionRepo.verrouiller(id).flatMap(missionRepo::findById)
                 .orElseThrow(() -> new IllegalArgumentException("Mission introuvable."));
         entityManager.refresh(m);

@@ -58,6 +58,12 @@ public class BonSortieService {
      */
     public BonSortieMere creerEtConfirmer(DemandeMere demande, Utilisateur mg, String commentaire,
                                           Map<Integer, Double> quantitesParLigne, Set<DomaineSortie> domaines) {
+        // Une annulation simultanée de la demande attend la fin de la sortie, et inversement
+        demandeMereService.verrouillerEtRelire(demande);
+        if (demande.getStatut() != StatutDemande.VALIDE) {
+            throw new IllegalStateException("Un bon de sortie ne peut être créé que sur une demande validée.");
+        }
+
         // ── 1. Contrôles (avant toute écriture) ──
         Map<DemandeFille, Double> aSortir = new LinkedHashMap<>();
         for (Map.Entry<Integer, Double> e : quantitesParLigne.entrySet()) {
@@ -269,6 +275,11 @@ public class BonSortieService {
 
         recalculerEtatLivraison(demande);
         return bs;
+    }
+
+    /** Au moins un article de la demande est sorti du stock (bon de sortie confirmé, non annulé). */
+    public boolean aDesSorties(DemandeMere demande) {
+        return !bsMereRepo.findByDemandeMereAndStatut(demande, BonSortieMere.StatutBonSortie.CONFIRME).isEmpty();
     }
 
     // ── Recalcul EtatLivraison ───────────────────────────────────────────────

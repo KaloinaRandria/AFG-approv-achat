@@ -85,7 +85,7 @@ class ModelesMailTest {
 
     private static Mission mission(boolean complete) {
         Mission m = new Mission();
-        m.setId(12);
+        m.setId("MS00000012");
         m.setMissionnaire(personne(null, "MISSIONNAIRE"));
         m.setDestination("Toamasina");
         m.setObjet("Contrôle de l'agence");
@@ -114,8 +114,14 @@ class ModelesMailTest {
                 new Cas("notificationValidateur", "", props("lienValidation", LIEN)),
                 new Cas("demandeValid", "", props("commentaire", commentaire)),
                 new Cas("refusDemande", "", props("commentaire", commentaire)),
+                new Cas("annulationDemande", "", props("auteur", checker, "motif", "Projet abandonné.",
+                        "dateAnnulation", "12/12/2026 10:00")),
                 new Cas("paiementTransmisFinance", "", props("transmetteur", maker, "montant", "1 250 000 MGA",
                         "dateTransmission", "08/12/2026 10:00", "commentaire", commentaire, "lienFiche", LIEN)),
+                new Cas("annulationAConfirmer", "", props("auteur", checker, "montant", "1 250 000 MGA",
+                        "dateTransmission", "08/12/2026 10:00", "motif", "Projet abandonné.", "lienFiche", LIEN)),
+                new Cas("annulationRefusee", "", props("auteur", checker, "motif", "Virement déjà envoyé.",
+                        "lienFiche", LIEN)),
                 new Cas("paiementEffectue", "", props("payeur", maker, "montant", "1 250 000 MGA",
                         "datePaiement", "08/12/2026 16:00", "commentaire", null, "lienFiche", LIEN)),
                 new Cas("coursAValider", "", props("devise", "USD", "designation", "Dollar américain", "lien", LIEN)),

@@ -81,6 +81,23 @@ public class PaiementDirect {
     @Column(name = "commentaire_paiement", columnDefinition = "TEXT")
     private String commentairePaiement;
 
+    // ── Annulation demandée par les Moyens Généraux après transmission (vidée si la Finance refuse) ──
+
+    @ManyToOne
+    @JoinColumn(name = "id_annulation_demandee_par", referencedColumnName = "id_utilisateur")
+    private Utilisateur annulationDemandeePar;
+
+    @Column(name = "date_annulation_demandee")
+    private LocalDateTime dateAnnulationDemandee;
+
+    @Column(name = "motif_annulation_demandee", columnDefinition = "TEXT")
+    private String motifAnnulationDemandee;
+
+    /** La Finance doit confirmer ou refuser l'annulation : le paiement est bloqué. */
+    public boolean isAnnulationEnAttente() {
+        return statut == StatutPaiementDirect.TRANSMISE_FINANCE && dateAnnulationDemandee != null;
+    }
+
     /** Code de la devise du paiement ; l'ariary si aucune n'est enregistrée. */
     public String getCodeDevise() {
         return devise != null && devise.getAcronyme() != null ? devise.getAcronyme() : Devise.CODE_REFERENCE;
@@ -108,6 +125,8 @@ public class PaiementDirect {
     public enum StatutPaiementDirect {
         A_TRANSMETTRE,
         TRANSMISE_FINANCE,
-        PAYEE
+        PAYEE,
+        /** Demande annulée avant paiement : motif, auteur et date sont sur la demande. */
+        ANNULE
     }
 }

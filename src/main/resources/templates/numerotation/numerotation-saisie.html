@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"
-      xmlns:th="http://www.thymeleaf.org">
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <title>Numérotation des documents</title>
@@ -40,7 +41,7 @@
                             <dt class="col-sm-6">Prochain document</dt>
                             <dd class="col-sm-6 fw-bold" th:text="${n.apercu}"></dd>
                         </dl>
-                        <form th:action="@{/numerotation/{type}(type=${n.type.name()})}" method="post"
+                        <form sec:authorize="!hasRole('AUDIT')" th:action="@{/numerotation/{type}(type=${n.type.name()})}" method="post"
                               th:data-confirmer="${'Modifier la numérotation : ' + n.type.libelle + ' ?'}"
                               data-confirmer-texte="Les prochains documents suivront ce numéro ; les documents existants ne changent pas."
                               data-confirmer-bouton="Enregistrer" data-confirmer-type="warning">

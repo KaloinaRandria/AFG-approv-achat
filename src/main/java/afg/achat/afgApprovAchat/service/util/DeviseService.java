@@ -91,11 +91,39 @@ public class DeviseService {
             throw new IllegalArgumentException("le cours de l'ariary ne se modifie pas.");
         }
         Utilisateur user = (Utilisateur) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        LocalDateTime maintenant = LocalDateTime.now();
+        return enregistrerCours(devise, coursAriary, user.getNom() + " " + user.getPrenom());
+    }
 
+    /**
+     * Mise à jour automatique du matin : le cours lu sur la source devient le cours officiel, sans
+     * validation. L'historique garde la source comme auteur ; la Finance peut corriger le cours ensuite.
+     */
+    @Transactional
+    public Devise appliquerCoursAutomatique(int idDevise, double cours, String source) {
+        if (!(cours > 0)) {
+            throw new IllegalArgumentException("cours lu invalide : " + cours);
+        }
+        Devise devise = charger(idDevise);
+        if (devise.estReference()) {
+            throw new IllegalArgumentException("le cours de l'ariary ne se modifie pas.");
+        }
+        return enregistrerCours(devise, String.valueOf(cours), auteurAutomatique(source));
+    }
+
+    /** « Mise à jour automatique (exchangerate-api.com) » : la source sans protocole ni « www. ». */
+    static String auteurAutomatique(String source) {
+        String hote = source == null ? "" : source.trim().replaceFirst("^https?://", "").replaceFirst("^www\\.", "")
+                .replaceFirst("/.*$", "");
+        return hote.isEmpty() ? AUTEUR_AUTOMATIQUE : AUTEUR_AUTOMATIQUE + " (" + hote + ")";
+    }
+
+    /** Auteur inscrit dans l'historique pour une mise à jour automatique du cours. */
+    public static final String AUTEUR_AUTOMATIQUE = "Mise à jour automatique";
+
+    private Devise enregistrerCours(Devise devise, String coursAriary, String auteur) {
+        LocalDateTime maintenant = LocalDateTime.now();
         deviseHistoriqueService.saveDeviseHistorique(new DeviseHistorique(devise,
-                String.valueOf(devise.getCoursAriary()), coursAriary, maintenant,
-                user.getNom() + " " + user.getPrenom()));
+                String.valueOf(devise.getCoursAriary()), coursAriary, maintenant, auteur));
         devise.setCoursAriary(coursAriary);
         devise.setDateMiseAJour(maintenant.toString());
         devise.effacerProposition();

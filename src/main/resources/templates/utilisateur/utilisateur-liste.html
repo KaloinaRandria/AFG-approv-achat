@@ -20,9 +20,10 @@
         <!-- En-tête -->
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h1 class="fw-bold text-gradient-blue mb-0">
-                <i class="fas fa-users me-3 icon-gradient-blue"></i> Utilisateurs
+                <i class="fas fa-users icon-gradient-blue"></i> Utilisateurs
             </h1>
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap gap-2">
+                <a th:replace="~{fragment/extraction :: bouton('utilisateurs', ${urlPagination})}"></a>
                 <a th:href="@{/user/demandes}" class="btn btn-outline-gradient-blue">
                     <i class="fas fa-user-check me-1"></i> Demandes de compte
                     <span class="badge bg-warning text-dark ms-1" th:if="${nbDemandesEnAttente > 0}"
@@ -57,11 +58,8 @@
 
                     <div class="col-md-3">
                         <label class="form-label mb-1" for="fRecherche">Rechercher</label>
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="fas fa-search"></i></span>
-                            <input class="form-control" type="search" id="fRecherche" name="q"
+                        <input class="form-control" type="search" id="fRecherche" name="q"
                                    th:value="${q}" placeholder="Nom, prénom ou email" autofocus>
-                        </div>
                     </div>
 
                     <div class="col-md-3">
@@ -93,9 +91,9 @@
 
                     <div th:replace="~{fragment/pagination :: taille(${size})}"></div>
 
-                    <div class="col-12 d-flex gap-2 mt-2">
+                    <div class="col-md d-flex gap-2 align-items-end">
                         <button class="btn btn-gradient-blue" type="submit">
-                            <i class="fas fa-filter me-1"></i> Filtrer
+                            <i class="fas fa-filter me-1"></i>Filtrer
                         </button>
                         <a class="btn btn-outline-secondary" th:href="@{/user/list}">Réinitialiser</a>
                     </div>
@@ -106,23 +104,25 @@
         <!-- Tableau -->
         <div class="card shadow-lg border-0">
             <div class="card-body">
+                <div class="text-muted small mb-2"
+                     th:text="${utilisateurPage.totalElements} + ' utilisateur(s)'"></div>
                 <div class="table-responsive">
-                    <table class="table table-striped table-hover table-bordered align-middle dt-head-gradient mb-0">
+                    <table class="table table-hover align-middle">
                         <thead>
                         <tr>
                             <th>
                                 <a class="th-tri"
                                    th:href="@{/user/list(q=${q}, serviceId=${serviceId}, roleId=${roleId}, statut=${statut},
                                              size=${size}, sort='nom', dir=${sort == 'nom' and dir == 'ASC' ? 'DESC' : 'ASC'})}">
-                                    <i class="fas fa-user me-2 icon-gradient-light-blue"></i>Utilisateur
+                                    Utilisateur
                                     <i class="fas ms-1"
                                        th:classappend="${sort != 'nom' ? 'fa-sort text-muted' : (dir == 'ASC' ? 'fa-sort-up' : 'fa-sort-down')}"></i>
                                 </a>
                             </th>
-                            <th><i class="fas fa-building me-2 icon-gradient-light-blue"></i>Service / poste</th>
-                            <th><i class="fas fa-user-tie me-2 icon-gradient-light-blue"></i>Supérieur</th>
-                            <th><i class="fas fa-user-shield me-2 icon-gradient-light-blue"></i>Rôles</th>
-                            <th><i class="fas fa-user-check me-2 icon-gradient-light-blue"></i>Validateurs</th>
+                            <th>Service / poste</th>
+                            <th>Supérieur</th>
+                            <th>Rôles</th>
+                            <th>Validateurs</th>
                             <th class="text-center">Statut</th>
                             <th class="text-center largeur-1">Actions</th>
                         </tr>
@@ -177,7 +177,6 @@
 
                         <tr th:if="${#lists.isEmpty(utilisateurs)}">
                             <td colspan="7" class="text-center text-muted py-4">
-                                <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
                                 Aucun utilisateur ne correspond à ces critères.
                             </td>
                         </tr>

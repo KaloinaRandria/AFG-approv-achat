@@ -1,0 +1,15 @@
+<!--
+    Bouton « Extraire en Excel » des listes, réservé à l'audit (ExtractionController).
+    Paramètres :
+      code : dernier segment de l'adresse d'extraction (TypeExtraction.code)
+      url  : adresse de la liste avec ses filtres (urlPagination)
+    Au clic, les filtres sont relus dans l'adresse de la page : les listes à recherche
+    instantanée (articles, fournisseurs) la changent sans recharger.
+-->
+<a th:fragment="bouton(code, url)" sec:authorize="hasRole('AUDIT')"
+   class="btn btn-outline-success"
+   th:href="@{/audit/extractions/{c}(c=${code})} + (${#strings.contains(url, '?')} ? '?' + ${#strings.substringAfter(url, '?')} : '')"
+   onclick="this.search = window.location.search"
+   title="Toute la liste, avec les filtres appliqués. L'extraction est inscrite au journal.">
+    <i class="fas fa-file-excel me-1"></i> Extraire en Excel
+</a>

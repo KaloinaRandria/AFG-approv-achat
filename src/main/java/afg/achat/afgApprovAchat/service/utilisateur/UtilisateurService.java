@@ -211,6 +211,7 @@ public class UtilisateurService {
             }
         }
 
+        afg.achat.afgApprovAchat.service.securite.Habilitations.verifierCumulAudit(roles);
         utilisateur.setRoles(roles);
 
         // Validateurs : la liste reçue remplace la liste actuelle (null = inchangée)

@@ -45,6 +45,12 @@ class DomaineSortieTest {
         assertEquals(Set.of(DomaineSortie.IT), DomaineSortie.visibles(auth("ROLE_IT")));
     }
 
+    @Test
+    void lAuditVoitToutMaisNeSortRien() {
+        assertEquals(DomaineSortie.TOUS, DomaineSortie.visibles(auth("ROLE_AUDIT")));
+        assertTrue(DomaineSortie.geres(auth("ROLE_AUDIT")).isEmpty());
+    }
+
     private static Article article(boolean informatique) {
         Famille f = new Famille("Famille");
         f.setMaterielInformatique(informatique);

@@ -28,6 +28,8 @@ import java.util.List;
  * VALIDATION_DRH (RH + CHECKER) ─▶ VALIDATION_CG (CONTROLEUR) ─▶ VALIDATION_SG (SG) ─▶ EMISE
  * </pre>
  *
+ * <p>Mission du S.G. : l'étape VALIDATION_SG est tenue par le D.G. (rôle DG), le S.G. n'y agit pas.</p>
+ *
  * <ul>
  *   <li>À chaque étape : approuver ou refuser (commentaire obligatoire pour refuser).</li>
  *   <li>Le DRH peut aussi <b>renvoyer</b> la mission au RH MAKER (commentaire obligatoire) : elle
@@ -58,7 +60,7 @@ public class MissionWorkflowService {
     /** L'utilisateur a le rôle de l'étape où se trouve la mission (sans le contrôle des quatre yeux). */
     public static boolean aLeRoleDeLEtape(Mission m, Authentication auth) {
         if (m == null || !m.getStatut().estUneValidation()) return false;
-        return Habilitations.estAdmin(auth) || Habilitations.aRole(auth, m.getStatut().getRoleRequis());
+        return Habilitations.estAdmin(auth) || Habilitations.aRole(auth, m.roleRequis());
     }
 
     /** Approuver ou refuser à l'étape en cours : rôle de l'étape et quatre yeux. */
@@ -79,7 +81,8 @@ public class MissionWorkflowService {
     public static List<EtapeMission> etapesATraiter(Authentication auth) {
         List<EtapeMission> etapes = new java.util.ArrayList<>(java.util.Arrays.stream(EtapeMission.values())
                 .filter(EtapeMission::attendUneAction)
-                .filter(e -> Habilitations.estAdmin(auth) || Habilitations.aRole(auth, e.getRoleRequis()))
+                .filter(e -> Habilitations.estAdmin(auth)
+                        || e.rolesPossibles().stream().anyMatch(r -> Habilitations.aRole(auth, r)))
                 .toList());
         // Reversement d'une mission annulée après le paiement de l'avance : Finance
         if (MissionReglementService.estFinance(auth)) etapes.add(EtapeMission.ANNULEE);
@@ -122,7 +125,7 @@ public class MissionWorkflowService {
      * S.G. : émission de l'ordre de mission (numéro, date, signataire).
      */
     @Transactional
-    public Mission approuver(int id, EtapeMission etapeVue, Utilisateur u, Authentication auth, String commentaire, Integer idCentreBudgetaire) {
+    public Mission approuver(String id, EtapeMission etapeVue, Utilisateur u, Authentication auth, String commentaire, Integer idCentreBudgetaire) {
         Mission m = verrouMission.verrouiller(id, etapeVue);
         verifierDroit(m, u, auth);
         EtapeMission etape = m.getStatut();
@@ -157,7 +160,7 @@ public class MissionWorkflowService {
 
     /** Refuse la mission à l'étape en cours, avec un commentaire obligatoire. */
     @Transactional
-    public Mission refuser(int id, EtapeMission etapeVue, Utilisateur u, Authentication auth, String commentaire) {
+    public Mission refuser(String id, EtapeMission etapeVue, Utilisateur u, Authentication auth, String commentaire) {
         Mission m = verrouMission.verrouiller(id, etapeVue);
         verifierDroit(m, u, auth);
         String motif = motifObligatoire(commentaire, "Le motif du refus est obligatoire.");
@@ -171,7 +174,7 @@ public class MissionWorkflowService {
 
     /** Le DRH renvoie la mission au RH MAKER pour correction : retour en brouillon, commentaire obligatoire. */
     @Transactional
-    public Mission renvoyer(int id, EtapeMission etapeVue, Utilisateur u, Authentication auth, String commentaire) {
+    public Mission renvoyer(String id, EtapeMission etapeVue, Utilisateur u, Authentication auth, String commentaire) {
         Mission m = verrouMission.verrouiller(id, etapeVue);
         if (m.getStatut() != EtapeMission.VALIDATION_DRH) {
             throw new IllegalArgumentException("Seul le DRH renvoie une mission au RH pour correction.");
@@ -215,7 +218,7 @@ public class MissionWorkflowService {
                     + m.getStatut().getLibelle().toLowerCase() + ").");
         }
         if (!aLeRoleDeLEtape(m, auth)) {
-            throw new AccessDeniedException("Cette étape est validée par : " + m.getStatut().getValideur() + ".");
+            throw new AccessDeniedException("Cette étape est validée par : " + m.valideur() + ".");
         }
         if (!Habilitations.respecteQuatreYeux(auth, u, m.getMissionnaire(), m.getSaisiPar())) {
             throw new AccessDeniedException("Vous ne pouvez pas valider une mission que vous avez saisie ou dont vous êtes le missionnaire.");

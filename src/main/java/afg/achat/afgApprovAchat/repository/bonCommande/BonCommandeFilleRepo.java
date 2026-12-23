@@ -53,4 +53,8 @@ public interface BonCommandeFilleRepo extends JpaRepository<BonCommandeFille, In
         WHERE f.demandeFille.demandeMere = :demande
     """)
     List<BonCommandeMere> bonsContenantLaDemande(@Param("demande") DemandeMere demande);
+
+    /** Lignes de plusieurs bons de commande (extraction de l'audit). */
+    @Query("SELECT l FROM BonCommandeFille l WHERE l.bonCommandeMere IN :bons ORDER BY l.bonCommandeMere.id, l.id")
+    List<BonCommandeFille> lignesDesBons(@Param("bons") java.util.Collection<BonCommandeMere> bons);
 }

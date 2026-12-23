@@ -61,9 +61,9 @@ public enum DomaineSortie {
         return domaines;
     }
 
-    /** Domaines dont l'utilisateur consulte les sorties : les siens, tous pour l'administrateur. */
+    /** Domaines dont l'utilisateur consulte les sorties : les siens, tous pour l'administrateur et l'audit. */
     public static Set<DomaineSortie> visibles(Authentication auth) {
-        return Habilitations.estAdmin(auth) ? TOUS : geres(auth);
+        return Habilitations.estAdmin(auth) || Habilitations.estAudit(auth) ? TOUS : geres(auth);
     }
 
     /** La ligne fait partie des domaines indiqués. */

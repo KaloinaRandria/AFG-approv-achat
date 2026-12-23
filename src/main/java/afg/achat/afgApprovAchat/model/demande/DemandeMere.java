@@ -130,6 +130,17 @@ public class DemandeMere implements DocumentEnDevise {
     @OneToOne(mappedBy = "demande", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private afg.achat.afgApprovAchat.model.paiement.PaiementDirect paiementDirect;
 
+    // ── Annulation après validation (statut ANNULEE) ──
+    @Column(name = "motif_annulation", columnDefinition = "TEXT")
+    String motifAnnulation;
+
+    @ManyToOne
+    @JoinColumn(name = "id_annule_par", referencedColumnName = "id_utilisateur")
+    Utilisateur annulePar;
+
+    @Column(name = "date_annulation")
+    LocalDateTime dateAnnulation;
+
 
     public enum PrioriteDemande {
         P2,
@@ -151,7 +162,9 @@ public class DemandeMere implements DocumentEnDevise {
         NON_CONCERNEE,
         A_TRANSMETTRE,
         TRANSMISE_FINANCE,
-        PAYEE
+        PAYEE,
+        /** Demande annulée avant paiement ; transmise à la Finance si dateTransmissionFinance est renseignée. */
+        ANNULEE
     }
 
     public void setId(IdGenerator idGenerator) {
@@ -181,6 +194,23 @@ public class DemandeMere implements DocumentEnDevise {
 
     public boolean estDemandeur(Utilisateur utilisateur) {
         return utilisateur != null && demandeur != null && demandeur.getId() == utilisateur.getId();
+    }
+
+    /**
+     * Demande envoyée au CODEP et dont le comité a déjà décidé favorablement : elle a repris
+     * le circuit après la décision CODEP (Contrôleur, DFC, SG) ou elle est validée.
+     */
+    public boolean isValideeParCodep() {
+        return Boolean.TRUE.equals(viaCodep)
+                && (statut == StatutDemande.VALIDATION_N2
+                    || statut == StatutDemande.VALIDATION_N3
+                    || statut == StatutDemande.VALIDATION_N4
+                    || statut == StatutDemande.VALIDE);
+    }
+
+    /** Demande envoyée au CODEP puis refusée (par le comité ou à une étape suivante). */
+    public boolean isRefuseeApresCodep() {
+        return Boolean.TRUE.equals(viaCodep) && statut == StatutDemande.REFUSE;
     }
 
     public boolean getDecisionViaCodep(Boolean isCodepWorkflow) {

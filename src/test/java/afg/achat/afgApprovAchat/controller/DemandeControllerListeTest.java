@@ -64,8 +64,13 @@ class DemandeControllerListeTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"ROLE_ADMIN", "ROLE_MOYENS_GENERAUX", "ROLE_SG", "ROLE_USER"})
-    void refuseesMasqueesParDefautPourTousLesRoles(String role) throws Exception {
+    void refuseesMasqueesParDefautSaufPourLAudit(String role) throws Exception {
         assertTrue(criteres(role, "").masquerRefusees());
+    }
+
+    @Test
+    void lAuditVoitLesRefuseesSansFiltrer() throws Exception {
+        assertFalse(criteres("ROLE_AUDIT", "").masquerRefusees());
     }
 
     @Test

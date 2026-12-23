@@ -13,5 +13,5 @@ public interface ValidationMissionRepo extends JpaRepository<ValidationMission, 
 
     /** Historique d'une mission, dans l'ordre chronologique. */
     @Query("SELECT v FROM ValidationMission v WHERE v.mission.id = :idMission ORDER BY v.dateDecision, v.id")
-    List<ValidationMission> historique(@Param("idMission") int idMission);
+    List<ValidationMission> historique(@Param("idMission") String idMission);
 }
