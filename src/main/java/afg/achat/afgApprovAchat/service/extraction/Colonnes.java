@@ -93,7 +93,7 @@ final class Colonnes {
             new Colonne<>("Quantité reçue", BonCommandeFille::getQuantiteRecue),
             new Colonne<>("Prix unitaire HT", BonCommandeFille::getPrixUnitaireHT),
             new Colonne<>("Montant HT", BonCommandeFille::getMontantHT),
-            new Colonne<>("Montant TTC", BonCommandeFille::getMontantTTC));
+            new Colonne<>("Montant TTC", BonCommandeFille::getMontantTTCNet));
 
     static final List<Colonne<BonLivraisonMere>> BONS_LIVRAISON = List.of(
             new Colonne<>("N° bon de livraison", BonLivraisonMere::getId),
